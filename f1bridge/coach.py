@@ -1,0 +1,921 @@
+# -*- coding: utf-8 -*-
+"""策略决策：出事的那一刻，该做什么。
+
+以前桥只会念事件本身——"安全车出动，注意燃油和轮胎消耗"。这没用，那是废话。
+真工程师说的是"进站"还是"别进站"，以及为什么。
+
+这个文件只做一件事：拿当前遥测 + 策略结论，算出一句**能直接照做**的话。
+所有判断都基于真实数据，算不出来就返回 None（宁可不说，也不编）。
+"""
+
+# ---- 轮胎分类（packets.py 里 TYRE_COMPOUND 的中文名）
+DRY = ("C0", "C1", "C2", "C3", "C4", "C5", "C6", "经典干胎")
+INTER = ("半雨胎",)
+WET = ("全雨胎", "经典雨胎", "F2 雨胎")
+
+
+def is_dry(c):
+    return bool(c) and (c in DRY or "干" in c)
+
+
+def is_inter(c):
+    return bool(c) and ("半雨" in c)
+
+
+def is_wet(c):
+    return bool(c) and (("全雨" in c) or ("经典雨" in c) or ("F2 雨" in c))
+
+
+def _parts(st, strat):
+    lap = st.get("lapData") or {}
+    status = st.get("carStatus") or {}
+    sess = st.get("session") or {}
+    t = strat.get("tyres") or {}
+    return lap, status, sess, t
+
+
+def _pit_state(lap):
+    return lap.get("pitStatus") or 0
+
+
+# ============================================================================
+# 【TR 规范】2026-10-21 定。参考红牛 GP（Gianpiero Lambiase）跟维斯塔潘的实际沟通：
+#   · 维斯塔潘原话："我不喜欢为了说话而说话、给我额外信息的工程师。简短迅速。"
+#   · F1 的现实约束："5G 过弯时车手只有大约五个词的带宽"，工程师只说「指令 + 数字 + 确认」。
+# 所以这几条是硬要求，不是风格偏好：
+#   1. 一条播报 ≤ 14 个汉字（数字、单位不算）。超了就是没通过。
+#   2. 只给指令和数字，**不解释原因**。胎为什么掉、雨为什么来，他自己清楚。
+#   3. 不用"建议""可以考虑""注意一下"这类商量口气。要说就说"进""别推""Stay out"。
+#   4. 只有红旗、罚时、长停车这种他手停下来的时候，才允许多说两句。
+# ============================================================================
+
+def call(radio, text):
+    """英文电台术语 + 中文解释。
+
+    车手听到的应该是 Box box、Stay out、Push 这种——真车队就这么喊，
+    比"请注意轮胎状况"有用得多。中文跟在后面，听不懂术语也照样明白。
+    """
+    return "%s。%s" % (radio, text) if radio else text
+
+
+# ---------------------------------------------------------------- 环节
+
+RACE_SESSIONS = (15, 16, 17)          # 正赛 / 正赛2 / 正赛3
+QUALI_SESSIONS = (5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
+PRACTICE_SESSIONS = (1, 2, 3, 4)
+
+
+def _fmt_lap(ms):
+    try:
+        sec = ms / 1000.0
+        return "%d:%04.1f" % (int(sec // 60), sec % 60)
+    except Exception:
+        return "?"
+
+
+def lap_note(rec, prev_best_ms=None, avg_ms=None):
+    """圈速只在**不对劲**的时候说。返回 (类型, 文本)。
+
+    每圈报一遍是噪音；个人最快、圈被取消都只记录不播（车手会回退，不用提醒）。
+    真正值得开口的只剩"明显掉速"。
+    """
+    t = (rec or {}).get("lapTimeMs")
+    if not t:
+        return None, None
+
+    if avg_ms and t > avg_ms + 1200:
+        return "slow", ("这圈 %s，慢 %.1f 秒。" % (_fmt_lap(t), (t - avg_ms) / 1000.0))
+    return None, None
+
+
+def penalty_plan(st, strat, pen):
+    """罚时**已经**被游戏报过了，这里只说"策略要怎么改"。
+
+    不重复"你被罚 5 秒"——游戏自带的工程师会念，我们再念就是叠音。
+    罚时本质是"先落后 X 秒"，它直接改变进站节奏和还剩几圈够不够追。
+    """
+    if not pen or pen < 2:
+        return None
+    remain = strat.get("lapsRemaining")
+    if not remain:
+        return None
+
+    if remain >= 8:
+        return ("那 %d 秒我算进策略了：等于先落后 %d 秒。"
+                "原来的进站节奏不够用，窗口往前挪一圈，靠赛道追回来。"
+                % (pen, pen))
+    return ("那 %d 秒我算进去了：圈数不多了，纯靠赛道追 %d 秒不现实，"
+            "要么赌安全车，要么现在就换软胎赌一把。" % (pen, pen))
+
+
+def lap_diag(rec, tr, st, strat=None, avg_ms=None, prev_wear=None):
+    """圈速慢了，找原因并给建议。
+
+    不看单一指标，按"最可能解释掉速"的顺序排：
+      交通（脏空气）→ 胎耗 → 操作（修正/刹车多）→ 天气
+    每条都带具体数字，最后给一句能直接照做的建议。
+    """
+    t = (rec or {}).get("lapTimeMs")
+    if not t:
+        return None
+    tr = tr or {}
+    why, advice = [], []
+
+    gap = tr.get("minGapToAheadS")
+    if gap is not None and gap < 1.0:
+        why.append("被前车挡着（最近 %.1f 秒）" % gap)
+        advice.append("别贴着他耗胎，直道前拉开一点再冲，或者干脆提前进站换干净空气")
+
+    wear = rec.get("tyresWearPercent")
+    wear_now = max(wear) if wear else None
+    if prev_wear is not None and wear_now is not None:
+        d = wear_now - prev_wear
+        if d >= 1.5:
+            why.append("这套胎这圈掉了 %.1f%%（现在 %.0f%%）" % (d, wear_now))
+            advice.append("胎已经在掉，下一两圈考虑进站")
+        elif wear_now >= 70:
+            why.append("磨损已经 %.0f%%" % wear_now)
+            advice.append("别再硬推这套胎了")
+
+    rev = tr.get("steerReversals") or 0
+    bp = tr.get("brakePct") or 0
+    if rev >= 45:
+        why.append("方向修正 %d 次，这圈不干净" % rev)
+        advice.append("先别急，把走线跑顺")
+    elif bp >= 26:
+        why.append("刹车占了 %.0f%% 的时间" % bp)
+
+    if (tr.get("wetPct") or 0) >= 25:
+        why.append("有 %.0f%% 的时间压在水上" % tr["wetPct"])
+        advice.append("雨地里本来就慢，别拿干地圈速比自己")
+
+    head = "这圈 %s" % _fmt_lap(t)
+    if avg_ms:
+        head += "，比平均慢 %.1f 秒" % ((t - avg_ms) / 1000.0)
+
+    if not why:
+        return head + "。看不出明显原因——胎温、油量、交通都正常，可能是节奏或风向。"
+
+    text = head + "。原因：" + "；".join(why[:2]) + "。"
+    if advice:
+        text += advice[0] + "。"
+    return text
+
+
+def session_kind(sess):
+    """'race' / 'quali' / 'practice' / 'other'
+
+    为什么要分：进站博弈、轮胎撑不撑得到终点、红旗换什么胎，
+    这些**只有正赛才有意义**。练习赛和排位赛没有"还剩几圈"，
+    套用正赛逻辑只会说错话。
+    """
+    sid = (sess or {}).get("sessionTypeId")
+    if sid in RACE_SESSIONS:
+        return "race"
+    if sid in QUALI_SESSIONS:
+        return "quali"
+    if sid in PRACTICE_SESSIONS:
+        return "practice"
+    return "other"
+
+
+def is_race(st):
+    return session_kind((st or {}).get("session")) == "race"
+
+
+# ---------------------------------------------------------------- 安全车
+
+def safety_car(st, strat, vsc=False):
+    """安全车/虚拟安全车出来的那一下：进不进站。
+
+    这是整场比赛最值钱的决策点——SC 下进站损失大约是平时的三分之一
+    （全场减速，别人也在慢），所以"撑不到终点"的胎必须在这时换掉。
+    """
+    if not is_race(st):
+        return None
+
+    lap, status, sess, t = _parts(st, strat)
+    if _pit_state(lap) in (1, 2):
+        return None                       # 已经在维修区，别废话
+
+    name = "虚拟安全车" if vsc else "安全车"
+    comp = t.get("compound") or status.get("actualTyreCompound") or "这套胎"
+    age = t.get("ageLaps")
+    left = t.get("lapsLeftAtCurrentRate")
+    remain = strat.get("lapsRemaining")
+
+    # 1) 胎撑不到终点 → 必须进（这是最硬的判断）
+    if left is not None and remain and left < remain:
+        # 还差十几圈就先不喊。第 4 圈说"第 26 圈进站"没有行动价值，
+        # 真正该喊的时候是"很快就要进"（差 12 圈以内）或者胎已经跑了一会儿。
+        if remain - left > 12 or (age is not None and age < 5):
+            return None
+        if vsc:
+            return call("Box box, box box",
+                        "胎剩 %.0f 圈，差 %d 圈。VSC，进。" % (left, remain))
+        return call("Box box, box box",
+                    "胎剩 %.0f 圈，差 %d 圈。安全车，进。" % (left, remain))
+
+    # 2) 胎已经老了 → 进（就算勉强够，也值一次免费换胎）
+    if age is not None and age >= 12 and (remain is None or remain >= 6):
+        return call("Box box, box box", "这套 %d 圈了。安全车，换。" % age)
+
+    # 3) 刚换过 → 别进
+    if age is not None and age <= 5:
+        return call("Stay out, stay out", "才 %d 圈，撑得住。" % age)
+
+    # 4) 数据不够硬 → 给条件，别装懂
+    if left is not None and remain:
+        return ("%s。算一下：这套胎还能跑 %.0f 圈，还差 %d 圈——撑不到就进来。"
+                % (name, left, remain))
+    return ("%s。如果这套胎撑不到终点，现在就进站。" % name)
+
+
+# ---------------------------------------------------------------- 下雨
+
+def _rain_turning(sess):
+    """预报里下一次干湿状态变化：(几分钟后, 是否变湿, 降雨百分比) 或 None"""
+    fc = sorted(sess.get("weatherForecast") or [], key=lambda x: x.get("inMin") or 0)
+    if not fc:
+        return None
+    wet_now = (fc[0].get("rainPercent") or 0) >= 30
+    for x in fc:
+        if (x.get("inMin") or 0) > 120:
+            break
+        wet = (x.get("rainPercent") or 0) >= 30
+        if wet != wet_now:
+            return (x.get("inMin") or 0, wet, x.get("rainPercent") or 0)
+    return None
+
+
+def grip_warning(st, strat):
+    """赛道在变湿、但游戏还没报"下雨"—— 只在数据三条件同时成立时开口。
+
+    为什么要这条：F1 25 的 weatherId 是"天气状态"，不是"路面湿度"，它换档比实际
+    湿度晚好几圈。2026-10-25 英特拉格斯：他第 4 圈就滑了，游戏第 9 圈才改口说小雨，
+    中间五圈全靠自己扛，一圈亏 1.2–1.6 秒。这五圈正是我们能补的位置。
+    """
+    w = strat.get("wet") or {}
+    g = w.get("gripLoss")
+    if not g:
+        return None
+    if w.get("onWetTyre"):
+        return None                      # 已经在雨胎上，不用提醒
+    # TR 规范：一条 ≤14 个汉字，只给判断和动作。磨损、胎温这些数他 HUD 上看得到。
+    return "抓地在掉，不像胎。半雨准备。"
+
+
+def rain_start(st, strat):
+    """刚开始下雨：换不换雨胎、换哪种。"""
+    lap, status, sess, t = _parts(st, strat)
+    if _pit_state(lap) in (1, 2):
+        return None
+    comp = t.get("compound") or status.get("actualTyreCompound") or "?"
+    remain = strat.get("lapsRemaining")
+
+    # 已经在雨胎上 → 不用动
+    if is_inter(comp) or is_wet(comp):
+        return call("Stay out, stay out", "已经在雨胎上了。")
+
+    # 只剩几圈 → 不值得换
+    if remain is not None and remain <= 3:
+        return call("Stay out, stay out", "只剩 %d 圈，别换。" % remain)
+
+    rain = (sess.get("weatherForecast") or [{}])[0].get("rainPercent") or 0
+    wid = sess.get("weatherId") or 0
+    heavy = wid >= 4 or rain >= 70
+
+    # 雨会不会很快停？如果 10 分钟内转干，撑一下更划算
+    turn = _rain_turning(sess)
+    if turn and not turn[1] and turn[0] <= 10:
+        # 雨停时间游戏会说，这里只给"撑住"这个决定
+        return call("Stay out, stay out", "雨很快停，干胎撑。")
+
+    if heavy:
+        return call("Box box, box box", "大雨。全雨胎，进。")
+
+    # 温和的雨：先说清代价，再给选择
+    # 游戏自带的工程师会报"开始下雨"，这里不重复，只说该做什么
+    return call("Box box for inters", "半雨，进。")
+
+
+def rain_stop(st, strat):
+    """雨停了：什么时候换回干胎。"""
+    lap, status, sess, t = _parts(st, strat)
+    if _pit_state(lap) in (1, 2):
+        return None
+    comp = t.get("compound") or status.get("actualTyreCompound") or "?"
+    remain = strat.get("lapsRemaining")
+
+    if is_inter(comp) or is_wet(comp):
+        if remain is not None and remain <= 2:
+            return call("Stay out, stay out", "只剩 %d 圈，撑到底。" % remain)
+        return call("Box this lap, box this lap", "干胎，进。")
+    return call("Stay out, stay out", "干胎继续。")
+
+
+def rain_eta(st, strat, minutes, weather):
+    """预报说 N 分钟后下雨——提前那一下该干什么。"""
+    lap, status, sess, t = _parts(st, strat)
+    if _pit_state(lap) in (1, 2):
+        return None
+    comp = t.get("compound") or status.get("actualTyreCompound") or "?"
+    if is_inter(comp) or is_wet(comp):
+        return None                       # 已经是雨胎了，不用提醒
+
+    # 游戏自带的工程师会报"X 分钟后有雨"。我们不重复时间，
+    # 只给它换算出来的**圈数** —— 那个它不给。
+    at = (strat.get("wet") or {}).get("rainAtLap")
+    # 只给"第几圈"，**不加指令**。以前写"别进，等雨"，几圈后真的下雨又喊"半雨，进"，
+    # 用户听到的就是"前面让我别进、后面一直让我进"（2026-10-25）。
+    # 预报本身还可能偏差（游戏给的分钟数就不准），所以只报事实。
+    if at:
+        return "第 %d 圈下雨。" % at
+    return "快下雨了。"
+
+
+# ---------------------------------------------------------------- 轮胎
+
+def tyre_critical(st, strat):
+    """胎撑不到终点——在还没进站的时候提醒一次该进站了。"""
+    if not is_race(st):
+        return None
+
+    lap, status, sess, t = _parts(st, strat)
+    if _pit_state(lap) in (1, 2):
+        return None
+    left = t.get("lapsLeftAtCurrentRate")
+    remain = strat.get("lapsRemaining")
+    cur = strat.get("currentLap")
+    if left is None or not remain or not cur:
+        return None
+    # 雨胎不按磨损外推。半雨在雨里几乎不磨（实测 14 圈只掉 2.5 秒），
+    # 拿它算"还剩几圈"会得出"第 35 圈进站"这种没意义的话 ——
+    # 雨天换胎的驱动力是天气，不是胎耗。
+    comp_now = t.get("compound") or (st.get("carStatus") or {}).get("actualTyreCompound") or ""
+    if "雨" in comp_now:
+        return None
+    # 保护：算出来"还能跑 0 圈"是新胎数据还没成形（第 1 圈必然如此）。
+    # 2026-10-20 第 1 圈就喊了句"这套C3还能跑 0 圈，第 1 圈之前进来最合适"。
+    if left < 1 or cur < 3:
+        return None
+    if left >= remain - 0.5:
+        return None
+    # 还差十几圈的先不喊。第 4 圈说"胎剩 22 圈，第 26 圈进"没有行动价值 ——
+    # 真正该开口是"很快就得进"（差 8 圈以内）。
+    # ⚠️ 上一版把这个判断加到了 safety_car 里（改错函数），重放才发现没生效。
+    if remain - left > 8:
+        return None
+    pit_lap = int(cur + left)
+    return call("Box this lap, box this lap",
+                "胎剩 %.0f 圈，差 %d 圈。第 %d 圈进。" % (left, remain, pit_lap))
+
+
+# ---------------------------------------------------------------- 红旗
+
+def _next_rain(sess):
+    """预报里下一次"要下雨"：(几分钟后, 降雨百分比) 或 None"""
+    fc = sorted(sess.get("weatherForecast") or [], key=lambda x: x.get("inMin") or 0)
+    for x in fc:
+        m = x.get("inMin") or 0
+        if m <= 0:
+            continue
+        if (x.get("rainPercent") or 0) >= 30:
+            return (m, x.get("rainPercent") or 0)
+    return None
+
+
+def red_flag(st, strat):
+    """红旗：比赛暂停，可以免费换胎 —— 这是重做策略的最好时机。
+
+    真实规则和游戏都是：红旗期间大家停车，换胎不损失时间（相对位置由重启决定）。
+    所以这时唯一要算的是"重启后用哪套胎跑完剩下的圈"。
+    """
+    if not is_race(st):
+        return None
+
+    lap, status, sess, t = _parts(st, strat)
+    remain = strat.get("lapsRemaining")
+    comp = t.get("compound") or status.get("actualTyreCompound") or "这套胎"
+    age = t.get("ageLaps")
+    wear = t.get("wearNowPercent")
+
+    # ---- 现在就在下雨：按雨量选雨胎
+    fc = sorted(sess.get("weatherForecast") or [], key=lambda x: x.get("inMin") or 0)
+    wet_now = bool(fc) and (fc[0].get("rainPercent") or 0) >= 30
+    if wet_now:
+        rain = fc[0].get("rainPercent") or 0
+        tyre = "全雨胎" if rain >= 70 else "半雨胎"
+        # 游戏会报"在下雨"。我们只给"重启上什么胎"这个决定
+        return call("Red flag, red flag", "重启上%s。换胎不丢时间。" % tyre)
+
+    # ---- 马上要下雨：先上雨胎，别等下雨再进站
+    nxt = _next_rain(sess)
+    if nxt and nxt[0] <= 15:
+        tyre = "全雨胎" if nxt[1] >= 70 else "半雨胎"
+        return call("Red flag, red flag",
+                    "%d 分钟后有雨（%d%%），重启直接上%s——"
+                    "换胎不丢时间，别等雨下来再进站。" % (nxt[0], nxt[1], tyre))
+
+    # ---- 干地：按剩下圈数选配方
+    if remain is None:
+        return call("Red flag, red flag", "换新胎，不丢时间。")
+
+    # 只用颜色说胎（用户明确要求，他记不住 C1–C5）
+    if remain <= 8:
+        pick, why = "红胎", "剩 %d 圈" % remain
+    elif remain <= 16:
+        pick, why = "黄胎", "剩 %d 圈，一套到底" % remain
+    else:
+        pick, why = "白胎", "%d 圈一套到底" % remain
+
+    head = "Red flag, red flag。"
+    if age is not None:
+        head += "这套 %d 圈" % age
+    return head + "，重启换%s，%s。" % (pick, why)
+
+
+# ---------------------------------------------------------------- 温度
+
+COLD_BRAKE = 350      # °C：刹车片低于这个温度基本抓不住（工作区大约 400–1000）
+COLD_TYRE = 70        # °C：胎面低于这个就是"没到工作温度"
+
+
+def temps(st):
+    """(最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None"""
+    tel = st.get("carTelemetry") or {}
+    def _min(key):
+        v = [x for x in (tel.get(key) or []) if x]
+        return min(v) if v else None
+    return _min("brakesTempC"), _min("tyresSurfaceTempC"), _min("tyresInnerTempC")
+
+
+def cold_warning(st, sc=False):
+    """安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。
+
+    纯中文：这里要说清"哪个温度低、低到多少"，英文缩写反而丢信息。
+    """
+    bmin, smin, imin = temps(st)
+    cold_brake = bmin is not None and bmin < COLD_BRAKE
+    cold_tyre = smin is not None and smin < COLD_TYRE
+    if not (cold_brake or cold_tyre):
+        return None
+    # TR 风格：报数值 + 一个动作。不说"太冷了""暖起来"这类解释
+    bits = []
+    if cold_brake:
+        bits.append("刹车 %d 度" % bmin)
+    if cold_tyre:
+        bits.append("胎 %d 度" % smin)
+    if cold_brake and cold_tyre:
+        act = "重踩两下，先别推"
+    elif cold_brake:
+        act = "直道重踩两下"
+    else:
+        act = "先别推"
+    return "%s。%s。" % ("、".join(bits), act)
+
+
+# ---------------------------------------------------------------- 电量
+
+ERS_MAX_J = 4_000_000     # F1 25 的 ERS 电池容量量级（4 MJ）
+
+
+def ers_warning(st, strat, laps=None):
+    """ERS 只讲你看不到的东西。
+
+    电量百分比、当前模式 HUD 上都有，报"只剩 12% 留点给关键圈"等于念屏。
+    真正有用的是"这一圈/这几圈的电有没有白留"——跨线时的余量你自己看不见。
+
+    湿地里少放电是对的（电机扭矩大更容易打滑），所以雨天不催。
+    """
+    if not laps:
+        return None
+    recent = [l for l in laps[-3:]
+              if l.get("ersAtLinePercent") is not None and l.get("lapTimeMs")]
+    if len(recent) < 3:
+        return None
+    vals = [l["ersAtLinePercent"] for l in recent]
+    # 其中任意一圈是湿地就不催：雨天留着电是对的
+    if any((l.get("weatherId") or 0) >= 3 for l in recent):
+        return None
+    avg, low = sum(vals) / len(vals), min(vals)
+    if low >= 22:
+        return ("最近三圈跨线时电量还剩 %.0f%% 以上（最少 %.0f%%），"
+                "每圈大约 0.9 兆焦白留了 —— 直道上可以再狠一点，用光不罚速。"
+                % (avg, low))
+    return None
+
+
+def tyre_integrity(st, strat=None):
+    """胎体损伤 / 起泡 —— 但**不能按绝对值报**。
+
+    🔴 2026-10-25 实测纠正（上一版阈值 40% 是错的）：
+    从原始包把 `tyresDamagePercent` 全程拉出来看，它是**随里程线性累积**的：
+        开场 0% → 475 秒 4% → 1312 秒（换胎）回到 1% → 结尾 51%
+    换胎才清零，中间只涨不跌，跑满一套必然超过 40%。
+    结果整场从第 33 圈起每 90 秒念一次「胎体 XX%，要炸。换。」—— 一共 12 遍，
+    而他在赛道上什么都做不了，纯粹是噪音（用户 2026-10-25："最后那几圈一直在吵我"）。
+
+    所以改成按"**异常**"判，不按"高"判：
+      · 起泡 ≥50%：抓地会突然掉，这个是真事（本场全程 0，没误报）
+      · 胎体**单圈涨 ≥8%**：正常累积约 2%/圈，一下涨 8% 说明压到东西/撞了
+      · 胎体绝对值 ≥85%：才叫"要炸"（51% 跑完全场都没事，说明 50% 完全正常）
+    """
+    d = st.get("carDamage") or {}
+    dmg = max(d.get("tyresDamagePercent") or [0] or [0])
+    blis = max(d.get("tyreBlistersPercent") or [0] or [0])
+    jump = ((strat or {}).get("tyres") or {}).get("damageJumpPerLap")
+    if blis >= 50:
+        return "起泡 %d%%，抓地会掉。准备进。" % blis
+    if jump is not None and jump >= 8:
+        return "胎体一下掉了 %d%%。可能扎了。" % int(jump)
+    if dmg >= 85:
+        return "胎体 %d%%，要炸。" % dmg
+    return None
+
+
+# ---------------------------------------------------------------- 黄旗
+
+def yellow_flag(sess, lap):
+    """黄旗该怎么报 —— 关键是"你在不在黄旗区里"，不是报一个玩家看不懂的赛段编号。
+
+    规则背景：黄旗按赛段（marshal zone）出，一个赛段黄，整段都要减速、不许超车，
+    一直到下一个旗点转绿。所以"离黄旗多远"是唯一有用的信息。
+    返回 (文本, 是否紧急)；没有黄旗返回 (None, False)。
+    """
+    zones = sess.get("marshalZones") or []
+    ys = [(i, z) for i, z in enumerate(zones) if z.get("flag") == 3]
+    if not ys:
+        return None, False
+
+    length = sess.get("trackLengthM") or 0
+    here = (lap or {}).get("lapDistanceM")
+    if not length or here is None:
+        return ("黄旗，前面出事了。这一段不许超车，收着点。", True)
+
+    # 先判"我是不是已经在这段黄旗里"：赛段 i 的范围是 start[i] ~ start[i+1]
+    for i, z in ys:
+        start = (z.get("startPct") or 0) * length
+        end = (zones[i + 1].get("startPct") * length) if i + 1 < len(zones) else length
+        if start <= here < end:
+            return ("你现在就在黄旗区里。明显减速，不许超车，随时准备避让。", True)
+
+    # 不在里面：按圈绕过去，找最近的一段还有多远
+    gap = None
+    for i, z in ys:
+        d = ((z.get("startPct") or 0) * length - here) % length
+        gap = d if gap is None else min(gap, d)
+    if gap is not None and gap <= 1500:
+        return ("前方约 %d 米黄旗，前面出事了。不许超车，收着点。"
+                % (int(round(gap / 50.0)) * 50), True)
+    return ("黄旗在赛道另一段，不在你这半圈。注意别在那边超车。", False)
+
+
+def ers_plan(st, strat):
+    """给一份"电怎么花"的方案 —— 这是车手主动问的那件事，不是告警。
+
+    只算四样东西：电量百分比、本圈已放/已收、还剩几圈、离前车多远。
+    本地没有"哪一段该放"的分段数据，所以不给"在 12 号弯放"这种话；
+    只说每圈预算、什么时候全放、什么时候收着跑。
+    """
+    status = st.get("carStatus") or {}
+    store = status.get("ersStorePercent")
+    dep = status.get("ersDeployedThisLapJ") or 0
+    har = (status.get("ersHarvestedThisLapMgukJ") or 0) + \
+          (status.get("ersHarvestedThisLapMguhJ") or 0)
+    mode = status.get("ersDeployMode") or "?"
+    left = strat.get("lapsRemaining")
+    gap_ms = strat.get("gapToCarInFrontMs")
+    pos = strat.get("position")
+
+    if store is None:
+        return None
+    # 有些模式（线上、F1 World）游戏不给电量，全是 0。这时别编。
+    if dep <= 0 and har <= 0 and store <= 0:
+        return None
+
+    if not left or left <= 0:
+        return ("电量 %.0f%%（模式「%s」）。这场没有剩余圈数，按刷圈来："
+                "整圈放完，出弯前收回来。" % (store, mode))
+
+    budget = store / left
+
+    # 最后一圈：留着就是浪费
+    if left <= 1:
+        return ("最后一圈，电量 %.0f%% 全放，不用留 —— 每一段出弯都给满。" % store)
+
+    # 只剩两圈：前半留、最后全放
+    if left == 2:
+        return ("还剩两圈，电量 %.0f%%。这圈按 %.0f%% 用，剩下的留给最后一圈全放。"
+                % (store, budget))
+
+    # 前车在 1.5 秒内：电要留到能超的那一下，不能平摊
+    if gap_ms is not None and pos and pos > 1 and gap_ms <= 1500:
+        return ("离前车 %.2f 秒，电量 %.0f%%。别平摊 —— 这圈只在大直道放 %.0f%%，"
+                "把剩下的压到跟他并排的那一下，一次用掉。"
+                % (gap_ms / 1000.0, store, max(budget * 0.5, 5)))
+
+    # 电量见底又还有好几圈：先说"别放"，再说怎么攒
+    if store < 18:
+        return ("电量只剩 %.0f%%，还有 %d 圈。这圈先别放，靠滑行和刹车回收攒到三成，"
+                "再按每圈 %.0f%% 用。" % (store, left, max(budget, 5)))
+
+    return ("电量 %.0f%%，还剩 %d 圈，每圈预算 %.0f%%。现在是「%s」模式，"
+            "本圈已放 %.2f 兆焦、回收 %.2f 兆焦。2025 车没有 clipping，"
+            "放到跨线时接近 0 才对，剩得多就是白留。"
+            % (store, left, budget, mode, dep / 1e6, har / 1e6))
+
+
+# ---------------------------------------------------------------- 追击
+
+def chase_warning(st, strat, trend):
+    """trend：每圈追近多少秒（正数 = 在追近）。"""
+    if not trend or trend < 0.2:
+        return None
+    gap_ms = strat.get("gapToCarInFrontMs")
+    if not gap_ms:
+        return None
+    gap = gap_ms / 1000.0
+    t = strat.get("tyres") or {}
+    left = t.get("lapsLeftAtCurrentRate")
+    remain = strat.get("lapsRemaining")
+
+    # 追得上但胎撑不住 → 先保胎，这是最容易被忽略的一条
+    if left is not None and remain and left < remain:
+        return call("Don't push", "胎撑不到终点。别追。" )
+
+    if gap <= 1.0:
+        return "DRS 范围，%.1f 秒。" % gap
+    eta = (gap - 1.0) / trend
+    if eta > 12:
+        return None                      # 还远，别吵
+    return call("Push, push", "每圈 %.1f，差 %.1f。%d 圈进 DRS。"
+                % (trend, gap, max(1, eta)))
+
+
+# ---------------------------------------------------------------- 进站博弈
+
+FRESH_GAIN_PER_LAP = 1.0     # 新胎相对旧胎大约每圈赚 1 秒（经验值，不是测出来的）
+
+
+def find_rival(st, strat):
+    """按名次找"紧挨着前面那台车"，返回 (他的圈数据, 他的轮胎)。"""
+    # 名次以策略结论为准，没有就退回落包里的实时值
+    pos = strat.get("position") or (st.get("lapData") or {}).get("position")
+    grid = st.get("gridLap") or []
+    if not pos or not grid or pos <= 1:
+        return None, None
+    rival = None
+    for c in grid:
+        if c.get("position") == pos - 1:
+            rival = c
+            break
+    if not rival:
+        return None, None
+    tyre = None
+    for x in (st.get("gridStatus") or []):
+        if x.get("carIdx") == rival.get("carIdx"):
+            tyre = x
+            break
+    return rival, tyre
+
+
+def pit_call(st, strat):
+    """undercut / overcut 值不值得做。返回一句话或 None。
+
+    undercut（你先进）：靠出站那两圈新胎跑出的时间，抢在他进站之前超过去。
+    overcut（他先进）：你留在外面，用干净空气 + 还能用的胎把时间赚回来。
+
+    两个都要靠整张表才知道：他跑第几圈、进没进站、胎有多旧。
+    """
+    if not is_race(st):
+        return None
+
+    lap, status, sess, t = _parts(st, strat)
+    if _pit_state(lap) in (1, 2):
+        return None
+    rival, rtyre = find_rival(st, strat)
+    if not rival:
+        return None
+
+    gap = (strat.get("gapToCarInFrontMs") or 0) / 1000.0
+    remain = strat.get("lapsRemaining")
+    age = t.get("ageLaps")
+    left = t.get("lapsLeftAtCurrentRate")
+    comp = t.get("compound") or "胎"
+    if not gap or not remain or remain < 4:
+        return None
+
+    # ---- overcut：他已经进站了
+    if rival.get("pit") in (1, 2):
+        if left is not None and left < 1.5:
+            return None                    # 自己的胎也快没了，没资格谈 overcut
+        return call("Overcut, overcut", "他进了。留在外面，胎还有 %s 圈。"
+                    % (("%.0f" % left) if left is not None else "几"))
+
+    # ---- undercut：我们离得近，而且我们的胎比他的旧（新胎才有赚）
+    if age is None or age < 6:
+        return None
+    if rtyre and rtyre.get("ageLaps") is not None and rtyre["ageLaps"] < age - 4:
+        return None                        # 他的胎比我们还新，undercut 没意义
+
+    gain = FRESH_GAIN_PER_LAP * 2          # 出站后两圈的收益
+    if gap <= gain:
+        return call("Undercut, undercut", "离他 %.1f 秒。进，两圈赚 %.1f 秒。"
+                    % (gap, gain))
+    if gap <= 3.5:
+        return call("Undercut is marginal", "离他 %.1f 秒，只赚 %.1f 秒。赌就进。"
+                    % (gap, gain))
+    return None
+
+
+def rival_strategy(st, strat, history=None, wear_hist=None):
+    """预测前车还要不要停 —— 就是虚拟工程师说的"他会停一站/两站"。
+
+    三样数据拼出来的：
+      · history[carIdx]["tyreStints"] —— 他一共换过几套胎（= 已经停过几次）
+      · gridDamage —— 他那套胎当前的磨损（包里 22 台车都有）
+      · wear_hist[carIdx] —— 每圈线记的磨损，算他的退化率
+
+    没有退化率就不编"还要停几次"，只说已经停过几次。
+    """
+    if not is_race(st):
+        return None
+
+    rival, rtyre = find_rival(st, strat)
+    if not rival:
+        return None
+    ci = rival.get("carIdx")
+    remain = strat.get("lapsRemaining")
+    if not remain:
+        return None
+
+    stints = ((history or {}).get(ci) or {}).get("tyreStints") or []
+    stops = max(0, len(stints) - 1)
+
+    wear = None
+    for d in (st.get("gridDamage") or []):
+        if d.get("carIdx") == ci:
+            wear = d.get("wearMax")
+            break
+
+    head = "前车" + ("已经停过 %d 次" % stops if stops else "还没进过站")
+    if wear is None:
+        return None
+
+    rate = None
+    h = (wear_hist or {}).get(ci) or []
+    if len(h) >= 2:
+        (l0, w0), (l1, w1) = h[0], h[-1]
+        if l1 > l0 and w1 >= w0:
+            rate = (w1 - w0) / float(l1 - l0)
+
+    if not rate or rate <= 0.2:
+        # 只有 1 个磨损点，算不出退化率。这时**不说**——
+        # 说了会占掉 4 分钟的播报冷却，把后面真正有用的预测挤掉。
+        return None
+
+    left = max(0.0, (88.0 - wear) / rate)      # 88% 当"必须换"的线
+    if left >= remain:
+        # 别报"还能跑 113 圈"这种数，没意义
+        if left > remain * 1.5:
+            tail = "这套胎够他跑到终点"
+        else:
+            tail = ("这套胎还能跑 %.0f 圈、还差 %d 圈" % (left, remain))
+        return ("%s，%s——我认为他就这一停了，不用再防他进站。"
+                % (head, tail))
+
+    extra = int((remain - left) // max(left, 1.0)) + 1
+    word = {1: "再停一次", 2: "再停两次"}.get(extra, "再停 %d 次" % extra)
+    return ("%s，这套胎还剩 %.0f%%，按他现在的速度只剩 %.0f 圈、还差 %d 圈——"
+            "我认为他要%s。" % (head, wear, left, remain, word))
+
+
+def data_gap_note(st, strat, history=None, wear_hist=None):
+    """算不出来的时候，**明确说算不出来、还要等什么**。
+
+    沉默最难受——车手不知道是没问题还是程序哑了。
+    但也不能刷屏，所以只列真正缺的那一项，bridge 那边 300 秒冷却。
+    """
+    if not is_race(st):
+        return None
+
+    notes = []
+
+    # 前车的退化率：至少两个磨损点才有斜率
+    rival, rtyre = find_rival(st, strat)
+    if rival:
+        h = (wear_hist or {}).get(rival.get("carIdx")) or []
+        if len(h) < 2:
+            need = max(1, 2 - len(h))
+            notes.append("前车我只记到 %d 个磨损点，再跑 %d 圈才能算出他还要不要停"
+                         % (len(h), need))
+            if rtyre and rtyre.get("ageLaps") is not None:
+                notes.append("他现在是 %s、跑了 %d 圈"
+                             % (rtyre.get("compound") or "?", rtyre["ageLaps"]))
+
+    # 自己的退化率：胎太新就没有斜率
+    t = strat.get("tyres") or {}
+    if t.get("lapsLeftAtCurrentRate") is None:
+        age = t.get("ageLaps")
+        if age is not None and age < 3:
+            notes.append("你这套%s才 %d 圈，再跑两圈才有退化速度"
+                         % (t.get("compound") or "胎", age))
+
+    if not notes:
+        return None
+    return "有些还算不出来：" + "；".join(notes) + "。"
+
+
+# ---------------------------------------------------------------- 自检
+
+if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8")
+
+    def mk(comp="半雨胎", age=12, left=8.3, remain=17, lap=20, pos=7,
+           rain=70, wid=3, turning=None, pitted=0):
+        st = {
+            "lapData": {"currentLapNum": lap, "position": pos, "pitStatus": pitted,
+                        "deltaToCarInFrontMs": 1450},
+            "carStatus": {"actualTyreCompound": comp, "tyresAgeLaps": age},
+            "session": {"sessionTypeId": 15, "totalLaps": 36, "weatherId": wid,
+                        "weatherForecast": [{"inMin": 0, "rainPercent": rain,
+                                             "weather": "小雨"}]
+                        + ([{"inMin": turning[0], "rainPercent": turning[1],
+                             "weather": "阴"}] if turning else [])},
+        }
+        strat = {
+            "currentLap": lap, "totalLaps": 36, "lapsRemaining": remain,
+            "position": pos,
+            "tyres": {"compound": comp, "ageLaps": age,
+                      "lapsLeftAtCurrentRate": left},
+        }
+        return st, strat
+
+    cases = [
+        ("安全车·胎撑不到", lambda: safety_car(*mk(left=8.3, remain=17))),
+        ("安全车·老胎", lambda: safety_car(*mk(left=30, remain=20, age=14))),
+        ("安全车·刚换胎", lambda: safety_car(*mk(left=30, remain=20, age=3))),
+        ("安全车·数据不够", lambda: safety_car(*mk(left=None, remain=20))),
+        ("VSC·刚换胎", lambda: safety_car(*mk(left=30, remain=20, age=3), vsc=True)),
+        ("在维修区", lambda: safety_car(*mk(pitted=1))),
+        ("下雨·半雨胎", lambda: rain_start(*mk(comp="半雨胎"))),
+        ("下雨·干胎·大雨", lambda: rain_start(*mk(comp="C3", wid=4, rain=85))),
+        ("下雨·干胎·小雨", lambda: rain_start(*mk(comp="C3", wid=3, rain=50))),
+        ("下雨·干胎·10 分钟后停", lambda: rain_start(*mk(comp="C3", turning=(9, 10)))),
+        ("下雨·只剩 2 圈", lambda: rain_start(*mk(comp="C3", remain=2))),
+        ("雨停·雨胎", lambda: rain_stop(*mk(comp="半雨胎"))),
+        ("雨停·干胎", lambda: rain_stop(*mk(comp="C3"))),
+        ("预报 3 分钟后雨", lambda: rain_eta(mk(comp="C3")[0], mk(comp="C3")[1], 3, "小雨")),
+        ("预报 10 分钟后雨", lambda: rain_eta(mk(comp="C3")[0], mk(comp="C3")[1], 10, "小雨")),
+        ("轮胎临界", lambda: tyre_critical(*mk(left=8.3, remain=17))),
+        ("轮胎够用", lambda: tyre_critical(*mk(left=20, remain=17))),
+        ("红旗·干地·剩 5 圈", lambda: red_flag(*mk(comp="C3", age=15, remain=5, rain=0, wid=1))),
+        ("红旗·干地·剩 12 圈", lambda: red_flag(*mk(comp="C3", age=15, remain=12, rain=0, wid=1))),
+        ("红旗·干地·剩 25 圈", lambda: red_flag(*mk(comp="C3", age=15, remain=25, rain=0, wid=1))),
+        ("红旗·正在下雨", lambda: red_flag(*mk(comp="C3", age=15, remain=20, rain=75, wid=4))),
+        ("红旗·10 分钟后下雨", lambda: red_flag(
+            {"lapData": {"currentLapNum": 20, "pitStatus": 0},
+             "carStatus": {"actualTyreCompound": "C3", "tyresAgeLaps": 15},
+             "session": {"weatherId": 1, "totalLaps": 36,
+                         "weatherForecast": [{"inMin": 0, "rainPercent": 5},
+                                             {"inMin": 10, "rainPercent": 65}]}},
+            {"currentLap": 20, "lapsRemaining": 16, "tyres": {"compound": "C3", "ageLaps": 15}})),
+    ]
+
+    # ---- undercut / overcut
+    def grid(pos=7, rival_pit=0, rival_age=12, rival_car=5):
+        return {
+            "lapData": {"currentLapNum": 20, "pitStatus": 0, "position": pos},
+            "carStatus": {"actualTyreCompound": "C3", "tyresAgeLaps": 10},
+            "session": {"sessionTypeId": 15, "totalLaps": 36},
+            "gridLap": [{"carIdx": rival_car, "position": pos - 1, "lap": 20,
+                         "pit": rival_pit, "lastLapMs": 73000, "gapAheadMs": 1500}],
+            "gridStatus": [{"carIdx": rival_car, "compound": "C3", "ageLaps": rival_age}],
+        }
+
+    def strat(gap=1.5, left=8.0, age=10):
+        return {"currentLap": 20, "lapsRemaining": 16, "position": 7,
+                "gapToCarInFrontMs": int(gap * 1000),
+                "tyres": {"compound": "C3", "ageLaps": age,
+                          "lapsLeftAtCurrentRate": left}}
+
+    extra = [
+        ("undercut·差 1.5 秒", lambda: pit_call(grid(), strat(gap=1.5))),
+        ("undercut·差 3.0 秒", lambda: pit_call(grid(), strat(gap=3.0))),
+        ("undercut·差 6.0 秒", lambda: pit_call(grid(), strat(gap=6.0))),
+        ("overcut·他进站了", lambda: pit_call(grid(rival_pit=1), strat(gap=2.0))),
+        ("overcut·自己胎快没了", lambda: pit_call(grid(rival_pit=1), strat(gap=2.0, left=1.0))),
+        ("我们的胎还新（3 圈）", lambda: pit_call(grid(), strat(age=3))),
+        ("他的胎比我们新得多", lambda: pit_call(grid(rival_age=2), strat(age=10))),
+        ("我们在维修区", lambda: pit_call(dict(grid(), lapData={"currentLapNum": 20, "pitStatus": 1}),
+                                        strat())),
+    ]
+    cases.extend(extra)
+    for name, fn in cases:
+        try:
+            out = fn()
+        except Exception as e:
+            out = "!! 异常 %s" % e
+        print("  %-22s %s" % (name, out if out else "（不说）"))

@@ -1,0 +1,1804 @@
+{
+ "PacketHeader": [
+  {
+   "type": "uint16",
+   "name": "m_packetFormat",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_gameYear",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_gameMajorVersion",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_gameMinorVersion",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_packetVersion",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_packetId",
+   "count": 1
+  },
+  {
+   "type": "uint64",
+   "name": "m_sessionUID",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_sessionTime",
+   "count": 1
+  },
+  {
+   "type": "uint32",
+   "name": "m_frameIdentifier",
+   "count": 1
+  },
+  {
+   "type": "uint32",
+   "name": "m_overallFrameIdentifier",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_playerCarIndex",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_secondaryPlayerCarIndex",
+   "count": 1
+  }
+ ],
+ "CarMotionData": [
+  {
+   "type": "float",
+   "name": "m_worldPositionX",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_worldPositionY",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_worldPositionZ",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_worldVelocityX",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_worldVelocityY",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_worldVelocityZ",
+   "count": 1
+  },
+  {
+   "type": "int16",
+   "name": "m_worldForwardDirX",
+   "count": 1
+  },
+  {
+   "type": "int16",
+   "name": "m_worldForwardDirY",
+   "count": 1
+  },
+  {
+   "type": "int16",
+   "name": "m_worldForwardDirZ",
+   "count": 1
+  },
+  {
+   "type": "int16",
+   "name": "m_worldRightDirX",
+   "count": 1
+  },
+  {
+   "type": "int16",
+   "name": "m_worldRightDirY",
+   "count": 1
+  },
+  {
+   "type": "int16",
+   "name": "m_worldRightDirZ",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_gForceLateral",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_gForceLongitudinal",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_gForceVertical",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_yaw",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_pitch",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_roll",
+   "count": 1
+  }
+ ],
+ "MarshalZone": [
+  {
+   "type": "float",
+   "name": "m_zoneStart",
+   "count": 1
+  },
+  {
+   "type": "int8",
+   "name": "m_zoneFlag",
+   "count": 1
+  }
+ ],
+ "WeatherForecastSample": [
+  {
+   "type": "uint8",
+   "name": "m_sessionType",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_timeOffset",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_weather",
+   "count": 1
+  },
+  {
+   "type": "int8",
+   "name": "m_trackTemperature",
+   "count": 1
+  },
+  {
+   "type": "int8",
+   "name": "m_trackTemperatureChange",
+   "count": 1
+  },
+  {
+   "type": "int8",
+   "name": "m_airTemperature",
+   "count": 1
+  },
+  {
+   "type": "int8",
+   "name": "m_airTemperatureChange",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_rainPercentage",
+   "count": 1
+  }
+ ],
+ "PacketSessionData": [
+  {
+   "type": "uint8",
+   "name": "m_weather",
+   "count": 1
+  },
+  {
+   "type": "int8",
+   "name": "m_trackTemperature",
+   "count": 1
+  },
+  {
+   "type": "int8",
+   "name": "m_airTemperature",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_totalLaps",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_trackLength",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_sessionType",
+   "count": 1
+  },
+  {
+   "type": "int8",
+   "name": "m_trackId",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_formula",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_sessionTimeLeft",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_sessionDuration",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_pitSpeedLimit",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_gamePaused",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_isSpectating",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_spectatorCarIndex",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_sliProNativeSupport",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numMarshalZones",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_safetyCarStatus",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_networkGame",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numWeatherForecastSamples",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_forecastAccuracy",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_aiDifficulty",
+   "count": 1
+  },
+  {
+   "type": "uint32",
+   "name": "m_seasonLinkIdentifier",
+   "count": 1
+  },
+  {
+   "type": "uint32",
+   "name": "m_weekendLinkIdentifier",
+   "count": 1
+  },
+  {
+   "type": "uint32",
+   "name": "m_sessionLinkIdentifier",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_pitStopWindowIdealLap",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_pitStopWindowLatestLap",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_pitStopRejoinPosition",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_steeringAssist",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_brakingAssist",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_gearboxAssist",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_pitAssist",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_pitReleaseAssist",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_ERSAssist",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_DRSAssist",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_dynamicRacingLine",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_dynamicRacingLineType",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_gameMode",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_ruleSet",
+   "count": 1
+  },
+  {
+   "type": "uint32",
+   "name": "m_timeOfDay",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_sessionLength",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_speedUnitsLeadPlayer",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_temperatureUnitsLeadPlayer",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_speedUnitsSecondaryPlayer",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_temperatureUnitsSecondaryPlayer",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numSafetyCarPeriods",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numVirtualSafetyCarPeriods",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numRedFlagPeriods",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_equalCarPerformance",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_recoveryMode",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_flashbackLimit",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_surfaceType",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_lowFuelMode",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_raceStarts",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_tyreTemperature",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_pitLaneTyreSim",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_carDamage",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_carDamageRate",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_collisions",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_collisionsOffForFirstLapOnly",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_mpUnsafePitRelease",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_mpOffForGriefing",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_cornerCuttingStringency",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_parcFermeRules",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_pitStopExperience",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_safetyCar",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_safetyCarExperience",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_formationLap",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_formationLapExperience",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_redFlags",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_affectsLicenceLevelSolo",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_affectsLicenceLevelMP",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numSessionsInWeekend",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_weekendStructure",
+   "count": 12
+  },
+  {
+   "type": "float",
+   "name": "m_sector2LapDistanceStart",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_sector3LapDistanceStart",
+   "count": 1
+  }
+ ],
+ "LapData": [
+  {
+   "type": "uint32",
+   "name": "m_lastLapTimeInMS",
+   "count": 1
+  },
+  {
+   "type": "uint32",
+   "name": "m_currentLapTimeInMS",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_sector1TimeMSPart",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_sector1TimeMinutesPart",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_sector2TimeMSPart",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_sector2TimeMinutesPart",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_deltaToCarInFrontMSPart",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_deltaToCarInFrontMinutesPart",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_deltaToRaceLeaderMSPart",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_deltaToRaceLeaderMinutesPart",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_lapDistance",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_totalDistance",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_safetyCarDelta",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_carPosition",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_currentLapNum",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_pitStatus",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numPitStops",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_sector",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_currentLapInvalid",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_penalties",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_totalWarnings",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_cornerCuttingWarnings",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numUnservedDriveThroughPens",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numUnservedStopGoPens",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_gridPosition",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_driverStatus",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_resultStatus",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_pitLaneTimerActive",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_pitLaneTimeInLaneInMS",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_pitStopTimerInMS",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_pitStopShouldServePen",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_speedTrapFastestSpeed",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_speedTrapFastestLap",
+   "count": 1
+  }
+ ],
+ "ParticipantData": [
+  {
+   "type": "uint8",
+   "name": "m_aiControlled",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_driverId",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_networkId",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_teamId",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_myTeam",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_raceNumber",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_nationality",
+   "count": 1
+  },
+  {
+   "type": "char",
+   "name": "m_name",
+   "count": 32
+  },
+  {
+   "type": "uint8",
+   "name": "m_yourTelemetry",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_showOnlineNames",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_techLevel",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_platform",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numColours",
+   "count": 1
+  }
+ ],
+ "PacketParticipantsData": [
+  {
+   "type": "uint8",
+   "name": "m_numActiveCars",
+   "count": 1
+  }
+ ],
+ "CarSetupData": [
+  {
+   "type": "uint8",
+   "name": "m_frontWing",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_rearWing",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_onThrottle",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_offThrottle",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_frontCamber",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_rearCamber",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_frontToe",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_rearToe",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_frontSuspension",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_rearSuspension",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_frontAntiRollBar",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_rearAntiRollBar",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_frontSuspensionHeight",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_rearSuspensionHeight",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_brakePressure",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_brakeBias",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_engineBraking",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_rearLeftTyrePressure",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_rearRightTyrePressure",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_frontLeftTyrePressure",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_frontRightTyrePressure",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_ballast",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_fuelLoad",
+   "count": 1
+  }
+ ],
+ "PacketCarSetupData": [
+  {
+   "type": "float",
+   "name": "m_nextFrontWingValue",
+   "count": 1
+  }
+ ],
+ "CarTelemetryData": [
+  {
+   "type": "uint16",
+   "name": "m_speed",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_throttle",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_steer",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_brake",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_clutch",
+   "count": 1
+  },
+  {
+   "type": "int8",
+   "name": "m_gear",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_engineRPM",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_drs",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_revLightsPercent",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_revLightsBitValue",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_brakesTemperature",
+   "count": 4
+  },
+  {
+   "type": "uint8",
+   "name": "m_tyresSurfaceTemperature",
+   "count": 4
+  },
+  {
+   "type": "uint8",
+   "name": "m_tyresInnerTemperature",
+   "count": 4
+  },
+  {
+   "type": "uint16",
+   "name": "m_engineTemperature",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_tyresPressure",
+   "count": 4
+  },
+  {
+   "type": "uint8",
+   "name": "m_surfaceType",
+   "count": 4
+  }
+ ],
+ "PacketCarTelemetryData": [
+  {
+   "type": "uint8",
+   "name": "m_mfdPanelIndex",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_mfdPanelIndexSecondaryPlayer",
+   "count": 1
+  },
+  {
+   "type": "int8",
+   "name": "m_suggestedGear",
+   "count": 1
+  }
+ ],
+ "CarStatusData": [
+  {
+   "type": "uint8",
+   "name": "m_tractionControl",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_antiLockBrakes",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_fuelMix",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_frontBrakeBias",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_pitLimiterStatus",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_fuelInTank",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_fuelCapacity",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_fuelRemainingLaps",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_maxRPM",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_idleRPM",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_maxGears",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_drsAllowed",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_drsActivationDistance",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_actualTyreCompound",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_visualTyreCompound",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_tyresAgeLaps",
+   "count": 1
+  },
+  {
+   "type": "int8",
+   "name": "m_vehicleFiaFlags",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_enginePowerICE",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_enginePowerMGUK",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_ersStoreEnergy",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_ersDeployMode",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_ersHarvestedThisLapMGUK",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_ersHarvestedThisLapMGUH",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_ersDeployedThisLap",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_networkPaused",
+   "count": 1
+  }
+ ],
+ "FinalClassificationData": [
+  {
+   "type": "uint8",
+   "name": "m_position",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numLaps",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_gridPosition",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_points",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numPitStops",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_resultStatus",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_resultReason",
+   "count": 1
+  },
+  {
+   "type": "uint32",
+   "name": "m_bestLapTimeInMS",
+   "count": 1
+  },
+  {
+   "type": "double",
+   "name": "m_totalRaceTime",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_penaltiesTime",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numPenalties",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numTyreStints",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_tyreStintsActual",
+   "count": 8
+  },
+  {
+   "type": "uint8",
+   "name": "m_tyreStintsVisual",
+   "count": 8
+  },
+  {
+   "type": "uint8",
+   "name": "m_tyreStintsEndLaps",
+   "count": 8
+  }
+ ],
+ "PacketFinalClassificationData": [
+  {
+   "type": "uint8",
+   "name": "m_numCars",
+   "count": 1
+  }
+ ],
+ "LobbyInfoData": [
+  {
+   "type": "uint8",
+   "name": "m_aiControlled",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_teamId",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_nationality",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_platform",
+   "count": 1
+  },
+  {
+   "type": "char",
+   "name": "m_name",
+   "count": 32
+  },
+  {
+   "type": "uint8",
+   "name": "m_carNumber",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_yourTelemetry",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_showOnlineNames",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_techLevel",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_readyStatus",
+   "count": 1
+  }
+ ],
+ "PacketLobbyInfoData": [
+  {
+   "type": "uint8",
+   "name": "m_numPlayers",
+   "count": 1
+  }
+ ],
+ "CarDamageData": [
+  {
+   "type": "float",
+   "name": "m_tyresWear",
+   "count": 4
+  },
+  {
+   "type": "uint8",
+   "name": "m_tyresDamage",
+   "count": 4
+  },
+  {
+   "type": "uint8",
+   "name": "m_brakesDamage",
+   "count": 4
+  },
+  {
+   "type": "uint8",
+   "name": "m_tyreBlisters",
+   "count": 4
+  },
+  {
+   "type": "uint8",
+   "name": "m_frontLeftWingDamage",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_frontRightWingDamage",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_rearWingDamage",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_floorDamage",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_diffuserDamage",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_sidepodDamage",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_drsFault",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_ersFault",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_gearBoxDamage",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_engineDamage",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_engineMGUHWear",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_engineESWear",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_engineCEWear",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_engineICEWear",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_engineMGUKWear",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_engineTCWear",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_engineBlown",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_engineSeized",
+   "count": 1
+  }
+ ],
+ "LapHistoryData": [
+  {
+   "type": "uint32",
+   "name": "m_lapTimeInMS",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_sector1TimeMSPart",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_sector1TimeMinutesPart",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_sector2TimeMSPart",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_sector2TimeMinutesPart",
+   "count": 1
+  },
+  {
+   "type": "uint16",
+   "name": "m_sector3TimeMSPart",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_sector3TimeMinutesPart",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_lapValidBitFlags",
+   "count": 1
+  }
+ ],
+ "TyreStintHistoryData": [
+  {
+   "type": "uint8",
+   "name": "m_endLap",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_tyreActualCompound",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_tyreVisualCompound",
+   "count": 1
+  }
+ ],
+ "PacketSessionHistoryData": [
+  {
+   "type": "uint8",
+   "name": "m_carIdx",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numLaps",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_numTyreStints",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_bestLapTimeLapNum",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_bestSector1LapNum",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_bestSector2LapNum",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_bestSector3LapNum",
+   "count": 1
+  }
+ ],
+ "TyreSetData": [
+  {
+   "type": "uint8",
+   "name": "m_actualTyreCompound",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_visualTyreCompound",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_wear",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_available",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_recommendedSession",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_lifeSpan",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_usableLife",
+   "count": 1
+  },
+  {
+   "type": "int16",
+   "name": "m_lapDeltaTime",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_fitted",
+   "count": 1
+  }
+ ],
+ "PacketTyreSetsData": [
+  {
+   "type": "uint8",
+   "name": "m_carIdx",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_fittedIdx",
+   "count": 1
+  }
+ ],
+ "PacketMotionExData": [
+  {
+   "type": "float",
+   "name": "m_suspensionPosition",
+   "count": 4
+  },
+  {
+   "type": "float",
+   "name": "m_suspensionVelocity",
+   "count": 4
+  },
+  {
+   "type": "float",
+   "name": "m_suspensionAcceleration",
+   "count": 4
+  },
+  {
+   "type": "float",
+   "name": "m_wheelSpeed",
+   "count": 4
+  },
+  {
+   "type": "float",
+   "name": "m_wheelSlipRatio",
+   "count": 4
+  },
+  {
+   "type": "float",
+   "name": "m_wheelSlipAngle",
+   "count": 4
+  },
+  {
+   "type": "float",
+   "name": "m_wheelLatForce",
+   "count": 4
+  },
+  {
+   "type": "float",
+   "name": "m_wheelLongForce",
+   "count": 4
+  },
+  {
+   "type": "float",
+   "name": "m_heightOfCOGAboveGround",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_localVelocityX",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_localVelocityY",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_localVelocityZ",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_angularVelocityX",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_angularVelocityY",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_angularVelocityZ",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_angularAccelerationX",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_angularAccelerationY",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_angularAccelerationZ",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_frontWheelsAngle",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_wheelVertForce",
+   "count": 4
+  },
+  {
+   "type": "float",
+   "name": "m_frontAeroHeight",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_rearAeroHeight",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_frontRollAngle",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_rearRollAngle",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_chassisYaw",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_chassisPitch",
+   "count": 1
+  },
+  {
+   "type": "float",
+   "name": "m_wheelCamber",
+   "count": 4
+  },
+  {
+   "type": "float",
+   "name": "m_wheelCamberGain",
+   "count": 4
+  }
+ ],
+ "TimeTrialDataSet": [
+  {
+   "type": "uint8",
+   "name": "m_carIdx",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_teamId",
+   "count": 1
+  },
+  {
+   "type": "uint32",
+   "name": "m_lapTimeInMS",
+   "count": 1
+  },
+  {
+   "type": "uint32",
+   "name": "m_sector1TimeInMS",
+   "count": 1
+  },
+  {
+   "type": "uint32",
+   "name": "m_sector2TimeInMS",
+   "count": 1
+  },
+  {
+   "type": "uint32",
+   "name": "m_sector3TimeInMS",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_tractionControl",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_gearboxAssist",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_antiLockBrakes",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_equalCarPerformance",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_customSetup",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_valid",
+   "count": 1
+  }
+ ],
+ "PacketLapPositionsData": [
+  {
+   "type": "uint8",
+   "name": "m_numLaps",
+   "count": 1
+  },
+  {
+   "type": "uint8",
+   "name": "m_lapStart",
+   "count": 1
+  }
+ ]
+}

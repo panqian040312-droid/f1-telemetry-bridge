@@ -1,0 +1,11 @@
+# Racenet 访问令牌（4 小时有效，等同登录态）——绝对不能进版本库
+trace/.racenet-token
+
+# 抓下来的原始接口数据（体积大、可重新取）
+trace/racenet/
+
+# 运行时产物
+run/
+raw/
+*.tmp
+__pycache__/

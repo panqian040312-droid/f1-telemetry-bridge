@@ -1,0 +1,443 @@
+[
+ {
+  "lap": 1,
+  "lapTimeMs": 72120,
+  "lapTime": "1:12.120",
+  "sector1Ms": 18251,
+  "sector2Ms": 36918,
+  "invalid": false,
+  "position": 1,
+  "compound": "C2",
+  "tyreAgeLaps": 0,
+  "fuelInTankKg": 8.65,
+  "fuelUsedKg": null,
+  "tyresWearPercent": [
+   4.0,
+   5.0,
+   3.0,
+   3.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792304998.4589508
+ },
+ {
+  "lap": 2,
+  "lapTimeMs": 72975,
+  "lapTime": "1:12.975",
+  "sector1Ms": 18335,
+  "sector2Ms": 37560,
+  "invalid": false,
+  "position": 1,
+  "compound": "C2",
+  "tyreAgeLaps": 1,
+  "fuelInTankKg": 7.23,
+  "fuelUsedKg": 1.42,
+  "tyresWearPercent": [
+   6.0,
+   7.0,
+   4.0,
+   5.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792305071.457678
+ },
+ {
+  "lap": 3,
+  "lapTimeMs": 72584,
+  "lapTime": "1:12.584",
+  "sector1Ms": 18281,
+  "sector2Ms": 37435,
+  "invalid": false,
+  "position": 1,
+  "compound": "C2",
+  "tyreAgeLaps": 2,
+  "fuelInTankKg": 5.81,
+  "fuelUsedKg": 1.42,
+  "tyresWearPercent": [
+   8.0,
+   9.0,
+   6.0,
+   6.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792305162.2030568
+ },
+ {
+  "lap": 4,
+  "lapTimeMs": 72214,
+  "lapTime": "1:12.214",
+  "sector1Ms": 18228,
+  "sector2Ms": 37152,
+  "invalid": false,
+  "position": 1,
+  "compound": "C2",
+  "tyreAgeLaps": 3,
+  "fuelInTankKg": 4.41,
+  "fuelUsedKg": 1.4,
+  "tyresWearPercent": [
+   10.0,
+   11.0,
+   7.0,
+   8.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792305234.3939307
+ },
+ {
+  "lap": 5,
+  "lapTimeMs": 73350,
+  "lapTime": "1:13.350",
+  "sector1Ms": 18510,
+  "sector2Ms": 37618,
+  "invalid": false,
+  "position": 1,
+  "compound": "C2",
+  "tyreAgeLaps": 4,
+  "fuelInTankKg": 2.99,
+  "fuelUsedKg": 1.42,
+  "tyresWearPercent": [
+   12.0,
+   13.0,
+   8.0,
+   9.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792305387.0517273
+ },
+ {
+  "lap": 6,
+  "lapTimeMs": 72374,
+  "lapTime": "1:12.374",
+  "sector1Ms": 18206,
+  "sector2Ms": 37178,
+  "invalid": false,
+  "position": 1,
+  "compound": "C2",
+  "tyreAgeLaps": 5,
+  "fuelInTankKg": 1.57,
+  "fuelUsedKg": 1.42,
+  "tyresWearPercent": [
+   14.0,
+   16.0,
+   9.0,
+   11.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792305467.774909
+ },
+ {
+  "lap": 7,
+  "lapTimeMs": 74226,
+  "lapTime": "1:14.226",
+  "sector1Ms": 18358,
+  "sector2Ms": 38837,
+  "invalid": false,
+  "position": 1,
+  "compound": "C2",
+  "tyreAgeLaps": 6,
+  "fuelInTankKg": 0.19,
+  "fuelUsedKg": 1.38,
+  "tyresWearPercent": [
+   16.0,
+   17.0,
+   10.0,
+   12.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792305542.0146751
+ },
+ {
+  "lap": 8,
+  "lapTimeMs": 74139,
+  "lapTime": "1:14.139",
+  "sector1Ms": 19383,
+  "sector2Ms": 37633,
+  "invalid": false,
+  "position": 1,
+  "compound": "C2",
+  "tyreAgeLaps": 7,
+  "fuelInTankKg": 5.79,
+  "fuelUsedKg": -5.6,
+  "tyresWearPercent": [
+   23.0,
+   25.0,
+   16.0,
+   19.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792307880.0496483
+ },
+ {
+  "lap": 9,
+  "lapTimeMs": 74101,
+  "lapTime": "1:14.101",
+  "sector1Ms": 18691,
+  "sector2Ms": 38048,
+  "invalid": false,
+  "position": 1,
+  "compound": "C2",
+  "tyreAgeLaps": 8,
+  "fuelInTankKg": 4.39,
+  "fuelUsedKg": 1.4,
+  "tyresWearPercent": [
+   25.0,
+   27.0,
+   17.0,
+   20.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792308008.584628
+ },
+ {
+  "lap": 10,
+  "lapTimeMs": 73308,
+  "lapTime": "1:13.308",
+  "sector1Ms": 18328,
+  "sector2Ms": 37929,
+  "invalid": false,
+  "position": 1,
+  "compound": "C3",
+  "tyreAgeLaps": 0,
+  "fuelInTankKg": 5.81,
+  "fuelUsedKg": -1.42,
+  "tyresWearPercent": [
+   5.0,
+   6.0,
+   4.0,
+   5.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792309406.4348128
+ },
+ {
+  "lap": 11,
+  "lapTimeMs": 73076,
+  "lapTime": "1:13.076",
+  "sector1Ms": 18500,
+  "sector2Ms": 37499,
+  "invalid": false,
+  "position": 1,
+  "compound": "C3",
+  "tyreAgeLaps": 1,
+  "fuelInTankKg": 5.82,
+  "fuelUsedKg": -0.01,
+  "tyresWearPercent": [
+   13.0,
+   15.0,
+   11.0,
+   13.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792309611.8311152
+ },
+ {
+  "lap": 12,
+  "lapTimeMs": 73064,
+  "lapTime": "1:13.064",
+  "sector1Ms": 18374,
+  "sector2Ms": 37662,
+  "invalid": false,
+  "position": 1,
+  "compound": "C3",
+  "tyreAgeLaps": 2,
+  "fuelInTankKg": 12.14,
+  "fuelUsedKg": -6.32,
+  "tyresWearPercent": [
+   23.0,
+   25.0,
+   19.0,
+   21.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792309799.0063634
+ },
+ {
+  "lap": 13,
+  "lapTimeMs": 73073,
+  "lapTime": "1:13.073",
+  "sector1Ms": 18281,
+  "sector2Ms": 37757,
+  "invalid": false,
+  "position": 1,
+  "compound": "C3",
+  "tyreAgeLaps": 3,
+  "fuelInTankKg": 10.73,
+  "fuelUsedKg": 1.41,
+  "tyresWearPercent": [
+   26.0,
+   28.0,
+   20.0,
+   23.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792309905.126121
+ },
+ {
+  "lap": 14,
+  "lapTimeMs": 73279,
+  "lapTime": "1:13.279",
+  "sector1Ms": 18299,
+  "sector2Ms": 37826,
+  "invalid": false,
+  "position": 1,
+  "compound": "C3",
+  "tyreAgeLaps": 4,
+  "fuelInTankKg": 9.32,
+  "fuelUsedKg": 1.41,
+  "tyresWearPercent": [
+   29.0,
+   32.0,
+   22.0,
+   26.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792309978.406732
+ },
+ {
+  "lap": 15,
+  "lapTimeMs": 73707,
+  "lapTime": "1:13.707",
+  "sector1Ms": 18331,
+  "sector2Ms": 38047,
+  "invalid": false,
+  "position": 1,
+  "compound": "C3",
+  "tyreAgeLaps": 5,
+  "fuelInTankKg": 7.92,
+  "fuelUsedKg": 1.4,
+  "tyresWearPercent": [
+   32.0,
+   35.0,
+   24.0,
+   27.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792310052.1272397
+ },
+ {
+  "lap": 16,
+  "lapTimeMs": 73204,
+  "lapTime": "1:13.204",
+  "sector1Ms": 18324,
+  "sector2Ms": 37506,
+  "invalid": false,
+  "position": 1,
+  "compound": "C3",
+  "tyreAgeLaps": 6,
+  "fuelInTankKg": 6.51,
+  "fuelUsedKg": 1.41,
+  "tyresWearPercent": [
+   35.0,
+   38.0,
+   25.0,
+   29.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792310125.3467395
+ },
+ {
+  "lap": 17,
+  "lapTimeMs": 73431,
+  "lapTime": "1:13.431",
+  "sector1Ms": 18583,
+  "sector2Ms": 37679,
+  "invalid": false,
+  "position": 1,
+  "compound": "C3",
+  "tyreAgeLaps": 7,
+  "fuelInTankKg": 5.1,
+  "fuelUsedKg": 1.41,
+  "tyresWearPercent": [
+   37.0,
+   42.0,
+   27.0,
+   31.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792310198.7751744
+ },
+ {
+  "lap": 18,
+  "lapTimeMs": 73641,
+  "lapTime": "1:13.641",
+  "sector1Ms": 18371,
+  "sector2Ms": 38133,
+  "invalid": false,
+  "position": 2,
+  "compound": "C3",
+  "tyreAgeLaps": 8,
+  "fuelInTankKg": 3.7,
+  "fuelUsedKg": 1.4,
+  "tyresWearPercent": [
+   41.0,
+   45.0,
+   29.0,
+   34.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792310294.4652863
+ },
+ {
+  "lap": 19,
+  "lapTimeMs": 73166,
+  "lapTime": "1:13.166",
+  "sector1Ms": 18571,
+  "sector2Ms": 38032,
+  "invalid": false,
+  "position": 2,
+  "compound": "C3",
+  "tyreAgeLaps": 9,
+  "fuelInTankKg": 2.31,
+  "fuelUsedKg": 1.39,
+  "tyresWearPercent": [
+   44.0,
+   49.0,
+   30.0,
+   36.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792310402.1687698
+ },
+ {
+  "lap": 20,
+  "lapTimeMs": 72863,
+  "lapTime": "1:12.863",
+  "sector1Ms": 18192,
+  "sector2Ms": 37986,
+  "invalid": false,
+  "position": 2,
+  "compound": "C3",
+  "tyreAgeLaps": 10,
+  "fuelInTankKg": 0.93,
+  "fuelUsedKg": 1.38,
+  "tyresWearPercent": [
+   47.0,
+   52.0,
+   31.0,
+   38.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792310475.0528228
+ },
+ {
+  "lap": 21,
+  "lapTimeMs": 76094,
+  "lapTime": "1:16.094",
+  "sector1Ms": 18625,
+  "sector2Ms": 39041,
+  "invalid": false,
+  "position": 2,
+  "compound": "C3",
+  "tyreAgeLaps": 11,
+  "fuelInTankKg": 0.05,
+  "fuelUsedKg": 0.88,
+  "tyresWearPercent": [
+   49.0,
+   55.0,
+   33.0,
+   39.0
+  ],
+  "pitStatus": "在赛道",
+  "recordedAt": 1792310569.3829832
+ }
+]

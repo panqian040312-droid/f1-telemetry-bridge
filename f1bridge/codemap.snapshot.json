@@ -1,0 +1,889 @@
+{
+ "analysis.py": {
+  "funcs": [
+   "_fmt",
+   "nearby_rivals"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 835
+ },
+ "atomicio.py": {
+  "funcs": [
+   "write_json_atomic",
+   "write_text_atomic"
+  ],
+  "routes": [],
+  "files": [
+   "state.json"
+  ],
+  "lines": 53
+ },
+ "brakemap.py": {
+  "funcs": [
+   "build",
+   "load",
+   "main",
+   "merc"
+  ],
+  "routes": [],
+  "files": [
+   "aligned.json",
+   "layout.json"
+  ],
+  "lines": 207
+ },
+ "bridge.py": {
+  "funcs": [
+   "_add_incident",
+   "_garage_sync",
+   "_hold_window",
+   "_msgbox",
+   "_on_penalty",
+   "_radio_log",
+   "_run",
+   "_store_tables",
+   "_track_incidents",
+   "current_for_analysis",
+   "dump_loop",
+   "game_running",
+   "game_udp_settings",
+   "main",
+   "on_packet",
+   "pit_approach",
+   "recent_incidents",
+   "rivals_snapshot",
+   "run_http",
+   "run_tray",
+   "save_pits",
+   "snapshot",
+   "voice_loop",
+   "warn"
+  ],
+  "routes": [
+   "/laps",
+   "/radio",
+   "/raw",
+   "/state",
+   "/strategy",
+   "/weather"
+  ],
+  "files": [
+   "garage.db",
+   "pits.json"
+  ],
+  "lines": 1539
+ },
+ "chat.py": {
+  "funcs": [
+   "bridge_get",
+   "main",
+   "prime_telemetry",
+   "speak",
+   "telemetry_text"
+  ],
+  "routes": [],
+  "files": [
+   "AI_question.json"
+  ],
+  "lines": 139
+ },
+ "check-apikey.py": {
+  "funcs": [
+   "main"
+  ],
+  "routes": [],
+  "files": [
+   "apikey.txt"
+  ],
+  "lines": 93
+ },
+ "check-index.py": {
+  "funcs": [
+   "is_placeholder",
+   "load_code",
+   "main",
+   "resolve_file"
+  ],
+  "routes": [],
+  "files": [
+   "F1控制台.cmd",
+   "pits.json",
+   "地图文件名，默认 索引.md",
+   "索引.md"
+  ],
+  "lines": 170
+ },
+ "coach.py": {
+  "funcs": [
+   "_fmt_lap",
+   "_next_rain",
+   "_parts",
+   "_pit_state",
+   "_rain_turning",
+   "call",
+   "chase_warning",
+   "cold_warning",
+   "data_gap_note",
+   "ers_plan",
+   "ers_warning",
+   "find_rival",
+   "grip_warning",
+   "is_dry",
+   "is_inter",
+   "is_race",
+   "is_wet",
+   "lap_diag",
+   "lap_note",
+   "penalty_plan",
+   "pit_call",
+   "rain_eta",
+   "rain_start",
+   "rain_stop",
+   "red_flag",
+   "rival_strategy",
+   "safety_car",
+   "session_kind",
+   "temps",
+   "tyre_critical",
+   "tyre_integrity",
+   "yellow_flag"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 921
+ },
+ "codemap.py": {
+  "funcs": [
+   "_docline",
+   "_find_cycles",
+   "_is_http",
+   "_local_imports",
+   "_reachable",
+   "_strings",
+   "_udp_tables",
+   "check",
+   "diff",
+   "impact",
+   "load_snapshot",
+   "main",
+   "record",
+   "scan",
+   "scan_module",
+   "selftest",
+   "snapshot_of",
+   "write_maps"
+  ],
+  "routes": [
+   "/state"
+  ],
+  "files": [
+   "cmd",
+   "code-map.json",
+   "code-map.md",
+   "codemap.snapshot.json",
+   "db",
+   "flag",
+   "json",
+   "lock",
+   "log",
+   "md",
+   "pid",
+   "txt",
+   "wav",
+   "变更记录.md",
+   "索引.md"
+  ],
+  "lines": 535
+ },
+ "context.py": {
+  "funcs": [
+   "_get",
+   "_rain_outlook",
+   "_sec",
+   "build"
+  ],
+  "routes": [
+   "/state",
+   "/strategy"
+  ],
+  "files": [],
+  "lines": 420
+ },
+ "corners.py": {
+  "funcs": [
+   "bin_lap",
+   "brake_start",
+   "clean",
+   "corners_of",
+   "find_apexes",
+   "lap_time",
+   "load_laps",
+   "main",
+   "pick",
+   "show",
+   "smooth"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 250
+ },
+ "drive.py": {
+  "funcs": [
+   "drop_rewound",
+   "event_info",
+   "fmt_t",
+   "load",
+   "locking_wheels",
+   "main",
+   "merge_events",
+   "offroad_surfaces",
+   "report",
+   "spinning_wheels"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 352
+ },
+ "driving.py": {
+  "funcs": [],
+  "routes": [],
+  "files": [],
+  "lines": 82
+ },
+ "fitpage.py": {
+  "funcs": [
+   "inject",
+   "main",
+   "parse_design",
+   "strip"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 137
+ },
+ "garage.py": {
+  "funcs": [
+   "fmt",
+   "list_tracks",
+   "main",
+   "track_name",
+   "track_report"
+  ],
+  "routes": [],
+  "files": [
+   "garage.db"
+  ],
+  "lines": 383
+ },
+ "healthcheck.py": {
+  "funcs": [
+   "_get_json",
+   "_run",
+   "check_ai",
+   "check_asr",
+   "check_bridge",
+   "check_button",
+   "check_mic",
+   "check_voice",
+   "run",
+   "voice_report"
+  ],
+  "routes": [],
+  "files": [
+   "ptt.txt"
+  ],
+  "lines": 283
+ },
+ "incident.py": {
+  "funcs": [
+   "analyse_attempt",
+   "clean_laps",
+   "describe",
+   "load",
+   "main",
+   "split_by_rewind"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 207
+ },
+ "lint.py": {
+  "funcs": [
+   "check_file",
+   "collect",
+   "fingerprint",
+   "load_baseline",
+   "main"
+  ],
+  "routes": [],
+  "files": [
+   "lint.baseline.json"
+  ],
+  "lines": 169
+ },
+ "listen.py": {
+  "funcs": [
+   "_mtime",
+   "_norm",
+   "_publish_heard",
+   "ask_gateway",
+   "beep",
+   "control",
+   "conv_id_now",
+   "find_wake",
+   "fix_asr",
+   "fix_homophones",
+   "gateway_alive",
+   "import_deps",
+   "is_muted",
+   "list_devices",
+   "main",
+   "mic_test",
+   "normalize",
+   "pick_engine",
+   "set_muted"
+  ],
+  "routes": [
+   "/api/v1/runs",
+   "/api/v1/runs/%s/stream",
+   "/state"
+  ],
+  "files": [
+   "AI_answer.txt",
+   "AI_question.json",
+   "heard.txt",
+   "tokens.txt"
+  ],
+  "lines": 790
+ },
+ "mode.py": {
+  "funcs": [
+   "allows",
+   "describe",
+   "get",
+   "is_quali",
+   "muted",
+   "set",
+   "threshold"
+  ],
+  "routes": [],
+  "files": [
+   "mute.flag",
+   "speech_mode.txt"
+  ],
+  "lines": 128
+ },
+ "packets.py": {
+  "funcs": [
+   "_enum",
+   "_setup_plausible",
+   "ms_to_time",
+   "parse_car_damage",
+   "parse_car_setups",
+   "parse_car_status",
+   "parse_car_telemetry",
+   "parse_event",
+   "parse_final_classification",
+   "parse_grid_damage",
+   "parse_grid_lap",
+   "parse_grid_motion",
+   "parse_grid_status",
+   "parse_grid_telemetry",
+   "parse_header",
+   "parse_lap_data",
+   "parse_lap_positions",
+   "parse_motion",
+   "parse_motion_ex",
+   "parse_packet",
+   "parse_participants",
+   "parse_session",
+   "parse_session_history",
+   "parse_tyre_sets",
+   "sector_to_ms"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 966
+ },
+ "panel.py": {
+  "funcs": [
+   "bridge_radio",
+   "bridge_state",
+   "main",
+   "newest_log",
+   "read_ptt",
+   "tail"
+  ],
+  "routes": [],
+  "files": [
+   "heard.txt",
+   "log",
+   "mute.flag",
+   "panel.pid",
+   "pick-button.cmd",
+   "show.flag",
+   "test-button.cmd"
+  ],
+  "lines": 807
+ },
+ "pitentry.py": {
+  "funcs": [
+   "all_laps",
+   "dev_profile",
+   "load_laps",
+   "main",
+   "median_line",
+   "onset",
+   "to_line"
+  ],
+  "routes": [],
+  "files": [
+   "pits.json"
+  ],
+  "lines": 202
+ },
+ "practice.py": {
+  "funcs": [
+   "_get_json",
+   "analyse_stint",
+   "apply_fuel_correction",
+   "archive",
+   "demo_laps",
+   "fetch_live",
+   "fmt_ms",
+   "linfit",
+   "mad",
+   "main",
+   "parse_ms",
+   "plan_strategy",
+   "report",
+   "stintify",
+   "usable_laps"
+  ],
+  "routes": [
+   "/laps",
+   "/state"
+  ],
+  "files": [],
+  "lines": 717
+ },
+ "quali.py": {
+  "funcs": [
+   "best_sectors",
+   "evolution",
+   "fmt_ms",
+   "laps_of",
+   "main",
+   "report",
+   "sec",
+   "sessions",
+   "weak_sector"
+  ],
+  "routes": [],
+  "files": [
+   "garage.db"
+  ],
+  "lines": 232
+ },
+ "racenet.py": {
+  "funcs": [
+   "_at",
+   "_corner_table",
+   "_dev_rows_html",
+   "_fetch_laps",
+   "_fetch_leaderboard",
+   "_fetch_spline",
+   "_lap_rows_html",
+   "_legend_html",
+   "_nearest_idx",
+   "_style_laps",
+   "api_get",
+   "brake_gate_ids",
+   "build_chart",
+   "build_svg",
+   "corner_times",
+   "corners_of",
+   "deviation_report",
+   "dir_of",
+   "dist_to_polyline",
+   "ea_line",
+   "gate_offsets",
+   "gates_of",
+   "grab_token_from_browser",
+   "lap_meta",
+   "lap_points",
+   "lateral_offsets",
+   "lateral_profile",
+   "load_token",
+   "main",
+   "my_ssid",
+   "my_times",
+   "nearest_gate",
+   "norm_track",
+   "poly_d",
+   "render",
+   "save_json",
+   "speed_color",
+   "track_edges",
+   "track_metres"
+  ],
+  "routes": [
+   "/api/identity/secured"
+  ],
+  "files": [
+   "index.json",
+   "leaderboard.json",
+   "spline.json"
+  ],
+  "lines": 982
+ },
+ "racenet_all.py": {
+  "funcs": [
+   "build_one",
+   "main",
+   "render_from_store",
+   "track_table",
+   "write_index"
+  ],
+  "routes": [],
+  "files": [
+   "leaderboard.json",
+   "spline.json",
+   "本地没有 spline.json"
+  ],
+  "lines": 255
+ },
+ "racingline.py": {
+  "funcs": [
+   "build",
+   "curvature",
+   "main",
+   "project",
+   "smooth",
+   "to_svg"
+  ],
+  "routes": [],
+  "files": [
+   "ring.json",
+   "segments.json"
+  ],
+  "lines": 186
+ },
+ "radio.py": {
+  "funcs": [
+   "_parts",
+   "describe",
+   "judge",
+   "read_state"
+  ],
+  "routes": [
+   "/state"
+  ],
+  "files": [],
+  "lines": 283
+ },
+ "rawdump.py": {
+  "funcs": [],
+  "routes": [],
+  "files": [],
+  "lines": 104
+ },
+ "rawread.py": {
+  "funcs": [
+   "iter_packets",
+   "main",
+   "pid_of"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 98
+ },
+ "replay.py": {
+  "funcs": [
+   "as_lap_record",
+   "load",
+   "main",
+   "to_state"
+  ],
+  "routes": [],
+  "files": [
+   "garage.db"
+  ],
+  "lines": 179
+ },
+ "replaycap.py": {
+  "funcs": [
+   "main",
+   "port_from_xml"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 262
+ },
+ "replayprobe.py": {
+  "funcs": [
+   "_report_empty",
+   "game_running",
+   "main",
+   "port_from_xml",
+   "report"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 253
+ },
+ "selftest.py": {
+  "funcs": [
+   "header",
+   "main"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 95
+ },
+ "session_view.py": {
+  "funcs": [
+   "add_delta",
+   "aligned_ring",
+   "build_html",
+   "build_session",
+   "db_index",
+   "lap_payload",
+   "load_frames",
+   "main",
+   "match_db",
+   "mode_code",
+   "polyline",
+   "project",
+   "racenet_track",
+   "scan_traces",
+   "sector_times",
+   "smooth_arr",
+   "split_runs",
+   "trace_time"
+  ],
+  "routes": [],
+  "files": [
+   "aligned.json",
+   "garage.db",
+   "spline.json"
+  ],
+  "lines": 946
+ },
+ "set-port.py": {
+  "funcs": [
+   "field",
+   "find_config",
+   "game_running",
+   "main",
+   "read_udp_tag",
+   "set_port",
+   "show"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 165
+ },
+ "speech.py": {
+  "funcs": [
+   "_log_spoken",
+   "_synth_with_deadline",
+   "clear_flag",
+   "cut",
+   "play_wav",
+   "prewarm",
+   "request_cut",
+   "sapi_say",
+   "say_text",
+   "speak",
+   "watch"
+  ],
+  "routes": [],
+  "files": [
+   "cut.flag",
+   "sapi_%d.wav",
+   "spoken.txt"
+  ],
+  "lines": 270
+ },
+ "sup.py": {
+  "funcs": [
+   "_gw_roots",
+   "alive",
+   "daemonize_stdio",
+   "find_first",
+   "log",
+   "main",
+   "open_log",
+   "pid_alive",
+   "port_open",
+   "read_ptt_button",
+   "spawn",
+   "start_bridge",
+   "start_gateway",
+   "start_replaycap",
+   "start_voice",
+   "status",
+   "stop_all",
+   "wait_port"
+  ],
+  "routes": [],
+  "files": [
+   "apikey.txt",
+   "ptt.txt",
+   "status.txt",
+   "stop.flag",
+   "sup.pid",
+   "voice.pid",
+   "停止        双击 stop-all.cmd",
+   "收到 stop.flag"
+  ],
+  "lines": 484
+ },
+ "telemetry_view.py": {
+  "funcs": [
+   "build_html",
+   "downsample",
+   "load_lap",
+   "main",
+   "pick_trace",
+   "track_path"
+  ],
+  "routes": [],
+  "files": [
+   "ring.json"
+  ],
+  "lines": 241
+ },
+ "trace.py": {
+  "funcs": [
+   "build_aliases",
+   "build_ledger",
+   "check_sizes",
+   "cmd_build",
+   "cmd_check",
+   "cmd_field",
+   "cmd_req",
+   "cmd_tree",
+   "code_structs",
+   "code_unpacks",
+   "code_uses",
+   "expand_types",
+   "load_spec",
+   "main",
+   "spec_fields",
+   "spec_size",
+   "write_tree"
+  ],
+  "routes": [],
+  "files": [
+   "spec-fields.json",
+   "台账.json",
+   "树.md",
+   "需求台账.json"
+  ],
+  "lines": 416
+ },
+ "tray.py": {
+  "funcs": [
+   "find_game_icon"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 297
+ },
+ "tts_edge.py": {
+  "funcs": [
+   "_key",
+   "_mp3_to_wav",
+   "_prune",
+   "_synth",
+   "_voices",
+   "available",
+   "build",
+   "cache_stats",
+   "cached_wav",
+   "loudness_norm",
+   "main",
+   "normalize_wav",
+   "prewarm"
+  ],
+  "routes": [],
+  "files": [
+   "wav"
+  ],
+  "lines": 254
+ },
+ "ttslock.py": {
+  "funcs": [],
+  "routes": [],
+  "files": [
+   "tts.lock"
+  ],
+  "lines": 69
+ },
+ "udpcover.py": {
+  "funcs": [
+   "code_keys",
+   "load_spec",
+   "main",
+   "pick_struct",
+   "render",
+   "users",
+   "words"
+  ],
+  "routes": [],
+  "files": [
+   "udp-coverage.md",
+   "规格纯文本-可搜索.txt"
+  ],
+  "lines": 229
+ },
+ "voice.py": {
+  "funcs": [
+   "_hold_window",
+   "_run",
+   "build_answer",
+   "get_json",
+   "get_text",
+   "hotkey_loop",
+   "is_check_phrase",
+   "list_xinput",
+   "main",
+   "one_turn",
+   "parse_hotkey",
+   "relay_to_ai",
+   "sec",
+   "strip_wake",
+   "watch_ai_answer",
+   "xinput_loop"
+  ],
+  "routes": [
+   "/radio",
+   "/state",
+   "/strategy"
+  ],
+  "files": [
+   "AI_answer.txt",
+   "AI_question.json",
+   "_loopback.wav",
+   "_phrases.json",
+   "转接文件   AI_question.json / AI_answer.txt"
+  ],
+  "lines": 1011
+ },
+ "wheel.py": {
+  "funcs": [
+   "_main",
+   "buttons",
+   "devices",
+   "pressed_numbers"
+  ],
+  "routes": [],
+  "files": [
+   "ptt.txt"
+  ],
+  "lines": 236
+ }
+}

@@ -1,0 +1,64 @@
+# ============================================================
+# F1 遥测桥 / 语音教练
+# 只把「源码 + 文档 + 规格」放进版本库，运行时数据一律排除
+# ============================================================
+
+# ----- 密钥：绝对不能进版本库 -----
+apikey.txt
+**/.racenet-token
+.env
+*.key
+*.pem
+
+# ----- 逐帧遥测数据（单场几百 MB，可重新录） -----
+f1bridge/trace/
+f1bridge/raw/
+*.jsonl
+
+# ----- 语音识别模型（229 MB 二进制） -----
+f1bridge/models/
+*.onnx
+
+# ----- Python 虚拟环境 / 缓存 -----
+f1bridge/.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# ----- 运行时产物 -----
+f1bridge/run/
+f1bridge/logs/
+f1bridge/map.zip
+f1bridge/*.pid
+f1bridge/_loopback.wav
+f1bridge/_out.txt
+f1bridge/_phrases.json
+f1bridge/AI_answer.txt
+f1bridge/AI_question.json
+f1bridge/index-check-result.txt
+f1bridge/ptt.txt
+
+# ----- 数据库（含个人驾驶数据，首次运行自建） -----
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# ----- 历史备份快照 -----
+backup/
+
+# ----- 第三方仓库克隆（别人写的，不该进本库）-----
+f1voice/upstream/
+
+# ----- 临时截图（逐帧抽帧用，与代码无关） -----
+_frames*/
+_frames/
+*.jpg
+*.jpeg
+*.png
+
+# ----- 工作区元数据 -----
+.workbuddy/
+.DS_Store
+Thumbs.db

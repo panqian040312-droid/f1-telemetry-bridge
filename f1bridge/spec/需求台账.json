@@ -1,0 +1,192 @@
+{
+ "说明": "需求台账：每条需求 = 用户原话 + 落点 + 依据。只有用户明确说过的才收；我的分析结论不放这里。",
+ "requirements": [
+  {
+   "id": "R1",
+   "title": "练习/排位/冲刺排位全静音，只有正赛播报",
+   "quote": "排位赛彻底闭嘴，只收集数据；练习赛也不说，只有正赛说",
+   "date": "2026-10-21",
+   "impl": [
+    {
+     "file": "mode.py",
+     "func": "threshold",
+     "anchor": "P_SILENT 优先于 on/off（L43 注释）"
+    }
+   ],
+   "basis": [
+    "业务规则：官方 sessionType 1-4 练习 / 5-9 排位 / 10-14 冲刺排位 / 15-17 正赛"
+   ],
+   "verify": "跑一圈排位赛：/state 里有 muted 记录，spoken 里无实际播报"
+  },
+  {
+   "id": "R2",
+   "title": "正赛前 3 圈一条都不说",
+   "quote": "刚发车就说我的刹车冷，我没开暖胎圈可不是冷吗",
+   "date": "2026-10-21",
+   "impl": [
+    {
+     "file": "bridge.py",
+     "func": "fire",
+     "anchor": "0 < currentLapNum <= 3 直接返回（L298 注释 / L308 留痕）"
+    }
+   ],
+   "basis": [
+    "业务规则：发车圈冷胎冷刹车必然，提醒无信息量"
+   ],
+   "verify": "发车后三圈：spoken 里出现 muted:true 且 why=发车前 3 圈"
+  },
+  {
+   "id": "R3",
+   "title": "不播的东西也要算，计算不能停",
+   "quote": "不播的东西也要算，计算不能停止",
+   "date": "2026-10-21",
+   "impl": [
+    {
+     "file": "bridge.py",
+     "func": "fire",
+     "anchor": "静音只写 /state，不 return 计算（L305）"
+    }
+   ],
+   "basis": [
+    "业务规则：静音只是不开口，策略与圈速照常落库"
+   ],
+   "verify": "静音状态下 /strategy 仍有完整数值；赛后能查到被挡播报"
+  },
+  {
+   "id": "R4",
+   "title": "只说游戏工程师给不了的（不重复）",
+   "quote": "我不想要重复的播报，我要的是给出游戏工程师给不了的建议；安全车出现的时候游戏内的工程师会马上反应",
+   "date": "2026-10-21",
+   "impl": [
+    {
+     "file": "bridge.py",
+     "func": "voice_loop",
+     "anchor": "安全车相关分支不再重复播报（L417 注释）"
+    }
+   ],
+   "basis": [
+    "业务规则：F1 25 自带工程师会说 SC/红旗/罚时/进站提示/天气"
+   ],
+   "verify": "安全车出动：只出现我们自己补的那句，不出现和游戏重复的提示"
+  },
+  {
+   "id": "R5",
+   "title": "轮胎只用颜色说，不用 C1–C5 编号",
+   "quote": "禁止再说 C1–C5 配方编号，他记不住。一律用颜色",
+   "date": "2026-10-20",
+   "impl": [
+    {
+     "file": "coach.py",
+     "func": "tyre_pick",
+     "anchor": "红胎/黄胎分支（L406 起）"
+    }
+   ],
+   "basis": [
+    "业务规则：红=软、黄=中性、白=硬、绿=半雨、蓝=全雨"
+   ],
+   "verify": "全项目播报文案里 grep 不到 C1..C5"
+  },
+  {
+   "id": "R6",
+   "title": "刹车地图：湿滑用蓝、干地用橙",
+   "quote": "雨天/湿滑 = 蓝（水），干地 = 橙（暖、干）。别再反过来。",
+   "date": "2026-10-20",
+   "impl": [
+    {
+     "file": "brakemap.py",
+     "func": "render",
+     "anchor": "C_DRY / C_WET 常量（L12 注释）"
+    }
+   ],
+   "basis": [
+    "业务规则：颜色语义固定，避免看错"
+   ],
+   "verify": "打开 map/复盘/brake-map.html：雨圈是蓝、干圈是橙"
+  },
+  {
+   "id": "R7",
+   "title": "倒带只回几十秒，倒带后罚时状态要作废",
+   "quote": "倒带只会倒几十秒",
+   "date": "2026-10-21",
+   "impl": [
+    {
+     "file": "analysis.py",
+     "func": "LapLog.update",
+     "anchor": "倒带处理（L80 注释）"
+    },
+    {
+     "file": "bridge.py",
+     "func": "voice_loop",
+     "anchor": "FLBK_PENDING 作废罚时状态"
+    }
+   ],
+   "basis": [
+    "官方规格：倒带不会重发历史帧，靠时间戳回退判断"
+   ],
+   "verify": "倒带后不出现误报或重复罚时播报"
+  },
+  {
+   "id": "R8",
+   "title": "别吵：普通播报之间至少隔 6 秒",
+   "quote": "吵吵死了",
+   "date": "2026-10-20",
+   "impl": [
+    {
+     "file": "radio.py",
+     "func": "put",
+     "anchor": "普通消息间隔 ≥6 秒（L255）"
+    }
+   ],
+   "basis": [
+    "业务规则：紧急项（安全车/雨/进站）不受此限"
+   ],
+   "verify": "一场比赛里相邻两条普通播报的时间差 ≥6s"
+  },
+  {
+   "id": "R9",
+   "title": "正赛全量保存原始 UDP 包",
+   "quote": "下一场正赛务必保存全部原始数据",
+   "date": "2026-10-21",
+   "impl": [
+    {
+     "file": "bridge.py",
+     "func": "main",
+     "anchor": "--raw 开关（L1257）"
+    }
+   ],
+   "basis": [
+    "官方规格：包 10（车损）/包 3（事件）字段多，事后要能重解"
+   ],
+   "verify": "raw/ 下有 raw_*.bin；python rawread.py <文件> --list 能列出各包条数"
+  },
+  {
+   "id": "R10",
+   "title": "拿到标准行车线（不用自己猜）",
+   "quote": "图中的虚线部分就是标准行车线，你去看看EA有没有在什么地方放出来这个数据过",
+   "date": "2026-10-22",
+   "impl": [
+    {
+     "file": "racenet.py",
+     "func": "ea_line",
+     "anchor": "spline 接口的门连线就是标准线；track_edges 给左右边界"
+    },
+    {
+     "file": "racenet.py",
+     "func": "main",
+     "anchor": "--track/--me/--render（L~640）"
+    },
+    {
+     "file": "racenet.py",
+     "func": "lateral_profile",
+     "anchor": "算每个采样点离标准线的横向偏移"
+    }
+   ],
+   "basis": [
+    "EA Racenet 接口 performanceAnalysis/spline：track.gates[].position + waypoints 左右限制",
+    "实测判定：车手走线离门连线平均 1.07 m、离几何中线 2.80 m → 门铺在行车线上",
+    "performanceAnalysis/ghost：单圈 251~339 点，含 x/y/z、速度、油门、刹车、档位"
+   ],
+   "verify": "python racenet.py --track brazil --render → map/复盘/racenet-16-brazil.html 存在且地图上有虚线+实线两层"
+  }
+ ]
+}

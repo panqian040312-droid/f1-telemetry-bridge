@@ -1,0 +1,1539 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+F1 25 遥测桥
+    F1 25 ──UDP──> 桥 ──原样转发一份──> MOZA Pit House（本机实测 22027）
+                     └──解析 + 累积圈次 + 算策略──> 本机 HTTP 接口
+
+只用 Python 标准库，不需要装任何依赖。
+
+常规用法（在本文件夹下执行）：
+    python bridge.py                    听 20777，转发给 MOZA，HTTP 开在 8765
+    python bridge.py --voice            额外开启语音播报（用 Windows 自带语音，需实测）
+    python bridge.py --dump             只统计收到的包类型和长度
+    python bridge.py --no-forward       不转发给 MOZA
+
+读数据：
+    http://127.0.0.1:8765/radio     一段话讲清现在的局面（推荐先看这个）
+    http://127.0.0.1:8765/strategy  策略结论（JSON）
+    http://127.0.0.1:8765/laps      已跑完的圈次记录（JSON）
+    http://127.0.0.1:8765/state     全部实时数据（JSON）
+    http://127.0.0.1:8765/raw       每种包的原始前 64 字节（核对字段用）
+    http://127.0.0.1:8765/          实时面板
+"""
+
+import argparse
+import json
+import os
+import queue
+import socket
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+# 让 packets.py / analysis.py 能被找到，不受"从哪个目录启动"影响
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import coach
+import driving
+import mode
+import packets as pk
+import radio
+import speech
+import ttslock
+from analysis import LapLog
+
+# ---------------------------------------------------------------- 共享状态
+
+LOCK = threading.RLock()
+# 必须是可重入锁：warn() 自己会拿这把锁，而它有时候是在持锁的代码里被调用的
+# （比如包长度不符那条告警）。用普通 Lock 会当场死锁，桥看起来还在、其实不干活了。
+
+LIVE = {
+    "session": None, "lapData": None, "carTelemetry": None,
+    "carStatus": None, "carDamage": None, "sessionHistory": None,
+    "motionEx": None,
+    "gridLap": None,          # 22 台车的圈数据（找前车、看他进没进站）
+    "gridStatus": None,       # 22 台车的轮胎配方/胎龄
+    "gridDamage": None,       # 22 台车的轮胎磨损（用来预测别人的进站）
+    "playerCarIndex": None,
+}
+
+
+def _store_tables(parsed):
+    """把"整张表"类的数据塞进 LIVE：对手的胎、每圈名次、赛车手名、调校、成绩单。
+
+    单独拆出来是为了别把 on_packet 撑爆（那里已经是收包主循环）。
+    """
+    for key, dst in (("gridStatus", "gridStatus"), ("gridDamage", "gridDamage"),
+                     ("lapPositions", "lapPositions"), ("tyreSets", "tyreSets"),
+                     ("carSetups", "carSetups"),
+                     ("finalClassification", "finalClassification")):
+        if parsed.get(key):
+            LIVE[dst] = parsed[key]
+    if parsed.get("participants"):
+        LIVE["participants"] = parsed["participants"]["drivers"]
+
+# 最近十几秒内的"异常动作"（锁死 / 出弯打滑 / 压出赛道）。
+# 语音里问"我锁死了怎么办"要答得具体，就必须有这个东西。
+INCIDENTS = []
+# 每台车的历史包（stint 数 = 已经停过几次）和磨损轨迹（算别人的退化率）
+HISTORY = {}          # carIdx -> sessionHistory dict
+WEAR_HIST = {}        # carIdx -> [(lap, wear%)]
+
+# ---- 进站口在赛道上的位置（米）
+# 游戏没告诉我们进站口在哪，但**我们自己进站的那一刻**的 lapDistanceM 就是它。
+# 第一次进站学一次，按赛道存下来，之后每个赛季都能用。
+PITS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pits.json")
+# 车手说"别烦我"之后，这里会出现一个文件，所有自动播报静默；删掉就恢复。
+PEN_QUIET_S = 8           # 线上：等这么久再说策略，避开游戏自己念罚时
+PEN_CONFIRM_S = 15        # 离线单人：罚时连续这么久还没回退掉，才算真的
+                          # （回退能退到 10 秒前，所以他一般 10 秒内就决定了）
+FLBK_PENDING = [False]    # 刚发生过回退，罚时状态要作废
+# PENA 事件的类型名（官方附录 Penalty types）。**必须定义在这** ——
+# 2026-10-25 发现它和 PEN_LAST 一起丢了，_on_penalty 里引用未定义变量，
+# 桥一旦收到罚单事件就 NameError，收包线程直接死。
+PENALTY_TYPES = {0: "通过维修区", 1: "停走罚", 2: "发车位罚", 3: "罚时提醒",
+                 4: "时间罚", 5: "警告", 6: "取消资格"}
+PEN_LAST = [None]     # 上一条罚单的指纹，去重用（游戏同一罚单会发两次）
+TRACE = driving.LapTrace()   # 本圈的操作账本（油/刹车/转向/交通）
+CUR_SID = [None]        # 当前赛段类型 id（fire 判断"排位赛默认静音"要用）
+try:
+    with open(PITS_FILE, encoding="utf-8") as _f:
+        PIT_ENTRY = json.load(_f)
+except Exception:
+    PIT_ENTRY = {}
+
+
+def save_pits():
+    """原子写：先写 .tmp 再整体替换。中途被关掉也只丢这一次学习，不会留下半个 JSON。"""
+    tmp = PITS_FILE + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(PIT_ENTRY, f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, PITS_FILE)
+    except OSError:
+        pass
+
+
+def pit_approach(st):
+    """离进站口还有多少米。不知道进站口在哪就返回 None（当成"还远"）。
+
+    pits.json 里可能有两种写法：
+        16                     老格式，只有一个数（pitStatus 翻转点，偏晚）
+        {"entry": 3920, "gate": 4268}
+                                entry = 真正脱离赛车线的那一米（用 pitentry.py 算的），
+                                gate  = 游戏把状态翻成"进站中"的地方。优先用 entry。
+    """
+    lap = st.get("lapData") or {}
+    sess = st.get("session") or {}
+    tid = sess.get("trackId")
+    raw = PIT_ENTRY.get(str(tid)) if tid is not None else None
+    if isinstance(raw, dict):
+        raw = raw.get("entry") if raw.get("entry") is not None else raw.get("gate")
+    entry = raw
+    d = lap.get("lapDistanceM")
+    length = sess.get("trackLengthM") or 0
+    if entry is None or d is None or not length:
+        return None
+    return (entry - d) % length
+_INCIDENT_KEEP_SEC = 15.0
+WHEELS_CN = ["左后", "右后", "左前", "右前"]
+OFFROAD_TYPES = (4, 5, 6, 7, 8)
+
+
+def _add_incident(kind, wheel, dist, value, now):
+    for e in reversed(INCIDENTS):
+        if e["kind"] == kind and e["wheel"] == wheel and now - e["t"] < 1.2:
+            return                      # 同一次动作不重复记
+    INCIDENTS.append({"t": now, "kind": kind, "wheel": wheel,
+                      "dist": dist, "value": round(value, 3)})
+    if len(INCIDENTS) > 40:
+        del INCIDENTS[:-40]
+
+
+def _track_incidents():
+    """按 60Hz 的车遥测包算一次：这一帧有没有锁死 / 打滑 / 压草"""
+    tel = LIVE.get("carTelemetry") or {}
+    mx = LIVE.get("motionEx") or {}
+    lap = LIVE.get("lapData") or {}
+    spd = tel.get("speedKph")
+    ws = mx.get("wheelSpeedMs")
+    if spd is None or not ws or spd < 20:
+        return
+    v = spd / 3.6
+    now = time.time()
+    dist = lap.get("lapDistance")
+    brk = tel.get("brake") or 0.0
+
+    if brk > 0.4:                        # 刹车中：轮速明显低于车速 = 锁死
+        for i, w in enumerate(ws):
+            if w > 0 and w / v < 0.78:
+                _add_incident("lock", WHEELS_CN[i], dist, w / v, now)
+                break
+    elif brk < 0.25:                     # 没刹车：后轮空转 = 出弯打滑
+        for i in (0, 1):
+            if ws[i] > 0 and ws[i] / v > 1.15:
+                _add_incident("spin", WHEELS_CN[i], dist, ws[i] / v, now)
+                break
+
+    surf = tel.get("surfaceType") or []
+    for i, s in enumerate(surf):
+        if s in OFFROAD_TYPES:
+            _add_incident("off", WHEELS_CN[i], dist, s, now)
+            break
+
+
+def recent_incidents():
+    now = time.time()
+    return [e for e in INCIDENTS if now - e["t"] <= _INCIDENT_KEEP_SEC]
+
+STATE = {
+    "startedAt": time.time(),
+    "listen": None,
+    "forwardTargets": [],
+    "voiceEnabled": False,
+    "scope": {},            # packetId -> 最近一次解析结果
+    "raw": {},              # packetId -> {bytes, hex}
+    "counters": {},         # packetId -> 收包数
+    "sizeMismatch": {},     # packetId -> 与官方声明大小不符的次数
+    "totalPackets": 0,
+    "totalBytes": 0,        # 累计收到的字节数，用来算"全存原始包要多大"
+    "forwarded": 0,
+    "lastPacketAt": None,
+    "warnings": [],
+    "spoken": [],
+}
+
+LOG = LapLog()
+
+
+def warn(msg):
+    with LOCK:
+        if msg not in STATE["warnings"] and len(STATE["warnings"]) < 30:
+            STATE["warnings"].append(msg)
+
+
+# ---------------------------------------------------------------- 语音播报
+
+class Voice:
+    """用 Windows 自带的 System.Speech 说话，不依赖第三方库。"""
+
+    # 两个坑都踩过：
+    #   1) 管道进来的是 UTF-8，PowerShell 默认按控制台代码页（中文系统 GBK）解码 →
+    #      中文变成乱码字符，念出来是怪音。InputEncoding 必须显式设 UTF-8。
+    #   2) 系统默认声音可能是英文（David/Zira），用英文声音念中文同样是怪音。
+    PS = ("[Console]::InputEncoding=[System.Text.Encoding]::UTF8;"
+          "Add-Type -AssemblyName System.Speech;"
+          "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
+          "$zh = $s.GetInstalledVoices()|Where-Object{$_.VoiceInfo.Culture.Name -like 'zh*'}"
+          "|Select-Object -First 1;"
+          "if($zh){$s.SelectVoice($zh.VoiceInfo.Name)};"
+          "$s.Rate = 1; $s.Speak([Console]::In.ReadToEnd())")
+
+    def __init__(self, enabled):
+        self.enabled = enabled
+        self.broken = None
+        self.q = queue.Queue()
+        if enabled:
+            threading.Thread(target=self._worker, daemon=True).start()
+
+    def say(self, text):
+        if not self.enabled or self.broken:
+            return
+        self.q.put(text)
+
+    def _worker(self):
+        while True:
+            text = self.q.get()
+            try:
+                # 语音助手那边也在说话（它是另一个进程），抢同一个喇叭要排队，
+                # 否则两句话叠在一起谁都听不清。
+                # 走 speech.say_text：**先等神经语音**（稳态 0.6–1.1 秒，最多等 3 秒），
+                # 只有合成不出来才退本机 SAPI。以前是"缓存没有就先用系统语音"，
+                # 结果带数字的句子几乎从不重复、缓存永远命不中，他听到的全是
+                # Microsoft Huihui —— 机械、闷、还小声。
+                with ttslock.speak_lock():
+                    rc, out, err = speech.say_text(text, timeout=30)
+                if rc is not None and rc < 0:
+                    continue                      # 被掐断，正常，不算故障
+                if rc != 0:
+                    self.broken = (err or "未知错误").strip()[:200]
+                    warn("语音播报失败，已关闭：%s" % self.broken)
+            except Exception as e:
+                self.broken = str(e)[:200]
+                warn("语音播报失败，已关闭：%s" % self.broken)
+
+
+VOICE = Voice(False)
+
+# 电台调度：不是想说就说，等到直道再说。真实播报都走它。
+# 由 main() 在 --voice 打开时创建并启动。
+RADIO = None
+
+
+def _radio_log(msg):
+    print(msg)
+
+
+def voice_loop():
+    """规则播报：只在事件发生时报，不刷屏。"""
+    cool = {}
+    band = [0]
+    pos = [None]
+    lap_count = [0]
+    sc_last = [0]
+    wx_last = [None]        # 上一次"确认过"的雨况
+    wx_seen = [None, 0.0]   # (候选值, 第一次见到它的时刻)，用来做稳定窗口
+    pit_prev = [None]      # 上一帧的 pitStatus，用来学进站口位置
+    cliff_done = [False]      # "胎撑不到终点"只提醒一次，换胎后重新允许
+    health_done = [False]     # "胎体要炸"整套胎只说一次
+    age_last = [None]
+    red_last = [None]         # 上一帧的红旗场次数，涨了就是刚出红旗
+    gaps = []                 # 每圈线时的前车差距（秒），用来算追击趋势
+    # 罚时要**连续存在 60 秒**才算数：车手会回退，回退后罚时会消失，
+    # 早报就是虚惊一场。sec=当前罚时秒数，since=从什么时候开始一直是这个值。
+    pen_state = {"sec": None, "since": 0.0, "ok": False, "told": False}
+
+    # 剩不到 3 圈就别再喊"进站/换胎"了 —— 换完也追不回来，只会烦人。
+    # 2026-10-25 用户："最后那几圈一直在吵我，一直让我进。"
+    PIT_KEYS = {"tyre_health", "tyre_cliff", "pit_call", "grip_loss",
+                "rain_on", "rain_off", "wear"}
+
+    def fire(key, cooldown, text, urgent=False, cut=False, prio=0):
+        now = time.time()
+        if key in PIT_KEYS:
+            _sess = LIVE.get("session") or {}
+            _tot = _sess.get("totalLaps")
+            _cur = (LIVE.get("lapData") or {}).get("currentLapNum") or 0
+            if _tot and _cur and (_tot - _cur) <= 3:
+                return
+        # 正赛前 3 圈一条都不说。发车那几圈本来就乱，冷胎、冷刹车是必然的
+        # （用户 2026-10-21："刚发车就说我的刹车冷，我没开暖胎圈可不是冷吗"）。
+        # 拦在最前面，连冷却都不消耗。
+        if CUR_SID[0] in mode.RACE:
+            _ln = (LIVE.get("lapData") or {}).get("currentLapNum") or 0
+            if 0 < _ln <= 3:
+                # 只是不说，算出来的东西照样留痕：/state 里能看到"这条算到过但没说"。
+                # 用户 2026-10-21："不播的东西也要算，计算不能停止。"
+                with LOCK:
+                    STATE["spoken"].append({"t": round(now, 1), "text": text,
+                                            "muted": True, "why": "发车前 3 圈"})
+                return
+        if now - cool.get(key, 0) < cooldown:
+            return
+        cool[key] = now
+        # 该不该说：按优先级放行。P2 关键（安全车/红旗/天气）永远说，
+        # P1 战术（进站/轮胎/油）静音也说，P0 闲聊静音就闭嘴。
+        if not mode.allows(prio, CUR_SID[0]):
+            with LOCK:
+                STATE["spoken"].append({"t": round(now, 1), "text": text, "muted": True})
+            return
+        with LOCK:
+            STATE["spoken"].append({"t": round(now, 1), "text": text})
+        if RADIO is not None:
+            # 排队等直道。urgent 的（安全车/雨/进站）只要没在重刹就说。
+            # cut：不等当前那句说完（只有"安全车＋快到进站口"会用到）
+            RADIO.put(text, urgent=urgent, cut=cut)
+        else:
+            VOICE.say(text)
+
+    while True:
+        time.sleep(1.0)
+        if VOICE.broken:
+            return
+        # 游戏没在发数据（菜单 / 车库 / 结算 / 已经退出）就别说话。
+        # 以前这里照样拿冻结的遥测继续算，能对着同一份旧数据反复播报天气预报 ——
+        # 车手听到的就是"它又莫名其妙说了一句"。
+        last = STATE.get("lastPacketAt")
+        if not last or time.time() - last > 10:
+            continue
+        try:
+            st = current_for_analysis()
+            lap = st.get("lapData")
+            if not lap or not lap.get("currentLapNum"):
+                continue
+            # 每秒算一次策略，后面安全车/下雨/轮胎临界都要用它
+            s = LOG.strategy(st)
+            CUR_SID[0] = (st.get("session") or {}).get("sessionTypeId")
+
+            # 1) 新圈完成
+            done = len(LOG.laps)
+            if done > lap_count[0]:
+                lap_count[0] = done
+                rec = LOG.laps[-1]
+                # 圈速不再每圈都报（游戏里自己看得见）。只在"不对劲"时说：
+                # 被取消 / 明显掉速 / 刷出个人最快。
+                if rec.get("lapTime"):
+                    prev = [x for x in LOG.laps[:-1]
+                            if x.get("lapTimeMs") and not x.get("invalid")]
+                    best = min((x["lapTimeMs"] for x in prev), default=None)
+                    recent = prev[-5:]
+                    avg = (sum(x["lapTimeMs"] for x in recent) / float(len(recent))
+                           if len(recent) >= 3 else None)
+                    kind, note = coach.lap_note(rec, None, avg)
+                    if kind == "slow":
+                        # 慢了就归因：交通 / 胎耗 / 操作 / 天气，带数字
+                        prev_wear = None
+                        if len(LOG.laps) >= 2:
+                            pw = LOG.laps[-2].get("tyresWearPercent")
+                            prev_wear = max(pw) if pw else None
+                        note = coach.lap_diag(rec, TRACE.summary(), st, s,
+                                              avg, prev_wear) or note
+                    if note:
+                        # 分开冷却：取消和掉速是两件事，不该互相顶掉
+                        fire("lap_" + kind, 20, note, prio=0)
+                    TRACE.reset()          # 新的一圈重新算
+                # 每圈线记一次前车差距：同一个位置采样，比随机时刻准
+                g = lap.get("deltaToCarInFrontMs")
+                if g:
+                    gaps.append(g / 1000.0)
+                    del gaps[:-4]
+                # 每圈评估一次 undercut / overcut
+                call = coach.pit_call(st, s)
+                if call:
+                    fire("pit_call", 60, call, urgent=True, prio=1)
+
+                # 每圈给所有车记一次磨损：算别人的退化率，才能预测他停几站
+                now_lap = lap.get("currentLapNum")
+                for d in (st.get("gridDamage") or []):
+                    ci, w = d.get("carIdx"), d.get("wearMax")
+                    if ci is not None and w is not None and now_lap:
+                        WEAR_HIST.setdefault(ci, []).append((now_lap, w))
+                        del WEAR_HIST[ci][:-5]
+
+                # 前车还要不要停（"我认为他会停两站"）
+                call = coach.rival_strategy(st, s, HISTORY, WEAR_HIST)
+                if call:
+                    fire("rival_plan", 240, call, prio=0)
+                else:
+                    # 算不出来就直说，别沉默；用单独的冷却，免得占掉真预测的说话机会
+                    call = coach.data_gap_note(st, s, HISTORY, WEAR_HIST)
+                    if call:
+                        fire("data_gap", 300, call, prio=0)
+
+            # 2) 安全车 —— 这是全场最值钱的决策点，不能只说"注意消耗"
+            sc = (st.get("session") or {}).get("safetyCarStatusId") or 0
+            if sc in (1, 2) and sc_last[0] == 0:
+                # 离进站口多近？近了就必须立刻说，不能等上一句念完。
+                # 远了、或者刚过进站口这圈已经进不去 → 正常排队，别打断。
+                gap_m = pit_approach(st)
+                hurry = gap_m is not None and 150 <= gap_m <= 1000
+                call = coach.safety_car(st, s, vsc=(sc == 2))
+                if call:
+                    if hurry:
+                        print("[播报] 安全车，距进站口约 %d 米 → 掐断当前播报" % gap_m)
+                    fire("sc", 30, call, urgent=True, cut=hurry, prio=2)
+                if GARAGE:  GARAGE.add_event("vsc" if sc == 2 else "safety_car", {},
+                            lap=(st.get("lapData") or {}).get("currentLapNum"))
+                # else：**不出声**。游戏自带的工程师会第一时间报安全车
+                # （用户 2026-10-21："安全车出现的时候游戏内的工程师会马上反应"），
+                # 我们再说一遍就是叠音；而"注意燃油和轮胎消耗"没有任何可执行内容。
+                # 我们值钱的是"进不进站"那个判断，算不出来就闭嘴。
+            sc_last[0] = sc
+
+            # 学进站口位置：我们自己 pitStatus 0→1 的那一刻，lapDistanceM 就是进站口
+            pit_now = lap.get("pitStatusId")
+            if (pit_prev[0] == 0 and pit_now == 1
+                    and lap.get("lapDistanceM") is not None
+                    and (st.get("session") or {}).get("trackId") is not None):
+                tid = str((st.get("session") or {})["trackId"])
+                old = PIT_ENTRY.get(tid)
+                d = lap["lapDistanceM"]
+                # 这里学的只是"游戏翻状态"的那一刻，比真正脱离赛车线晚几秒。
+                # 如果 pits.json 里已经有 pitentry.py 算好的 entry，就别把它冲掉，
+                # 只更新 gate（两者取平均，越跑越准）。
+                # 2026-10-19 实测：排位赛回车库、进站后倒车这些动作也会让 pitStatus
+                # 0→1，于是学到 55 米、2153 米这种假值，再和 4268 平均成 2046，
+                # 整条数据就废了。所以：只认正赛、明显偏离的采样不学。
+                in_race = CUR_SID[0] in mode.RACE
+                ok_val = d > 1000
+                if isinstance(old, dict):
+                    g = old.get("gate")
+                    if in_race and ok_val and (g is None or abs(d - g) < 800):
+                        old["gate"] = round(d if g is None else (g + d) / 2.0)
+                elif old is None:
+                    if ok_val:
+                        PIT_ENTRY[tid] = {"entry": None, "gate": round(d)}
+                else:
+                    # 旧格式（纯数字）：直接升级成新结构，不再和它平均
+                    PIT_ENTRY[tid] = {"entry": None, "gate": round(d) if ok_val else old}
+                save_pits()
+                print("[学习] 记下赛道 %s 的进站口位置：%s"
+                      % (tid, PIT_ENTRY[tid]))
+            pit_prev[0] = pit_now
+
+            # 3) 轮胎：分档播磨损；撑不到终点时单独给一次"该进来了"
+            wear = (st.get("carDamage") or {}).get("tyresWearPercent")
+            if wear:
+                w = max(wear)
+                b = int(w // 10) * 10
+                # 只在 80% 报一次。以前每跨一个 10% 档（40/50/60/70/80）就说一遍
+                # "轮胎磨损 45%，已用 12 圈"——磨损条和胎龄 HUD 上都有，
+                # 一套胎念 5 次，一场三套胎就是 15 次。2026-10-20 用户：别念屏。
+                if b > band[0] and b >= 80:
+                    left = (s.get("tyres") or {}).get("lapsLeftAtCurrentRate")
+                    extra = ("，按这个速度还够 %.0f 圈" % left) if left is not None else ""
+                    fire("wear", 300,
+                         "轮胎磨损到 %d%%%s" % (b, extra),
+                         prio=1)
+                band[0] = b
+            # 爆胎前兆：胎体损伤 / 起泡（磨损到 80% 只是慢，这两个会直接炸）
+            # 每套胎只喊一次。2026-10-25 实测：胎体从 40% 一路爬到 51%，
+            # 90 秒冷却等于整场念了 12 遍"要炸，换"—— 而他在赛道上什么都做不了，
+            # 纯噪音。真到该换的时候由 tyre_cliff（第几圈进）说。
+            _h = coach.tyre_integrity(st, s)
+            if _h and not health_done[0]:
+                fire("tyre_health", 90, _h, urgent=True, prio=1)
+                health_done[0] = True
+            if not cliff_done[0]:
+                call = coach.tyre_critical(st, s)
+                if call:
+                    fire("tyre_cliff", 180, call, urgent=True, prio=1)
+                    cliff_done[0] = True
+            # 换了新胎（胎龄变小）→ 允许下一次再提醒
+            age_now = (st.get("carStatus") or {}).get("tyresAgeLaps")
+            if age_now is not None and age_last[0] is not None and age_now < age_last[0]:
+                cliff_done[0] = False
+                health_done[0] = False
+                band[0] = 0
+            age_last[0] = age_now
+
+            # 罚时：**不播报**。游戏自带的工程师会念"5 秒罚时"，我们再念就是叠音。
+            # 我们只做两件事：
+            #   ① 确认它是不是被回退掉了（离线等 15 秒；线上没回退，等 8 秒避开游戏播报）
+            #   ② 确认之后把它算进策略，并提醒"策略要怎么改"
+            if FLBK_PENDING[0]:
+                FLBK_PENDING[0] = False
+                pen_state.update(sec=None, since=0.0, ok=False, told=False)
+
+            pen = lap.get("penaltiesSec") or 0
+            online = bool((st.get("session") or {}).get("networkGame"))
+            need = PEN_QUIET_S if online else PEN_CONFIRM_S
+            if pen <= 0:
+                pen_state.update(sec=None, since=0.0, ok=False, told=False)
+            elif pen != pen_state["sec"]:
+                # 新罚单或秒数变了：重新计时，也允许重新提醒一次
+                pen_state.update(sec=pen, since=time.time(), ok=False, told=False)
+            elif not pen_state["ok"] and time.time() - pen_state["since"] >= need:
+                pen_state["ok"] = True
+            if pen_state["ok"] and not pen_state["told"]:
+                pen_state["told"] = True
+                call = coach.penalty_plan(st, s, pen)
+                if call:
+                    fire("penalty_plan", 60, call, prio=1)
+
+            # 4) 位置变化
+            p = lap.get("position")
+            if p and p != pos[0]:
+                # 第一次读到也报一次（桥中途启动、或者刚回退过都得知道自己在第几），
+                # 只有起跑瞬间（第 1 圈）不报——那时候报"第 1 位"是废话。
+                if pos[0] is not None or (lap.get("currentLapNum") or 0) >= 2:
+                    # 冷却 45 秒：名次在 1↔2 之间来回抖的时候，8 秒一次会念到人烦
+                    fire("pos", 45, "现在是第 %d 位" % p, prio=0)
+            pos[0] = p
+
+            # 5) 燃油 / 进站（strategy 已经在上面算过）
+            for v in s.get("verdict", []):
+                if "燃油不够" in v:
+                    # 说具体差额，别只说"需要省油"——那句话游戏自己会弹，
+                    # 值钱的是"还差 1.8 kg、每圈得省 0.15 kg"这个数字。
+                    fire("fuel", 300, v, urgent=True, prio=1)
+                # verdict 里的"这套胎还够约 22 圈，建议第 26 圈左右进站"是**长期计划**，
+                # 不是"现在要做什么"。第 4 圈就把这份计划念出来没有行动价值
+                # （重放实测：第 4 圈就播了"建议第 26 圈进站"）。
+                # 真要进站由 tyre_critical（撑不到终点）和 pit_call（undercut）说。
+
+            # 6) 天气 —— 晴雨混合时这条最关键，要直接给"换什么胎"
+            sess = st.get("session") or {}
+            wid = sess.get("weatherId")
+            if wid is not None:
+                # 雨刚起的时候 weatherId 会在「阴(2)」和「小雨(3)」之间来回抖，
+                # 抖一次就触发一次 rain_on/rain_off —— 2026-10-19 排位赛实测
+                # 三句"Stay out"在一分钟内连着念。所以要求新状态**连续 6 秒**才认。
+                now = time.time()
+                if wx_seen[0] != wid:
+                    wx_seen[0], wx_seen[1] = wid, now
+                stable = (now - wx_seen[1]) >= 6.0
+                if stable and wid != wx_last[0]:
+                    if (wid >= 3 and wx_last[0] is not None and wx_last[0] < 3
+                            and CUR_SID[0] in mode.RACE):
+                        call = coach.rain_start(st, s) or "雨来了。"
+                        fire("rain_on", 300, call, urgent=True, prio=2)
+                    elif (wid < 3 and wx_last[0] is not None and wx_last[0] >= 3
+                          and CUR_SID[0] in mode.RACE):
+                        call = coach.rain_stop(st, s) or "雨停了。"
+                        fire("rain_off", 300, call, urgent=True, prio=2)
+                    wx_last[0] = wid
+                # 赛道在变湿但游戏还没改口（weatherId 仍然 <3）——
+                # 2026-10-25 实测这套信号的窗口是 4–5 圈，值这个钱。
+                if CUR_SID[0] in mode.RACE:
+                    _gr = coach.grip_warning(st, s)
+                    if _gr:
+                        fire("grip_loss", 240, _gr, urgent=True, prio=2)
+                fc = sess.get("weatherForecast") or []
+                wet = [x for x in fc if x.get("rainPercent", 0) >= 40]
+                # 只挑"快要下"的那一档。以前预报写"20 分钟后小雨"，
+                # 这条每 120 秒念一次、还标 urgent 直接插话 —— 排位里纯粹是噪音。
+                # 现在：只在正赛说、冷却 10 分钟、不抢直道。
+                if wet and wet[0].get("inMin", 0) > 0 and CUR_SID[0] in mode.RACE:
+                    eta = int(wet[0]["inMin"] // 5 * 5)
+                    call = coach.rain_eta(st, s, eta, wet[0].get("weather")) \
+                        or "%d 分钟后有雨，%s" % (eta, wet[0].get("weather"))
+                    fire("rain_eta_%d" % eta, 600, call, urgent=False, prio=2)
+
+            # 7) 红旗 —— 比赛暂停，这是唯一能"重做策略"的时刻。
+            #    场次包尾部有 m_numRedFlagPeriods（本场红旗次数），
+            #    它一涨就说明刚出红旗，比看旗标更可靠。
+            reds = sess.get("numRedFlagPeriods")
+            if reds is not None:
+                if red_last[0] is not None and reds > red_last[0]:
+                    call = coach.red_flag(st, s)
+                    if call:
+                        fire("red_flag", 30, call, urgent=True, prio=2)
+                red_last[0] = reds
+
+            # 7.5) 黄旗 —— **不播报**。游戏自己会提示，HUD 上也有旗标，
+            # 我们再念一遍就是叠音（跟罚时一个道理）。
+            # 这里只记状态：每圈落库时带上"这圈有没有黄旗"，赛后归因要用。
+            # 来源有两处：场次包 21 个赛段的旗标 + 车况包 m_vehicleFiaFlags。
+            yz = sess.get("yellowZones") or []
+            local_y = (st.get("carStatus") or {}).get("fiaFlags") == 3
+            STATE["yellowNow"] = bool(yz) or local_y
+            if STATE["yellowNow"]:
+                STATE["yellowZonesSeen"] = yz
+
+            # 车停在 P 房（pitStatus=2）时，刹车/轮胎本来就是凉的、电量也是满的，
+            # 这时候报"太冷了""电量不够"全是废话。所以这三条只在赛道上说。
+            in_garage = (pit_now == 2)
+
+            # 8) 温度 —— 安全车下、或者刚换胎那两圈，最容易掉到工作温度以下
+            sc_now = sc in (1, 2)
+            age = (st.get("carStatus") or {}).get("tyresAgeLaps")
+            # 只在安全车下说温度。平时换胎后那两圈本来就知道胎是凉的，
+            # 每换一次胎念一遍纯属噪音（2026-10-20 用户反馈）。
+            if not in_garage and sc_now:
+                call = coach.cold_warning(st, sc=sc_now)
+                if call:
+                    fire("cold", 300, call, urgent=sc_now, prio=0)
+
+            # 9) ERS —— 放得比收得多、或者见底
+            if not in_garage:
+                call = coach.ers_warning(st, s, LOG.laps)
+                if call:
+                    fire("ers", 240, call, prio=0)
+
+            # 10) 追击 —— 用每圈线的前车差距趋势判断，不猜驾驶意图
+            if not in_garage and len(gaps) >= 3:
+                trend = (gaps[0] - gaps[-1]) / (len(gaps) - 1)
+                call = coach.chase_warning(st, s, trend)
+                if call:
+                    fire("chase", 60, call, prio=0)
+        except Exception as e:
+            warn("播报线程出错：%s" % str(e)[:120])
+
+
+# ---------------------------------------------------------------- 收包
+
+def rivals_snapshot():
+    """全场每台车现在的胎：配方 + 这套跑了多少圈。
+
+    **来源是 SessionHistory（包 11），不是 CarStatus。** 游戏给 AI 车的
+    CarStatus 基本是 0，但每台车的历史包都会老实带上"每一段用什么胎、第几圈结束"。
+    用最后一段的配方 + 前一段的结束圈，就能推出现在这套胎的起点和年龄。
+
+    这台数据本来就在收（每车每秒一个包），以前只是没人把它读出来。
+    """
+    with LOCK:
+        hist = dict(HISTORY)
+        gl = {x.get("carIdx"): x for x in (LIVE.get("gridLap") or [])}
+        names = {d.get("carIdx"): d.get("name")
+                 for d in (LIVE.get("participants") or [])}
+    out = []
+    for idx, sh in hist.items():
+        stints = sh.get("tyreStints") or []
+        if not stints:
+            continue
+        cur = stints[-1]
+        prev_end = stints[-2].get("endLap") if len(stints) > 1 else 0
+        start = (prev_end or 0) + 1
+        g = gl.get(idx) or {}
+        lap_now = g.get("lap") or sh.get("numLaps") or 0
+        out.append({
+            "carIdx": idx,
+            "name": names.get(idx) or ("车%d" % idx),
+            "position": g.get("position"),
+            "compound": cur.get("compound"),
+            "compoundId": cur.get("compoundId"),
+            "stintStartLap": start,
+            "ageLaps": (lap_now - start + 1) if (lap_now and start) else None,
+            "stops": max(len(stints) - 1, 0),
+            "lastLapMs": g.get("lastLapMs"),
+        })
+    out.sort(key=lambda x: (x.get("position") or 99))
+    return out
+
+
+def current_for_analysis():
+    with LOCK:
+        out = {}
+        for k, v in LIVE.items():
+            if v is None:
+                out[k] = None
+            elif k in ("session", "lapData", "carTelemetry", "carStatus",
+                       "carDamage", "sessionHistory"):
+                out[k] = v          # 这几个是解析后就不再改的新字典
+            else:
+                out[k] = v
+        out["incidents"] = recent_incidents()      # 最近 15 秒的锁死/打滑/压草
+        out["rivals"] = rivals_snapshot()          # 全场每台车的胎（配方 + 年龄）
+        return out
+
+
+class Recorder:
+    """逐帧录制。
+
+    桥只把每圈汇总记下来，看不到"哪个弯锁死""哪里出的白线"。
+    这个类把 60Hz 的关键量写成 JSONL：车速、油门、刹车、四轮轮速/滑移率/
+    滑移角、四轮地面类型、刹车温度、胎面温度，外加赛道位置（lapDistance）。
+    有了 lapDistance，后面就能把每一次锁死定位到具体的弯。
+    """
+
+    def __init__(self, path):
+        self.path = path
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        self.f = open(path, "a", encoding="utf-8")
+        self.wheels = None      # (轮速, 滑移率, 滑移角)，来自包 13
+        self.lap = None         # 最新 LapData
+        self.status = None      # 最新 CarStatus（燃油 / 电量）
+        self.motion = None      # 最新 Motion（横向 g / 姿态），包 0
+        self.mx = None          # 最新 MotionEx（悬挂 / 离地 / 局部速度），包 13
+        self.buf = []
+        self.frames = 0
+        self.last_flush = time.time()
+
+    def _mu(self):
+        """本帧摩擦利用率：全车最大 / 前轴 / 后轴。
+
+        轮序是官方规格里的 **[左后, 右后, 左前, 右前]**，所以前轴 = 下标 2、3。
+        前轴 μ 先到顶 = 推头；后轴先到顶 = 甩尾。这是"力反馈读不到"之后
+        唯一能给出前后平衡的客观量。
+        低于 15 km/h 或载荷太小的帧返回 (None, None, None) —— 跟 analysis 同口径。
+        """
+        mx = self.mx or {}
+        lf = mx.get("wheelLatForce")
+        vf = mx.get("wheelVertForce")
+        if not lf or not vf or max(vf) < 1500:
+            return None, None, None
+
+        def axle(idx):
+            r = [abs(lf[i]) / vf[i] for i in idx if vf[i] and vf[i] > 500]
+            return round(max(r), 3) if r else None
+
+        front, rear = axle((2, 3)), axle((0, 1))
+        allv = [x for x in (front, rear) if x is not None]
+        return (max(allv) if allv else None), front, rear
+
+    def mark(self, kind, **extra):
+        """写一条事件标记（不是遥测帧，没有 dist/spd，分析端会自动跳过）。
+
+        为什么必须有：倒带之后同一圈里会出现"倒带前一段 + 重跑一段"，
+        逐帧文件里两段都在（时间戳还会往回跳）。没有标记，分析脚本会把
+        两段拼成一圈，圈速和刹车点全算错。
+        """
+        row = {"t": round(time.time(), 3), "mark": kind}
+        row.update(extra)
+        self.buf.append(json.dumps(row))
+
+    def feed(self, parsed):
+        pid = parsed.get("packetId")
+        if pid == 13:
+            ws = parsed.get("wheelSpeedMs")
+            if ws:
+                self.wheels = (ws, parsed.get("wheelSlipRatio"), parsed.get("wheelSlipAngle"))
+            self.mx = parsed        # 悬挂行程 / 离地高度 / 局部速度，整包留着
+            return
+        if pid == 2:
+            self.lap = parsed.get("lapData")
+            return
+        if pid == 7:
+            self.status = parsed.get("carStatus")
+            return
+        if pid == 0:
+            m = parsed.get("motion")
+            if m:
+                self.motion = m
+            return
+        if pid != 6:
+            return
+        tel = parsed.get("carTelemetry")
+        if not tel or not self.lap:
+            return
+        ws, sr, sa = self.wheels or ([0.0] * 4, [0.0] * 4, [0.0] * 4)
+        st = self.status or {}
+        mo = self.motion or {}
+        mu_all, mu_f, mu_r = self._mu()      # 全车 / 前轴 / 后轴
+        self.buf.append(json.dumps({
+            "t": round(parsed.get("sessionTime") or 0, 3),
+            "lap": self.lap.get("currentLapNum"),
+            "dist": self.lap.get("lapDistanceM"),
+            "sec": self.lap.get("sector"),
+            # 名次 / 油 / 电：以前没录，赛后只能看到"开得怎么样"，看不到"当时什么处境"
+            "p": self.lap.get("position"),
+            "f": round(st.get("fuelInTankKg") or 0.0, 2),
+            "e": st.get("ersStorePercent"),
+            # 轮胎配方与 ERS：复盘页要回答"这套胎第几圈开始掉""哪一段电放光了"，
+            # 光有圈速和油门刹车看不出来。配方只用颜色说（用户明确要求，不报 C 编号）。
+            "cp": st.get("visualTyreCompoundId"),
+            "age": st.get("tyresAgeLaps"),
+            "em": st.get("ersDeployMode"),
+            "mk": round(st.get("enginePowerMgukW") or 0.0, 0),
+            # 横向 g 与偏航角：判断推头/甩尾比滑移角更直接（包 0，以前整包丢掉）
+            "lat": mo.get("gLateral"),
+            "yaw": mo.get("yaw"),
+            # 世界坐标：重建走线全靠这两个数（包 0 一直在解，以前只是没往盘上写，
+            # 等于每圈的真实走线都被丢掉了）
+            # x/z 是水平面，y 是海拔（实测英特拉格斯 y=20~64，跟赛道高度对得上）。
+            # 只存 x/y 等于只存了"横向位置 + 海拔"，画不出二维走线，所以 z 必须一起存。
+            "x": mo.get("worldX"),
+            "y": mo.get("worldY"),
+            "z": mo.get("worldZ"),
+            "spd": tel.get("speedKph"),
+            "thr": round(tel.get("throttle") or 0.0, 3),
+            "brk": round(tel.get("brake") or 0.0, 3),
+            "gear": tel.get("gear"),
+            "rpm": tel.get("rpm"),
+            "steer": round(tel.get("steer") or 0.0, 3),
+            "ws": ws, "sr": sr, "sa": sa,
+            # 悬挂行程（压没压路肩的客观依据）和重心离地高度（托底/飞起）：
+            # 包 13 一共 61 个 float，以前只解了前 24 个，这两个字段白丢了。
+            "susp": (self.mx or {}).get("suspensionPosition"),
+            "cog": (self.mx or {}).get("heightOfCogM"),
+            # 每帧的摩擦利用率（四轮里最大的那个）。存下来是为了**按弯**分析 ——
+            # 一圈的最高 μ 往往出现在最快那个弯，摩纳哥大酒店弯（45 km/h）根本排不上，
+            # 但它恰恰是最需要看抓地力的地方。有逐帧 μ 才能单独扒出来看。
+            "mu": mu_all, "muF": mu_f, "muR": mu_r,
+            "drs": 1 if tel.get("drs") else 0,
+            "surf": tel.get("surfaceType"),
+            "bt": tel.get("brakesTempC"),
+            "tt": tel.get("tyresSurfaceTempC"),
+        }, separators=(",", ":")))
+        self.frames += 1
+        if len(self.buf) >= 120 or (time.time() - self.last_flush) > 1.0:
+            self.flush()
+
+    def flush(self):
+        # 先换走缓冲再写：写盘期间 feed() 还会往里加，先换走才不会把新帧一起清掉
+        buf, self.buf = self.buf, []
+        if buf:
+            try:
+                self.f.write("\n".join(buf) + "\n")
+                self.f.flush()
+            except Exception:
+                pass
+        self.last_flush = time.time()
+
+    def close(self):
+        self.flush()
+        try:
+            self.f.close()
+        except Exception:
+            pass
+
+
+RECORDER = None
+SESSION_REPORTED = False
+GARAGE = None
+RAW = None          # 原始包存档（开发期用，见 rawdump.py）
+_GARAGE_N = 0
+_GARAGE_LAST = [None]   # 最后写进库的那条圈 (圈号, recordedAt)，用来发现"被就地改写"
+HTTP_PORT = [8765]      # 只为了让"非 main 的函数"也能拼出面板地址（原来直接用了 args）
+
+
+def _garage_sync(parsed):
+    """把新完成的圈写进车库数据库（长期保存，按赛道归档）"""
+    global _GARAGE_N
+    if GARAGE is None:
+        return
+    try:
+        if parsed.get("packetId") == 1:
+            GARAGE.note_session(parsed)
+        laps = LOG.laps
+        if len(laps) > _GARAGE_N:
+            meta = {"sessionUID": parsed.get("sessionUID")}
+            for l in laps[_GARAGE_N:]:
+                GARAGE.add_lap(l, meta)
+            _GARAGE_N = len(laps)
+        # 最后一条可能被"回退重跑"就地改写（长度不变），上面那段看不到。
+        # 单独比对一次 recordedAt，变了就补写。
+        if laps:
+            last = laps[-1]
+            key = (last.get("lap"), last.get("recordedAt"))
+            if _GARAGE_LAST[0] != key:
+                GARAGE.add_lap(last, {"sessionUID": parsed.get("sessionUID")})
+                _GARAGE_LAST[0] = key
+    except Exception as e:
+        warn("写车库出错：%s" % str(e)[:120])
+
+
+def _on_penalty(parsed):
+    """罚单落库。**全场都记**，不靠 parsed["player"] 过滤 ——
+    那个字段来自包头的 playerCarIndex，实测早期帧可能给 0（玩家其实是 4 号车），
+    一旦判错整场罚单全丢。detail 里带 vehicleIdx 和 player 标记，一看就知道是谁的。
+    """
+    _sec = parsed.get("penaltySec")
+    _lap = parsed.get("lapNum")
+    _veh = parsed.get("vehicleIdx")
+    print("[事件] 罚单：车%d %s %s（第 %s 圈）" % (
+        _veh if _veh is not None else -1,
+        PENALTY_TYPES.get(parsed.get("penaltyType"), "其他"),
+        ("%d 秒" % _sec) if _sec else "不按秒计", _lap))
+    _fp = (_lap, parsed.get("penaltyType"), _sec, _veh)
+    if GARAGE and _fp != PEN_LAST[0]:
+        PEN_LAST[0] = _fp
+        GARAGE.add_event("penalty", {
+            "type": parsed.get("penaltyType"), "sec": _sec,
+            "vehicleIdx": _veh, "player": bool(parsed.get("player")),
+        }, lap=_lap, meta=parsed)
+
+
+def on_packet(data):
+    pid, parsed = pk.parse_packet(data)
+    if pid is None:  return
+    key = str(pid); RAW and RAW.put(data)    # 原始包存档，锁外写
+    with LOCK:
+        STATE["totalPackets"] += 1
+        STATE["totalBytes"] = STATE.get("totalBytes", 0) + len(data); STATE["lastPacketAt"] = time.time()
+        STATE["counters"][key] = STATE["counters"].get(key, 0) + 1
+        STATE["scope"][key] = parsed
+        STATE["raw"][key] = {"bytes": len(data), "hex": data[:64].hex()}
+        if not parsed.get("sizeOk", True):
+            STATE["sizeMismatch"][key] = STATE["sizeMismatch"].get(key, 0) + 1
+            warn("包 %s 长度 %d 与官方声明的 %s 不一致，解析位置可能不对"
+                 % (parsed.get("packetName"), len(data), parsed.get("expectedBytes")))
+
+        LIVE["playerCarIndex"] = parsed.get("playerCarIndex"); STATE["sessionUID"] = parsed.get("sessionUID") or STATE.get("sessionUID")
+        # 只接受 dict：场次包里也有同名的规则字段，别把真实数据覆盖掉
+        for k in ("lapData", "carTelemetry", "carStatus", "carDamage",
+                  "sessionHistory", "motionEx"):
+            if isinstance(parsed.get(k), dict):
+                LIVE[k] = parsed[k]
+        # 整张表（22 台车）：undercut/overcut 要用，别当垃圾扔了
+        if parsed.get("gridLap"):
+            LIVE["gridLap"] = parsed["gridLap"]
+        _store_tables(parsed)
+        # 历史包是"每台车一个包"，按 carIdx 累积，不能互相覆盖
+        sh = parsed.get("sessionHistory")
+        if isinstance(sh, dict) and sh.get("carIdx") is not None:
+            HISTORY[sh["carIdx"]] = sh
+        if pid == 1:
+            LIVE["session"] = parsed
+        if pid == 3 and parsed.get("code"):
+            # 留最近 50 条事件：已解出来的带上明文字段（d），
+            # 解不了的码（比如 FTUP 这种规格没写结构的）保留原始 12 字节（raw）。
+            with LOCK:
+                ev = STATE.setdefault("events", [])
+                ev.append({"t": round(parsed.get("sessionTime") or 0, 2),
+                           "code": parsed["code"],
+                           "raw": parsed.get("rawData"),
+                           "d": {k: parsed[k] for k in (
+                               "vehicleIdx", "speedKph", "overallFastest",
+                               "driverFastest", "fastestVehicleIdx", "fastestSpeedKph",
+                               "retireReason", "newTyres", "newVisual", "undecoded",
+                               "penaltyType", "infringementType", "penaltySec",
+                               "lapNum", "player") if k in parsed}})
+                del ev[:-50]
+            # 回退：罚时、圈速、本圈操作记录全作废，立刻清空。
+            # 这比"等 15 秒看他退没退"靠谱得多。
+            if parsed["code"] == "FLBK":
+                with LOCK:
+                    STATE["flashbacks"] = STATE.get("flashbacks", 0) + 1
+                    STATE["lastFlashbackAt"] = round(time.time(), 1)
+                FLBK_PENDING[0] = True        # 让播报线程把手里的罚时状态清掉
+                TRACE.reset()
+                LOG.reset_lap_cache()         # 分段缓存也要清，否则重跑那圈会拼上一遍的 S1/S2
+                if RECORDER is not None:
+                    RECORDER.mark("flashback")   # 逐帧文件里留个界，分析时靠它分段
+            elif parsed["code"] == "PENA":
+                _on_penalty(parsed)
+        if pid == 6:
+            # 每帧攒驾驶操作，跨线时用来解释"这圈为什么慢"
+            try:
+                if isinstance(parsed.get("carTelemetry"), dict):
+                    _lap = LIVE.get("lapData") or {}
+                    if _lap.get("pitStatusId") == 0:
+                        TRACE.add(parsed["carTelemetry"], _lap)
+            except Exception:
+                pass
+            try:
+                _track_incidents()
+            except Exception:
+                pass
+    try:
+        LOG.update(current_for_analysis())
+    except Exception as e:
+        # 带上出错的文件行号，不然只知道消息、不知道位置
+        tb = traceback.extract_tb(e.__traceback__)
+        where = ("  @%s:%d" % (os.path.basename(tb[-1].filename), tb[-1].lineno)) if tb else ""
+        warn("圈次记录出错：%s%s" % (str(e)[:100], where))
+
+    if RECORDER is not None:
+        try:
+            RECORDER.feed(parsed)
+        except Exception as e:
+            warn("逐帧录制出错：%s" % str(e)[:120])
+
+    _garage_sync(parsed)
+
+    # 第一次收到场次包时，把规则设置打出来（进度条以外的信息，对策略有用）
+    global SESSION_REPORTED
+    if pid == 1 and not SESSION_REPORTED:
+        SESSION_REPORTED = True
+        if parsed.get("sessionTailOk"):
+            print("\n[规则] 比赛长度 %s ｜ 建议进站 第%s圈（最晚第%s圈）｜ 倒带 %s（上限%s）"
+                  " ｜ 车损 %s ｜ 刹车辅助 %s ｜ 挡位 %s"
+                  % (parsed.get("sessionLength", "?"),
+                     parsed.get("pitStopWindowIdealLap", "?"),
+                     parsed.get("pitStopWindowLatestLap", "?"),
+                     parsed.get("recoveryMode", "?"), parsed.get("flashbackLimit", "?"),
+                     parsed.get("carDamageLevel", "?"), parsed.get("brakingAssist", "?"),
+                     parsed.get("gearboxAssist", "?")))
+            fc = parsed.get("weatherForecast") or []
+            wet = [x for x in fc if x.get("rainPercent", 0) >= 30]
+            if wet:
+                print("[天气] 预报有雨：%s 分钟后开始（%s，降雨 %.0f%%），再往后 %s"
+                      % (wet[0]["inMin"], wet[0]["weather"], wet[0]["rainPercent"],
+                         ("%s，%.0f%%" % (wet[-1]["weather"], wet[-1]["rainPercent"]))))
+                print("       完整预报看 http://127.0.0.1:%d/weather" % HTTP_PORT[0])
+            else:
+                print("[天气] 预报里暂时没有雨（最高降雨概率 %.0f%%）"
+                      % max([x.get("rainPercent", 0) for x in fc] or [0]))
+        else:
+            print("\n[规则] 场次包尾部解析校验没过（字段值超出合理范围），先不显示")
+
+
+# ---------------------------------------------------------------- HTTP
+
+def snapshot():
+    with LOCK:
+        s = dict(STATE)
+        s["scope"] = dict(STATE["scope"])
+        s["raw"] = dict(STATE["raw"])
+        s["counters"] = dict(STATE["counters"])
+        s["sizeMismatch"] = dict(STATE["sizeMismatch"])
+        s["warnings"] = list(STATE["warnings"])
+        s["spoken"] = list(STATE["spoken"])[-10:]
+        s["voiceBroken"] = VOICE.broken
+    s["uptimeSec"] = round(time.time() - s["startedAt"], 1)
+    # 全场每台车的胎（配方+年龄）：从包 11 推出来的，放这里 AI 情报和诊断窗口都能看
+    s["rivals"] = rivals_snapshot()
+    s["silentForSec"] = (round(time.time() - s["lastPacketAt"], 1)
+                         if s["lastPacketAt"] else None)
+    s["lapsRecorded"] = len(LOG.laps)
+    # 每场一个 UID：AI 会话 id 靠它区分场次，换场自动开新会话
+    s["sessionUID"] = STATE.get("sessionUID")
+    s["incidents"] = recent_incidents()
+    # 电台队列里还憋着几句话（在等直道）。调试"为什么它不说话"看这个。
+    try:
+        s["radioPending"] = RADIO.pending() if RADIO is not None else 0
+        s["rawDump"] = RAW.stats() if RAW is not None else {"enabled": False}
+    except Exception:
+        s["radioPending"] = 0
+    return s
+
+
+DASHBOARD = """<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="utf-8"><title>F1 25 遥测桥</title>
+<style>
+body{font:14px/1.65 system-ui,"Segoe UI",sans-serif;background:#F1EFE8;color:#2C2C2A;margin:0;padding:24px}
+h1{font-size:15px;font-weight:500;margin:0 0 4px}
+h2{font-size:13px;font-weight:500;color:#5F5E5A;margin:20px 0 6px}
+.muted{color:#5F5E5A;font-size:12px}
+pre{background:#fff;border:1px solid #D3D1C7;border-radius:8px;padding:12px;max-width:760px;
+    white-space:pre-wrap;font:13px/1.7 ui-monospace,Consolas,monospace;margin:0}
+table{border-collapse:collapse;width:100%;max-width:760px;background:#fff;border-radius:8px;overflow:hidden}
+td,th{border-bottom:1px solid #D3D1C7;padding:6px 10px;text-align:left;font-size:13px}
+th{background:#F1EFE8;font-weight:500;color:#5F5E5A}
+.bad{color:#A32D2D}
+</style>
+<h1>F1 25 遥测桥</h1>
+<div class="muted" id="meta">连接中…</div>
+<h2>当前局面</h2>
+<pre id="radio">-</pre>
+<h2>收包统计</h2>
+<table id="cnt"><tr><th>包</th><th>次数</th></tr></table>
+<h2>提示 / 告警</h2>
+<pre id="warn">-</pre>
+<script>
+async function tick(){
+  try{
+    const m = await (await fetch('/state',{cache:'no-store'})).json();
+    document.getElementById('meta').textContent =
+      '监听 ' + m.listen + ' → 转发 ' + (m.forwardTargets.join(', ')||'（无）') +
+      '｜总包 ' + m.totalPackets + '｜已转发 ' + m.forwarded +
+      '｜已记录 ' + m.lapsRecorded + ' 圈' +
+      '｜最后收包 ' + (m.silentForSec===null?'从未':m.silentForSec+' 秒前') +
+      '｜语音 ' + (m.voiceEnabled ? '开' : '关');
+    document.getElementById('radio').textContent =
+      await (await fetch('/radio',{cache:'no-store'})).text();
+    const rows = Object.keys(m.counters).sort((a,b)=>a-b).map(k=>{
+      const sc = m.scope[k]||{}, bad = m.sizeMismatch[k];
+      return '<tr><td>'+k+' '+sc.packetName+'</td><td'+(bad?' class="bad"':'')+'>'
+        + m.counters[k] + ' 次' + (sc.expectedBytes? '（应为 '+sc.expectedBytes+' 字节）':'')
+        + (bad? ' 长度不符 '+bad+' 次':'') + '</td></tr>';
+    }).join('');
+    document.getElementById('cnt').innerHTML =
+      '<tr><th>包</th><th>次数</th></tr>' + (rows||'<tr><td>-</td><td>0</td></tr>');
+    document.getElementById('warn').textContent = m.warnings.length ? m.warnings.join('\\n') : '无';
+  }catch(e){
+    document.getElementById('meta').textContent = '连不上本机 8765 端口的桥接服务';
+  }
+}
+tick(); setInterval(tick, 1000);
+</script>
+</html>
+"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _send(self, body, ctype):
+        data = body.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        p = self.path.split("?")[0]
+        js = "application/json; charset=utf-8"
+        try:
+            if p == "/":
+                return self._send(DASHBOARD, "text/html; charset=utf-8")
+            if p == "/state":
+                return self._send(json.dumps(snapshot(), ensure_ascii=False, indent=2), js)
+            if p == "/raw":
+                with LOCK:
+                    raw = dict(STATE["raw"])
+                return self._send(json.dumps(raw, ensure_ascii=False, indent=2), js)
+            if p == "/laps":
+                return self._send(json.dumps(LOG.laps, ensure_ascii=False, indent=2), js)
+            if p == "/strategy":
+                return self._send(json.dumps(LOG.strategy(current_for_analysis()),
+                                             ensure_ascii=False, indent=2), js)
+            if p == "/weather":
+                with LOCK:
+                    fc = (STATE["scope"].get("1") or {}).get("weatherForecast") or []
+                if not fc:
+                    return self._send("还没有天气预报数据（要收到场次包才有）", "text/plain; charset=utf-8")
+                lines = ["未来天气（相对现在，逐条是游戏给的预报）", ""]
+                for x in fc:
+                    if x["inMin"] > 120:
+                        break
+                    mark = "  ← 有雨" if x["rainPercent"] >= 30 else ""
+                    lines.append("  +%3d 分钟   %-4s   降雨 %3.0f%%   赛道 %s°C%s"
+                                 % (x["inMin"], x["weather"], x["rainPercent"],
+                                    x["trackTempC"], mark))
+                return self._send("\n".join(lines), "text/plain; charset=utf-8")
+            if p == "/radio":
+                return self._send(LOG.radio(current_for_analysis()),
+                                  "text/plain; charset=utf-8")
+        except Exception as e:
+            return self._send(json.dumps({"error": str(e)}, ensure_ascii=False), js)
+        self.send_response(404)
+        self.end_headers()
+
+
+def run_http(port):
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    srv.daemon_threads = True
+    srv.serve_forever()
+
+
+# ---------------------------------------------------------------- dump 模式
+
+def dump_loop(sock):
+    seen = {}
+    print("dump 模式：只统计，不转发、不开网页。进游戏并把车开出去…（Ctrl+C 结束）\n")
+    last = 0.0
+    while True:
+        try:
+            data, _ = sock.recvfrom(4096)
+        except OSError as e:
+            print("收包出错:", e)
+            continue
+        pid = data[5] if len(data) > 5 else None
+        seen[(pid, len(data))] = seen.get((pid, len(data)), 0) + 1
+        if time.time() - last > 2.0:
+            last = time.time()
+            print("--- 见到的包（包ID, 实测字节, 官方字节, 次数）---")
+            for (p, n), c in sorted(seen.items(),
+                                    key=lambda kv: (kv[0][0] if kv[0][0] is not None else 99)):
+                name = pk.PACKET_NAMES.get(p, "Unknown") if p is not None else "?"
+                exp = pk.KNOWN_SIZES.get(p, "?")
+                flag = "" if exp == n else "   <-- 与官方不符！"
+                print("  id=%-2s len=%-5d exp=%-5s n=%-6d %s%s" % (p, n, exp, c, name, flag))
+
+
+# ---------------------------------------------------------------- 主程序
+
+def game_udp_settings():
+    """读游戏自己的配置文件，看它现在把遥测发到哪个端口。
+
+    游戏退出时会重写这个文件，所以以文件内容为准；如果游戏正开着，
+    这个值可能是上次退出时留下的，最终要以游戏内设置为准。
+    """
+    import glob
+    import re
+    cands = []
+    for base in (os.path.expanduser("~/Documents"),
+                 os.path.expanduser("~/OneDrive/Documents"),
+                 os.path.expanduser("~/OneDrive/文档")):
+        cands += glob.glob(os.path.join(base, "My Games", "F1 25",
+                                        "hardwaresettings", "hardware_settings_config.xml"))
+    for p in sorted(set(cands)):
+        try:
+            txt = open(p, encoding="utf-8", errors="replace").read()
+        except Exception:
+            continue
+        m = re.search(r"<udp[^>]*>", txt)
+        if not m:
+            continue
+        tag = m.group(0)
+
+        def g(k):
+            mm = re.search(k + r'="([^"]*)"', tag)
+            return mm.group(1) if mm else "?"
+
+        return {"path": p, "enabled": g("enabled"), "ip": g("ip"),
+                "port": g("port"), "rate": g("sendRate"), "format": g("format")}
+    return None
+
+
+def game_running():
+    """F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。"""
+    try:
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq F1_25.exe", "/NH"],
+                             capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=8,
+                             creationflags=0x08000000 if os.name == "nt" else 0).stdout
+        return "F1_25" in out
+    except Exception:
+        return False
+
+
+def _msgbox(text, title="F1 遥测桥", flags=0x40):
+    """后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。"""
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, text, title, flags)
+    except Exception:
+        pass
+
+
+def run_tray(args):
+    """把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。"""
+    import tray as tray_mod
+
+    icon = args.tray_icon or tray_mod.find_game_icon()
+    t = tray_mod.TrayIcon("F1 遥测桥", icon, "F1 遥测桥 启动中…")
+    t.menu = [(1, "打开遥测面板"), (2, "显示状态"), None, (9, "退出")]
+
+    def status_loop():
+        while True:
+            time.sleep(2.0)
+            try:
+                with LOCK:
+                    n = STATE["totalPackets"]
+                    f = STATE["forwarded"]
+                    laps = STATE["lapsRecorded"]
+                t.set_tooltip("F1 遥测桥 ｜ 收包 %d ｜ 转发 %d ｜ 圈数 %d" % (n, f, laps))
+            except Exception:
+                pass
+
+    threading.Thread(target=status_loop, daemon=True).start()
+
+    def on_cmd(cmd):
+        if cmd == 1:
+            webbrowser.open("http://127.0.0.1:%d/" % args.http)
+        elif cmd == 2:
+            with LOCK:
+                n, f = STATE["totalPackets"], STATE["forwarded"]
+                laps = STATE["lapsRecorded"]
+                nw = len(STATE.get("warnings") or [])
+            t.notify("F1 遥测桥",
+                     "收包 %d\n已转发 %d\n记录圈数 %d\n告警 %d" % (n, f, laps, nw))
+        elif cmd == 9:
+            t.quit()
+
+    print("已缩到托盘，右键图标有菜单（打开面板 / 显示状态 / 退出）。")
+    t.run(on_cmd, default_cmd=1)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="F1 25 遥测桥：收包 → 转发给 MOZA → 解析/记录/算策略")
+    ap.add_argument("--listen-ip", default="127.0.0.1")
+    ap.add_argument("--listen", type=int, default=20777, help="监听端口（游戏要往这里发）")
+    ap.add_argument("--forward", action="append", default=None,
+                    help="转发目标 ip:port，可重复。默认 127.0.0.1:22027（本机 MOZA Pit House 的 F1 25 端口）")
+    ap.add_argument("--no-forward", action="store_true")
+    ap.add_argument("--http", type=int, default=8765)
+    ap.add_argument("--voice", action="store_true", help="开启语音播报（Windows 自带语音）")
+    ap.add_argument("--no-radio-gate", action="store_true",
+                    help="播报不挑时机（默认只在直道说，刹车区和弯里憋着）")
+    ap.add_argument("--record", nargs="?", const="auto", default=None,
+                    help="逐帧录制（默认存到 trace/ 下自动命名）。"
+                         "录了才能分析锁死、出线、逐弯对比")
+    ap.add_argument("--tray", action="store_true",
+                    help="缩到系统托盘后台运行（没有黑窗口），右键有菜单")
+    ap.add_argument("--tray-icon", default="", help="托盘图标用的 exe（默认自动找 F1 25）")
+    ap.add_argument("--dump", action="store_true")
+    ap.add_argument("--raw", default="raw",
+                    help="把收到的原始 UDP 包全量存到这个目录（默认 raw/，约 1.2 GB/小时）")
+    ap.add_argument("--no-raw", action="store_true",
+                    help="不存原始包。正式比赛前用这个关掉，开发期保持默认开启")
+    args = ap.parse_args()
+    HTTP_PORT[0] = args.http
+
+    if args.tray:
+        # 后台模式没有控制台，把输出写进日志，出问题还能回看
+        logdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+        os.makedirs(logdir, exist_ok=True)
+        logpath = os.path.join(logdir, "bridge_%s.log" % time.strftime("%Y%m%d_%H%M%S"))
+        sys.stdout = sys.stderr = open(logpath, "w", encoding="utf-8", buffering=1)
+
+    global RECORDER, GARAGE
+    if args.record:
+        rp = args.record
+        if rp == "auto":
+            rp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trace",
+                              "trace_%s.jsonl" % time.strftime("%Y%m%d_%H%M%S"))
+        RECORDER = Recorder(rp)
+
+        def _flush_loop():
+            # 没包进来的时候也要定时落盘，否则最后几秒的数据会丢在缓冲里
+            while True:
+                time.sleep(1.0)
+                try:
+                    RECORDER.flush()
+                except Exception:
+                    pass
+
+        threading.Thread(target=_flush_loop, daemon=True).start()
+
+    # 允许被"安全车＋快到进站口"掐断，并清掉上次残留的掐断信号
+    speech.clear_flag()
+    speech.watch()
+    speech.prewarm()      # 预热神经语音：不然一场的第一句话会退成机械音
+
+    # 原始包存档（开发期默认开）。用户 2026-10-21："下一场正赛务必保存全部原始数据，
+    # 直到开发完成。"—— 逐帧 trace 只存挑过的字段，包 10 的车损、包 3 的罚时
+    # 收完就丢，之前想补记发现历史里一个字都没有。全量约 1.2 GB/小时。
+    global RAW
+    if not getattr(args, "no_raw", False):
+        try:
+            import rawdump
+            _rawdir = getattr(args, "raw", "raw")
+            if not os.path.isabs(_rawdir):
+                _rawdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), _rawdir)
+            RAW = rawdump.RawDump(_rawdir)
+            print("  原始包存档      %s（约 1.2 GB/小时，--no-raw 可关）" % _rawdir)
+        except Exception as e:
+            RAW = None
+            print("  ⚠ 原始包存档起不来：%s" % str(e)[:100])
+
+    # 车库：每圈自动入库，按赛道归档，跨赛季可对比
+    try:
+        import garage as garage_mod
+        GARAGE = garage_mod.Garage(os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "garage.db"))
+    except Exception as e:
+        GARAGE = None
+        print("  ⚠ 车库打不开，本次不保存历史：%s" % str(e)[:100])
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    # 故意不设 SO_REUSEADDR：端口被占用时直接报错，而不是悄悄抢别人的数据
+    try:
+        sock.bind((args.listen_ip, args.listen))
+    except OSError as e:
+        print("绑定 %s:%d 失败：%s" % (args.listen_ip, args.listen, e))
+        print("这个端口已经有程序在听了。把游戏里的 UDP 端口改成别的，或先关掉占用它的软件。")
+        if args.tray:
+            _msgbox("端口 %d 已被占用，桥起不来。\n\n"
+                    "很可能是桥已经开着了 —— 先看右下角有没有那个赛车图标。\n"
+                    "已经开着就不用再双击了；要重开的话，先右键托盘图标选「退出」。\n\n"
+                    "错误信息：%s" % (args.listen, e), flags=0x30)
+        return 1
+
+    if args.dump:
+        try:
+            dump_loop(sock)
+        except KeyboardInterrupt:
+            print("\n已停止。")
+        return 0
+
+    if args.no_forward:
+        targets = []
+    else:
+        raw = args.forward if args.forward else ["127.0.0.1:22027"]
+        targets = []
+        for t in raw:
+            ip, _, port = t.rpartition(":")
+            targets.append((ip or "127.0.0.1", int(port)))
+
+    global VOICE, RADIO
+    VOICE = Voice(args.voice)
+    if args.voice and not args.no_radio_gate:
+        RADIO = radio.Radio(lambda t: VOICE.say(t), on_log=_radio_log)
+        RADIO.start()
+
+    STATE["listen"] = "%s:%d" % (args.listen_ip, args.listen)
+    STATE["forwardTargets"] = ["%s:%d" % t for t in targets]
+    STATE["voiceEnabled"] = bool(args.voice) and not VOICE.broken
+
+    tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    threading.Thread(target=run_http, args=(args.http,), daemon=True).start()
+    if args.voice:
+        threading.Thread(target=voice_loop, daemon=True).start()
+
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except Exception:
+        pass
+    print("F1 25 遥测桥已启动")
+    print("  监听游戏遥测    %s:%d" % (args.listen_ip, args.listen))
+    print("  转发一份到      %s" % (", ".join(STATE["forwardTargets"]) or "（无）"))
+    print("  当前局面        http://127.0.0.1:%d/radio" % args.http)
+    print("  实时面板        http://127.0.0.1:%d/" % args.http)
+    print("  语音播报        %s" % ("开" if args.voice else "关（加 --voice 开启）"))
+    if args.voice:
+        print("  播报时机        %s" % ("不挑（--no-radio-gate）" if args.no_radio_gate
+                                        else "只在直道（刹车/弯里先憋着）"))
+    print("  逐帧录制        %s" % (RECORDER.path if RECORDER else "关（加 --record 开启）"))
+    print("  车库            %s" % (GARAGE.path if GARAGE else "关（打不开，见上面的告警）"))
+
+    gs = game_udp_settings()
+    print()
+    if gs is None:
+        print("  游戏配置        没找到 F1 25 的 hardware_settings_config.xml")
+    elif gs["port"] == str(args.listen):
+        print("  游戏配置        ✓ 已指向本桥（端口 %s，格式 %s，频率 %s）"
+              % (gs["port"], gs["format"], gs["rate"]))
+    elif game_running():
+        print("  游戏配置        ⚠ 文件里写着端口 %s，本桥在听 %s" % (gs["port"], args.listen))
+        print("                  但游戏正开着 —— 这份文件是上次退出时写的，可能还没更新。")
+        print("                  以游戏内「遥测设置 → UDP 端口」为准，进赛道后看下面的收包数。")
+    else:
+        print("  游戏配置        ✗ 游戏现在发往端口 %s，本桥在听 %s —— 会收不到数据"
+              % (gs["port"], args.listen))
+        print("                  去游戏里改：设置 → 遥测设置 → UDP 端口改成 %d" % args.listen)
+
+    print("\n游戏里：遥测设置 → UDP 遥测开、IP 127.0.0.1、端口改成 %d、频率 60Hz、格式 2025" % args.listen)
+    print("按 Ctrl+C 结束。\n")
+
+    stop = threading.Event()
+
+    def recv_loop():
+        while not stop.is_set():
+            try:
+                data, _ = sock.recvfrom(4096)
+            except OSError:
+                break
+            for t in targets:
+                try:
+                    tx.sendto(data, t)
+                    with LOCK:
+                        STATE["forwarded"] += 1
+                except OSError as e:
+                    warn("转发到 %s:%d 失败: %s" % (t[0], t[1], e))
+            # 单个包解析出错不能让它把整条收包线程搞死（2026-10-18 踩过一次）
+            try:
+                on_packet(data)
+            except Exception as e:
+                with LOCK:
+                    STATE["packetErrors"] = STATE.get("packetErrors", 0) + 1
+                    nerr = STATE["packetErrors"]
+                if nerr <= 5:
+                    warn("处理包出错（已跳过，继续收）：%s" % str(e)[:120])
+
+    def cleanup():
+        stop.set()
+        try:
+            sock.close()
+        except Exception:
+            pass
+        if RECORDER:
+            RECORDER.close()
+        try:
+            tx.close()
+        except Exception:
+            pass
+
+    if args.tray:
+        threading.Thread(target=recv_loop, daemon=True).start()
+        try:
+            run_tray(args)
+        except Exception:
+            traceback.print_exc()
+            _msgbox("桥在后台启动失败。\n\n详细原因写在：\n%s\n\n"
+                    "（logs 文件夹里最新的那个 bridge_*.log）"
+                    % os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs"),
+                    flags=0x10)
+            return 1
+        finally:
+            cleanup()
+            print("\n已从托盘退出。")
+        return 0
+
+    try:
+        recv_loop()
+    except KeyboardInterrupt:
+        print("\n已停止。")
+    finally:
+        cleanup()
+    return 0
+
+
+def _hold_window():
+    """双击启动时，出错或正常结束都把窗口留住，别一闪就没了。
+    从 .cmd 启动器进来时会设 F1_LAUNCHED，那种情况下由启动器自己 pause，这里就不重复问。"""
+    if os.environ.get("F1_LAUNCHED"):
+        return
+    try:
+        if sys.stdin and sys.stdin.isatty() and sys.stdout and sys.stdout.isatty():
+            input("\n按回车关闭窗口…")
+    except Exception:
+        pass
+
+
+def _run():
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", line_buffering=True)
+        except Exception:
+            pass
+    try:
+        code = main()
+    except KeyboardInterrupt:
+        print("\n已中断。")
+        code = 0
+    except Exception:
+        print("\n[出错] 程序异常退出，下面是具体原因：\n")
+        traceback.print_exc()
+        code = 1
+    _hold_window()
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(_run())

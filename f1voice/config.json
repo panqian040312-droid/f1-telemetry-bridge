@@ -1,0 +1,46 @@
+{
+  "hotkey": "f13",
+  "mode": "ptt",
+  "auto_stop_after_answer": true,
+  "silence_seconds": 1.5,
+  "min_speech_chunks": 8,
+  "max_record_seconds": 20,
+  "sample_rate": 16000,
+  "stt": {
+    "model": "small",
+    "language": "zh",
+    "device": "cpu",
+    "compute_type": "int8",
+    "initial_prompt": "以下是 F1 赛车工程师和车手之间的中文通话。常用词：轮胎、胎温、胎压、磨损、燃油、进站、圈速、分段、ERS、DRS、安全车、配方、第几圈、保胎。"
+  },
+  "llm": {
+    "mode": "cli",
+    "model": "deepseek-v4.1-flash",
+    "effort": "low",
+    "node": "",
+    "cli": "",
+    "timeout_sec": 120,
+    "system_prompt": "你是我 F1 25 比赛里的赛车工程师，此刻车手正通过车载无线电跟你说话。\n回答要求：\n1. 只用中文，口语，像真的电台通话，不要书面语。\n2. 最多两句话，直接给结论，不要分点、不要客套、不要重复我的问题。\n3. 只用下面「实时遥测」里给出的数据。没给的数据就说不知道，绝对不要编。\n4. 不要解释你在做什么，不要说\"根据数据\"这类废话。\n",
+    "openai": {
+      "url": "http://127.0.0.1:1234/v1/chat/completions",
+      "api_key": "",
+      "model": ""
+    }
+  },
+  "telemetry": {
+    "enabled": true,
+    "bridge": "http://127.0.0.1:8765",
+    "timeout_sec": 3
+  },
+  "tts": {
+    "engine": "sapi",
+    "voice": "",
+    "rate": 1,
+    "lang": "zh-CN"
+  },
+  "handoff": {
+    "enabled": true,
+    "question_file": "AI_question.json",
+    "answer_file": "AI_answer.txt"
+  }
+}
