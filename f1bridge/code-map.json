@@ -1,4 +1,203 @@
 {
+ "aec_probe.py": {
+  "doc": "回声消除可行性探针 —— 先量数据，再决定要不要工程化。",
+  "lines": 371,
+  "funcs": [
+   {
+    "name": "pick_devices",
+    "line": 64,
+    "args": 0,
+    "doc": "返回 (loopback 采集对象, 麦克风对象)。找不到就抛异常说清楚。",
+    "private": false
+   },
+   {
+    "name": "list_devices",
+    "line": 85,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "capture",
+    "line": 96,
+    "args": 1,
+    "doc": "两个线程同时录，各自阻塞 secs 秒后返回。",
+    "private": false
+   },
+   {
+    "name": "resample",
+    "line": 135,
+    "args": 3,
+    "doc": "线性插值降采样。48k→16k 是整数倍，先做 3 点平均压一下混叠。",
+    "private": false
+   },
+   {
+    "name": "to_i16",
+    "line": 147,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "rms_db",
+    "line": 152,
+    "args": 1,
+    "doc": "信号电平，dBFS。满幅正弦约 -3 dBFS。",
+    "private": false
+   },
+   {
+    "name": "est_delay",
+    "line": 158,
+    "args": 4,
+    "doc": "互相关估延迟。返回 (延迟样本, 可信度 z)。",
+    "private": false
+   },
+   {
+    "name": "shift_ref",
+    "line": 184,
+    "args": 2,
+    "doc": "把参考信号平移 d 个样本，正数表示往后推。",
+    "private": false
+   },
+   {
+    "name": "run_aec",
+    "line": 193,
+    "args": 2,
+    "doc": "分帧喂 pyaec。返回消完的 int16。",
+    "private": false
+   },
+   {
+    "name": "run_aec3",
+    "line": 207,
+    "args": 2,
+    "doc": "调 AEC3 可执行文件，返回消完的 int16。",
+    "private": false
+   },
+   {
+    "name": "erle",
+    "line": 241,
+    "args": 2,
+    "doc": "回声抑制量（dB）。只在「纯回声段」算才有意义。",
+    "private": false
+   },
+   {
+    "name": "save_wav",
+    "line": 250,
+    "args": 3,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 261,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "mic_aec.wav",
+   "mic_raw.wav",
+   "out.wav",
+   "rec.wav",
+   "ref.wav"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "aec_test.py": {
+  "doc": "回声消除测试台（网页版）—— 点一下按钮，结果直接看。",
+  "lines": 577,
+  "funcs": [
+   {
+    "name": "snap",
+    "line": 67,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "set_state",
+    "line": 73,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "_grab",
+    "line": 80,
+    "args": 3,
+    "doc": "分块录，边录边算电平，供前端实时显示。",
+    "private": true
+   },
+   {
+    "name": "record_worker",
+    "line": 100,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "get_engine",
+    "line": 135,
+    "args": 0,
+    "doc": "延迟加载识别引擎，只建一次。云端模式秒开；本地模式要加载模型，所以复用。",
+    "private": false
+   },
+   {
+    "name": "asr_both",
+    "line": 145,
+    "args": 2,
+    "doc": "对「原始」和「消回声后」各识别一遍，用来对比 AEC 到底帮了还是拖了。",
+    "private": false
+   },
+   {
+    "name": "process",
+    "line": 173,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 549,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [
+   {
+    "name": "Handler",
+    "line": 486,
+    "methods": 5
+   }
+  ],
+  "imports": [
+   "aec_probe",
+   "listen"
+  ],
+  "routes": [
+   "/api/start",
+   "/api/state",
+   "/audio/"
+  ],
+  "is_http": true,
+  "files": [
+   "aec_test.log",
+   "mic_aec.wav",
+   "mic_raw.wav",
+   "ref.wav"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
  "analysis.py": {
   "doc": "把桥收到的实时数据累积成\"圈次日志\"，并算出策略结论。",
   "lines": 835,
@@ -32,6 +231,152 @@
   "tables": [],
   "udp": {},
   "has_main": false
+ },
+ "asr_cloud.py": {
+  "doc": "腾讯云「一句话识别」—— 云端 ASR。",
+  "lines": 199,
+  "funcs": [
+   {
+    "name": "_load_conf",
+    "line": 52,
+    "args": 0,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "configured",
+    "line": 70,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "_sha256_hex",
+    "line": 75,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_hmac",
+    "line": 79,
+    "args": 2,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_sign",
+    "line": 83,
+    "args": 5,
+    "doc": "TC3-HMAC-SHA256 签名。照腾讯云官方文档第 3 版签名算法实现。",
+    "private": true
+   },
+   {
+    "name": "_wav_bytes",
+    "line": 105,
+    "args": 2,
+    "doc": "float32 [-1,1] → 16bit 单声道 WAV 字节。一句话识别要真实音频文件，不能塞裸 PCM。",
+    "private": true
+   },
+   {
+    "name": "_call",
+    "line": 128,
+    "args": 3,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "recognize",
+    "line": 169,
+    "args": 2,
+    "doc": "把一段 float32 音频转成文字。失败抛 CloudASRError（调用方负责退回本地）。",
+    "private": false
+   }
+  ],
+  "classes": [
+   {
+    "name": "CloudASRError",
+    "line": 48,
+    "methods": 0
+   }
+  ],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "asr.json"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "asr_test.py": {
+  "doc": "语音测试台（网页版）：按住空格说话，立刻看到它听成了什么。",
+  "lines": 348,
+  "funcs": [
+   {
+    "name": "log_result",
+    "line": 159,
+    "args": 1,
+    "doc": "每次识别写一行 JSON。浏览器关掉历史就没了，落到盘上才能事后核对。",
+    "private": false
+   },
+   {
+    "name": "trim_speech",
+    "line": 173,
+    "args": 5,
+    "doc": "只留\"有人在说话\"的那一段，头尾的静音/音乐砍掉。",
+    "private": false
+   },
+   {
+    "name": "_resample",
+    "line": 198,
+    "args": 3,
+    "doc": "线性插值重采样。够用：只是把 48k 降到 16k 喂识别，不追求采样级精度。",
+    "private": true
+   },
+   {
+    "name": "fix_audio",
+    "line": 207,
+    "args": 1,
+    "doc": "去直流偏置 + 按峰值拉到 -3 dBFS。",
+    "private": false
+   },
+   {
+    "name": "selftest",
+    "line": 297,
+    "args": 1,
+    "doc": "不开界面：录 1.5 秒，跑一次「麦克风 → 引擎 → 纠错」。",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 314,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [
+   {
+    "name": "Handler",
+    "line": 220,
+    "methods": 5
+   }
+  ],
+  "imports": [
+   "listen"
+  ],
+  "routes": [
+   "/ask",
+   "/index.html",
+   "/recognize"
+  ],
+  "is_http": true,
+  "files": [],
+  "tables": [],
+  "udp": {},
+  "has_main": true
  },
  "atomicio.py": {
   "doc": "跨进程状态文件的原子写。",
@@ -1398,137 +1743,151 @@
  },
  "listen.py": {
   "doc": "Whisper 语音前端：听得准，答案交给 voice.py 的本地规则",
-  "lines": 790,
+  "lines": 960,
   "funcs": [
    {
     "name": "gateway_alive",
-    "line": 94,
+    "line": 127,
     "args": 3,
     "doc": "网关能连上就算活着（哪怕返回 404/405 也说明服务在）",
     "private": false
    },
    {
     "name": "_mtime",
-    "line": 108,
+    "line": 141,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_norm",
-    "line": 129,
+    "line": 162,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "is_muted",
-    "line": 137,
+    "line": 170,
     "args": 0,
     "doc": "手动静音了吗（排位赛的默认静音不算——那是自动的）。",
     "private": false
    },
    {
     "name": "set_muted",
-    "line": 142,
+    "line": 175,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "control",
-    "line": 147,
+    "line": 180,
     "args": 1,
     "doc": "识别控制口令。命中返回要回的那句话，否则 None。",
     "private": false
    },
    {
+    "name": "looks_like_ambient",
+    "line": 244,
+    "args": 1,
+    "doc": "判断这句是不是\"英文环境音\"而不是他在说话。",
+    "private": false
+   },
+   {
+    "name": "is_self_echo",
+    "line": 267,
+    "args": 3,
+    "doc": "判断这句是不是\"我们自己刚播报出去、又被麦克风收回来的\"。",
+    "private": false
+   },
+   {
     "name": "fix_asr",
-    "line": 191,
+    "line": 319,
     "args": 1,
     "doc": "把识别结果里常见的同音错字纠正掉。返回 (新文本, 是否改过)。",
     "private": false
    },
    {
     "name": "conv_id_now",
-    "line": 200,
+    "line": 328,
     "args": 1,
     "doc": "当前该用哪个会话 id。",
     "private": false
    },
    {
     "name": "ask_gateway",
-    "line": 224,
+    "line": 352,
     "args": 6,
     "doc": "把问题交给网关，顺着 SSE 等回答，返回纯文本（失败返回 None）",
     "private": false
    },
    {
     "name": "_publish_heard",
-    "line": 315,
+    "line": 443,
     "args": 1,
     "doc": "把识别结果写给面板看。",
     "private": true
    },
    {
     "name": "pick_engine",
-    "line": 371,
-    "args": 1,
-    "doc": "auto：有 SenseVoice 模型就用它，否则退回 Whisper",
+    "line": 521,
+    "args": 2,
+    "doc": "auto：配了云端密钥就用云端，否则本地 SenseVoice，再退 Whisper",
     "private": false
    },
    {
     "name": "import_deps",
-    "line": 382,
+    "line": 542,
     "args": 0,
     "doc": "麦克风 + 数组是硬依赖；识别引擎按需在 Engine 里自己导入",
     "private": false
    },
    {
     "name": "list_devices",
-    "line": 394,
+    "line": 554,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "mic_test",
-    "line": 404,
+    "line": 564,
     "args": 4,
     "doc": "",
     "private": false
    },
    {
     "name": "normalize",
-    "line": 430,
+    "line": 590,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "fix_homophones",
-    "line": 446,
+    "line": 606,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "find_wake",
-    "line": 452,
+    "line": 612,
     "args": 2,
     "doc": "返回 (是否唤醒, 去掉唤醒词后的问题)",
     "private": false
    },
    {
     "name": "beep",
-    "line": 468,
+    "line": 628,
     "args": 2,
     "doc": "按键确认音。你盯着赛道，不看屏幕，靠这一声知道\"它听见我按了\"。",
     "private": false
    },
    {
     "name": "main",
-    "line": 541,
+    "line": 701,
     "args": 0,
     "doc": "",
     "private": false
@@ -1537,16 +1896,17 @@
   "classes": [
    {
     "name": "Engine",
-    "line": 341,
-    "methods": 2
+    "line": 469,
+    "methods": 3
    },
    {
     "name": "Turn",
-    "line": 480,
+    "line": 640,
     "methods": 2
    }
   ],
   "imports": [
+   "asr_cloud",
    "context",
    "mode",
    "radio",
@@ -1563,7 +1923,92 @@
    "AI_answer.txt",
    "AI_question.json",
    "heard.txt",
+   "spoken.txt",
    "tokens.txt"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "mic_check.py": {
+  "doc": "麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。",
+  "lines": 691,
+  "funcs": [
+   {
+    "name": "snap",
+    "line": 71,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "set_state",
+    "line": 79,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "record_vad",
+    "line": 86,
+    "args": 0,
+    "doc": "自适应门限：先听底噪，再等开口，说完静音 1 秒就停。",
+    "private": false
+   },
+   {
+    "name": "measure_level",
+    "line": 147,
+    "args": 2,
+    "doc": "同时录「系统在放什么」和「麦克风收到什么」，给出隔离度。",
+    "private": false
+   },
+   {
+    "name": "get_engine",
+    "line": 244,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "do_asr",
+    "line": 253,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 666,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [
+   {
+    "name": "Handler",
+    "line": 579,
+    "methods": 4
+   }
+  ],
+  "imports": [
+   "aec_probe",
+   "listen"
+  ],
+  "routes": [
+   "/api/clear",
+   "/api/level",
+   "/api/start",
+   "/api/state",
+   "/audio/last.wav"
+  ],
+  "is_http": true,
+  "files": [
+   "audio/last.wav",
+   "last_speech.wav",
+   "level_mic.wav",
+   "level_ref.wav",
+   "mic_check.log"
   ],
   "tables": [],
   "udp": {},
@@ -3113,7 +3558,7 @@
  },
  "speech.py": {
   "doc": "喇叭的唯一出口：所有 TTS 都从这里走，所以能被\"掐断\"。",
-  "lines": 270,
+  "lines": 287,
   "funcs": [
    {
     "name": "speak",
@@ -3138,56 +3583,56 @@
    },
    {
     "name": "_log_spoken",
-    "line": 118,
+    "line": 129,
     "args": 1,
     "doc": "说过的话留一份文本。",
     "private": true
    },
    {
     "name": "_synth_with_deadline",
-    "line": 132,
+    "line": 143,
     "args": 2,
     "doc": "合成一句，最多等 deadline 秒。超时不杀线程 —— 它合成完会进缓存，下次白捡。",
     "private": true
    },
    {
     "name": "sapi_say",
-    "line": 152,
+    "line": 163,
     "args": 2,
     "doc": "系统语音退路：先落 WAV，把响度提上来，再播（顺便可被 cut() 掐断）。",
     "private": false
    },
    {
     "name": "say_text",
-    "line": 180,
+    "line": 191,
     "args": 3,
     "doc": "念一句话。返回跟 speak() 一样的 (returncode, out, err)。",
     "private": false
    },
    {
     "name": "prewarm",
-    "line": 208,
+    "line": 225,
     "args": 0,
     "doc": "启动时预热一次神经语音。",
     "private": false
    },
    {
     "name": "request_cut",
-    "line": 225,
+    "line": 242,
     "args": 0,
     "doc": "跨进程打断：本进程立刻停，同时写信号让对面也停。",
     "private": false
    },
    {
     "name": "watch",
-    "line": 236,
+    "line": 253,
     "args": 1,
     "doc": "起后台线程盯 cut.flag。",
     "private": false
    },
    {
     "name": "clear_flag",
-    "line": 265,
+    "line": 282,
     "args": 0,
     "doc": "程序启动时清掉上次残留的信号，免得第一句话被误掐。",
     "private": false

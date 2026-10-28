@@ -111,8 +111,19 @@ def play_wav(path):
 
 SPOKEN_LOG = os.path.join(RUNDIR, "spoken.txt")
 # 最多等神经语音这么久。实测：预热后稳态 1–2.5 秒；冷启动 5 秒以上。
-#   环境变量 F1_TTS_DEADLINE 可调；设成 0 就完全不等，永远用本机系统语音（机械但立刻响）。
-SYNTH_DEADLINE = max(0.0, float(os.getenv("F1_TTS_DEADLINE", "3.0")))
+#   环境变量 F1_TTS_DEADLINE 可调。
+SYNTH_DEADLINE = max(0.0, float(os.getenv("F1_TTS_DEADLINE", "8.0")))
+
+# 合成不出来时要不要用本机的微软「慧慧」顶替？
+#
+# 用户 2026-10-28 先要求"只有一把嗓子"，随后改成：**兜底保留，但阈值放宽**
+#   —— 因为完全不兜底的话，断一次网就整场哑掉，他宁可偶有一句声音不对，也不要听不到。
+# 所以现在是：**等 8 秒**还合成不出来，才退系统语音。
+#   稳态合成 1–2.5 秒，8 秒的余量足够扛住网络抖动/微软那边限流；
+#   真到了要退的那一刻，说明确实合成不出来了 —— 那时"声音不一样"总比"没声音"好。
+# 想彻底不要第二个声音：设 F1_TTS_FALLBACK=silent。
+ALLOW_SAPI = os.getenv("F1_TTS_FALLBACK", "sapi").strip().lower() in (
+    "sapi", "on", "1", "true", "yes")
 
 
 def _log_spoken(text):
@@ -202,6 +213,12 @@ def say_text(text, timeout=30, wait_for_synth=True):
         if wav:
             play_wav(wav)
             return 0, "", ""
+    if not ALLOW_SAPI:
+        # 只有一把嗓子：合成不出来就不说，绝不换成「慧慧」把自己声音搞成两种。
+        # 静音一句的代价，比"一会儿男声一会儿女声"小得多。
+        print("[TTS] 等了 %.1f 秒没合成出来，按设置不顶替系统语音，跳过：%s"
+              % (SYNTH_DEADLINE, text[:24]))
+        return 0, "", "synth_failed_silent"
     return sapi_say(text, timeout)
 
 

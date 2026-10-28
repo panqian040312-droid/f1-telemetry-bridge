@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-10-25 19:29　文件 47 个　函数 423 个
+生成时间：2026-10-28 16:30　文件 52 个　函数 467 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -9,7 +9,11 @@
 
 | 文件 | 行数 | 职责（模块 docstring 首行） | 依赖谁 | 被谁依赖 |
 |---|---|---|---|---|
+| `aec_probe.py` | 371 | 回声消除可行性探针 —— 先量数据，再决定要不要工程化。 | — | aec_test.py, mic_check.py |
+| `aec_test.py` | 577 | 回声消除测试台（网页版）—— 点一下按钮，结果直接看。 | aec_probe, listen | — |
 | `analysis.py` | 835 | 把桥收到的实时数据累积成"圈次日志"，并算出策略结论。 | — | bridge.py, replay.py |
+| `asr_cloud.py` | 199 | 腾讯云「一句话识别」—— 云端 ASR。 | — | listen.py |
+| `asr_test.py` | 348 | 语音测试台（网页版）：按住空格说话，立刻看到它听成了什么。 | listen | — |
 | `atomicio.py` | 53 | 跨进程状态文件的原子写。 | — | chat.py, mode.py, practice.py, voice.py |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
 | `bridge.py` | 1539 | F1 25 遥测桥 | analysis, coach, driving, garage, mode, packets, radio, rawdump, speech, tray, ttslock | — |
@@ -27,7 +31,8 @@
 | `healthcheck.py` | 283 | 启动自检：三条链到底通没通。 | sup, wheel | panel.py, voice.py |
 | `incident.py` | 207 | 异常行为分析：把撞车、冲出去、异常停车这些事件单独拎出来看 | — | — |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
-| `listen.py` | 790 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | context, mode, radio, voice, wheel | chat.py |
+| `listen.py` | 960 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
+| `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 128 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
 | `packets.py` | 966 | F1 25 UDP 包结构定义与解析 | — | bridge.py, replaycap.py, replayprobe.py, selftest.py, trace.py |
 | `panel.py` | 807 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
@@ -46,7 +51,7 @@
 | `selftest.py` | 95 | 冒烟测试：把每一种包的解析都跑一遍，确保不会炸 | packets | — |
 | `session_view.py` | 946 | session_view —— 场次复盘：把 bridge.py 录的逐帧遥测做成能回放、能看走线的一页。 | — | — |
 | `set-port.py` | 165 | 改 F1 25 的 UDP 遥测端口（直接改游戏的配置文件，不用在游戏里一格格按） | — | — |
-| `speech.py` | 270 | 喇叭的唯一出口：所有 TTS 都从这里走，所以能被"掐断"。 | tts_edge | bridge.py, radio.py, voice.py |
+| `speech.py` | 287 | 喇叭的唯一出口：所有 TTS 都从这里走，所以能被"掐断"。 | tts_edge | bridge.py, radio.py, voice.py |
 | `sup.py` | 484 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | — | healthcheck.py, panel.py |
 | `telemetry_view.py` | 241 | telemetry_view —— 生成「单圈逐帧分析」网页（仿 Racenet Detailed Analysis）。 | — | — |
 | `trace.py` | 416 | trace —— 需求 / 代码 / 官方规格 三层双向索引（可倒查）。 | packets | — |
@@ -63,12 +68,23 @@
 
 | 路由 | 文件 |
 |---|---|
+| `/api/start` | `aec_test.py` |
+| `/api/state` | `aec_test.py` |
+| `/audio/` | `aec_test.py` |
+| `/ask` | `asr_test.py` |
+| `/index.html` | `asr_test.py` |
+| `/recognize` | `asr_test.py` |
 | `/laps` | `bridge.py` |
 | `/radio` | `bridge.py` |
 | `/raw` | `bridge.py` |
 | `/state` | `bridge.py` |
 | `/strategy` | `bridge.py` |
 | `/weather` | `bridge.py` |
+| `/api/clear` | `mic_check.py` |
+| `/api/level` | `mic_check.py` |
+| `/api/start` | `mic_check.py` |
+| `/api/state` | `mic_check.py` |
+| `/audio/last.wav` | `mic_check.py` |
 
 ### 调用这些接口的文件（客户端）
 
@@ -92,6 +108,16 @@
 
 | 文件 | 出现在 |
 |---|---|
+| `mic_aec.wav` | `aec_probe.py` |
+| `mic_raw.wav` | `aec_probe.py` |
+| `out.wav` | `aec_probe.py` |
+| `rec.wav` | `aec_probe.py` |
+| `ref.wav` | `aec_probe.py` |
+| `aec_test.log` | `aec_test.py` |
+| `mic_aec.wav` | `aec_test.py` |
+| `mic_raw.wav` | `aec_test.py` |
+| `ref.wav` | `aec_test.py` |
+| `asr.json` | `asr_cloud.py` |
 | `state.json` | `atomicio.py` |
 | `aligned.json` | `brakemap.py` |
 | `layout.json` | `brakemap.py` |
@@ -124,7 +150,13 @@
 | `AI_answer.txt` | `listen.py` |
 | `AI_question.json` | `listen.py` |
 | `heard.txt` | `listen.py` |
+| `spoken.txt` | `listen.py` |
 | `tokens.txt` | `listen.py` |
+| `audio/last.wav` | `mic_check.py` |
+| `last_speech.wav` | `mic_check.py` |
+| `level_mic.wav` | `mic_check.py` |
+| `level_ref.wav` | `mic_check.py` |
+| `mic_check.log` | `mic_check.py` |
 | `mute.flag` | `mode.py` |
 | `speech_mode.txt` | `mode.py` |
 | `heard.txt` | `panel.py` |
@@ -221,9 +253,48 @@
 
 ## 六、函数索引
 
+### `aec_probe.py`
+
+- `pick_devices()` L64 — 返回 (loopback 采集对象, 麦克风对象)。找不到就抛异常说清楚。
+- `list_devices()` L85
+- `capture()` L96 — 两个线程同时录，各自阻塞 secs 秒后返回。
+- `resample()` L135 — 线性插值降采样。48k→16k 是整数倍，先做 3 点平均压一下混叠。
+- `to_i16()` L147
+- `rms_db()` L152 — 信号电平，dBFS。满幅正弦约 -3 dBFS。
+- `est_delay()` L158 — 互相关估延迟。返回 (延迟样本, 可信度 z)。
+- `shift_ref()` L184 — 把参考信号平移 d 个样本，正数表示往后推。
+- `run_aec()` L193 — 分帧喂 pyaec。返回消完的 int16。
+- `run_aec3()` L207 — 调 AEC3 可执行文件，返回消完的 int16。
+- `erle()` L241 — 回声抑制量（dB）。只在「纯回声段」算才有意义。
+- `save_wav()` L250
+- `main()` L261
+
+### `aec_test.py`
+
+- `snap()` L67
+- `set_state()` L73
+- `record_worker()` L100
+- `get_engine()` L135 — 延迟加载识别引擎，只建一次。云端模式秒开；本地模式要加载模型，所以复用。
+- `asr_both()` L145 — 对「原始」和「消回声后」各识别一遍，用来对比 AEC 到底帮了还是拖了。
+- `process()` L173
+- `main()` L549
+
 ### `analysis.py`
 
 - `nearby_rivals()` L29 — 紧挨着我前后几台车用的是什么胎、跑了多少圈。
+
+### `asr_cloud.py`
+
+- `configured()` L70
+- `recognize()` L169 — 把一段 float32 音频转成文字。失败抛 CloudASRError（调用方负责退回本地）。
+
+### `asr_test.py`
+
+- `log_result()` L159 — 每次识别写一行 JSON。浏览器关掉历史就没了，落到盘上才能事后核对。
+- `trim_speech()` L173 — 只留"有人在说话"的那一段，头尾的静音/音乐砍掉。
+- `fix_audio()` L207 — 去直流偏置 + 按峰值拉到 -3 dBFS。
+- `selftest()` L297 — 不开界面：录 1.5 秒，跑一次「麦克风 → 引擎 → 纠错」。
+- `main()` L314
 
 ### `atomicio.py`
 
@@ -394,22 +465,34 @@
 
 ### `listen.py`
 
-- `gateway_alive()` L94 — 网关能连上就算活着（哪怕返回 404/405 也说明服务在）
-- `is_muted()` L137 — 手动静音了吗（排位赛的默认静音不算——那是自动的）。
-- `set_muted()` L142
-- `control()` L147 — 识别控制口令。命中返回要回的那句话，否则 None。
-- `fix_asr()` L191 — 把识别结果里常见的同音错字纠正掉。返回 (新文本, 是否改过)。
-- `conv_id_now()` L200 — 当前该用哪个会话 id。
-- `ask_gateway()` L224 — 把问题交给网关，顺着 SSE 等回答，返回纯文本（失败返回 None）
-- `pick_engine()` L371 — auto：有 SenseVoice 模型就用它，否则退回 Whisper
-- `import_deps()` L382 — 麦克风 + 数组是硬依赖；识别引擎按需在 Engine 里自己导入
-- `list_devices()` L394
-- `mic_test()` L404
-- `normalize()` L430
-- `fix_homophones()` L446
-- `find_wake()` L452 — 返回 (是否唤醒, 去掉唤醒词后的问题)
-- `beep()` L468 — 按键确认音。你盯着赛道，不看屏幕，靠这一声知道"它听见我按了"。
-- `main()` L541
+- `gateway_alive()` L127 — 网关能连上就算活着（哪怕返回 404/405 也说明服务在）
+- `is_muted()` L170 — 手动静音了吗（排位赛的默认静音不算——那是自动的）。
+- `set_muted()` L175
+- `control()` L180 — 识别控制口令。命中返回要回的那句话，否则 None。
+- `looks_like_ambient()` L244 — 判断这句是不是"英文环境音"而不是他在说话。
+- `is_self_echo()` L267 — 判断这句是不是"我们自己刚播报出去、又被麦克风收回来的"。
+- `fix_asr()` L319 — 把识别结果里常见的同音错字纠正掉。返回 (新文本, 是否改过)。
+- `conv_id_now()` L328 — 当前该用哪个会话 id。
+- `ask_gateway()` L352 — 把问题交给网关，顺着 SSE 等回答，返回纯文本（失败返回 None）
+- `pick_engine()` L521 — auto：配了云端密钥就用云端，否则本地 SenseVoice，再退 Whisper
+- `import_deps()` L542 — 麦克风 + 数组是硬依赖；识别引擎按需在 Engine 里自己导入
+- `list_devices()` L554
+- `mic_test()` L564
+- `normalize()` L590
+- `fix_homophones()` L606
+- `find_wake()` L612 — 返回 (是否唤醒, 去掉唤醒词后的问题)
+- `beep()` L628 — 按键确认音。你盯着赛道，不看屏幕，靠这一声知道"它听见我按了"。
+- `main()` L701
+
+### `mic_check.py`
+
+- `snap()` L71
+- `set_state()` L79
+- `record_vad()` L86 — 自适应门限：先听底噪，再等开口，说完静音 1 秒就停。
+- `measure_level()` L147 — 同时录「系统在放什么」和「麦克风收到什么」，给出隔离度。
+- `get_engine()` L244
+- `do_asr()` L253
+- `main()` L666
 
 ### `mode.py`
 
@@ -616,12 +699,12 @@
 - `speak()` L57 — 跑一次系统语音，跑完返回 (returncode, stdout, stderr)。可以被 cut() 打断。
 - `cut()` L81 — 掐掉当前这句（本进程内）。返回是否真的掐了。
 - `play_wav()` L102 — 用系统 API 直接播 WAV：不起进程、不占内存、可以被 cut() 打断。
-- `sapi_say()` L152 — 系统语音退路：先落 WAV，把响度提上来，再播（顺便可被 cut() 掐断）。
-- `say_text()` L180 — 念一句话。返回跟 speak() 一样的 (returncode, out, err)。
-- `prewarm()` L208 — 启动时预热一次神经语音。
-- `request_cut()` L225 — 跨进程打断：本进程立刻停，同时写信号让对面也停。
-- `watch()` L236 — 起后台线程盯 cut.flag。
-- `clear_flag()` L265 — 程序启动时清掉上次残留的信号，免得第一句话被误掐。
+- `sapi_say()` L163 — 系统语音退路：先落 WAV，把响度提上来，再播（顺便可被 cut() 掐断）。
+- `say_text()` L191 — 念一句话。返回跟 speak() 一样的 (returncode, out, err)。
+- `prewarm()` L225 — 启动时预热一次神经语音。
+- `request_cut()` L242 — 跨进程打断：本进程立刻停，同时写信号让对面也停。
+- `watch()` L253 — 起后台线程盯 cut.flag。
+- `clear_flag()` L282 — 程序启动时清掉上次残留的信号，免得第一句话被误掐。
 
 ### `sup.py`
 

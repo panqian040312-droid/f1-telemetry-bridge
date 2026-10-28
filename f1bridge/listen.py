@@ -56,10 +56,43 @@ _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 AI_PROMPT = """你是我 F1 25 比赛里的赛车工程师，车手正通过车载无线电问你。
 
-0. 🔴 **先判断我这句话你听没听懂。** 如果这句话不通顺、答不上来、或者跟赛车比赛无关
-   （多半是语音识别错了），你就只回四个字：**没听清，再说一次。**
-   不要给任何建议、不要拿情报硬凑一个答案。宁可少说一句，也不要瞎指挥。
-   2026-10-25 那一场就吃过这个亏：我把"要不要换胎"识别成"换他"，你照样给了"这圈进站"。
+0. 🔴 **我这句话是语音识别出来的，可能带同音错字。先按 F1 语境把它纠正过来再理解，
+   不要因为一个字不对就回"没听清"。**
+
+   常见错法 —— 都是同一个字被听错：
+   · 换他 / 换太 / 换牌 / 换菜 / 换鞋 / 换拍   →  换胎
+   · 近战 / 近站                              →  进站
+   · 油辆 / 由量                              →  油量
+   · 还剩多少券                                →  还剩多少圈
+   轮胎、进站、油量、圈数这几个词在比赛里反复出现。听着像别的什么，先往它们身上靠。
+
+   底线：只有当整句怎么解释都说不通（混进了别人的说话、或者只剩半句），
+   才回四个字：**没听清，再说一次。** 这种时候不要拿情报硬凑答案。
+
+   2026-10-25 那场吃过亏：我把"要不要换胎"识别成"换他"，你照样给了"这圈进站"。
+   那次的问题不是你猜错了，是你根本没敢按语境纠正 —— "换他"在赛车电台里只可能是换胎。
+
+0b. 🔴 **第二道闸：看整句话的意图，是不是在向我要一个答案。**
+
+   我说话几乎不用陈述句，一定是带着疑问来的 —— 问该不该、问还剩多少、问怎么办、
+   问谁在挡我。所以只要整句是在**索取信息或要一个决定**，就是我在问，正常回答。
+
+   **不要靠单个词判断有没有"吗"**：语音识别经常把"吗""呢"和标点一起丢掉，
+   "这套胎还能跑几圈"里一个疑问词都没有，但它百分之百是在问我。
+
+   反过来，**整句都找不到"在问什么"** —— 平铺直叙地陈述一件事、或者句子前言不搭后语
+   串不成一个意思 —— 那就不是我说的，是音箱里的声音（游戏内工程师的中文播报、
+   视频解说的声音）被麦克风收进来了。这种情况**一个字都不要答**，只回：
+   **没听清，再说一次。**
+
+   判断的时候看整体，别钻单句：
+   · "轮胎磨损严重"              → 陈述，工程师在报数，不是我说的 → 没听清
+   · "我以前也说过。社会设备。"   → 语无伦次，串不成意思 → 没听清
+   · "这套胎还能跑几圈"           → 没疑问词，但明显在问 → 正常回答
+   · "我觉得该进了"               → 陈述，但意图是征求同意 → 正常回答
+
+   代价我清楚：偶尔会把我少见的陈述句吃掉一次，我重说一遍就行。
+   比拿解说的声音当指令、给一个错建议要好得多。
 
 说话方式（照红牛 GP 跟维斯塔潘的实际通话来）：
 1. 全中文，口语，就像真的电台通话。不要书面语、不要分点、不要客套、不要重复我的问题。
@@ -175,6 +208,26 @@ ASR_FIX = (
     ("轮太", "轮胎"), ("轮的", "轮胎"),
     ("近站", "进站"), ("尽站", "进站"),
     ("由量", "油量"), ("店量", "电量"),
+    # 下面这几条是 2026-10-28 拿合成语音实测出来的真错字（云端/本地都会犯）：
+    #   "还剩多少圈" 两家都听成 "还剩多少券"
+    #   "这套胎"     本地听成 "这套拍"，云端 -5dB 时听成 "这套胎还能好几下"
+    #   "换胎"       本地听成 "换代"
+    ("券", "圈"), ("这套拍", "这套胎"), ("换代", "换胎"),
+    # 2026-10-28 网页测试台实测（B站游戏视频当背景音，云端引擎）：
+    #   "这套胎我还能跑多久" → "这套菜我还能跑多久"  （胎 → 菜）
+    #   "我应该进站还是留在外面" → "我应该近战还是留在外面"（进站 → 近战）
+    #   "胎" 这个字被听错的花样特别多：太/他/拍/鞋/菜/代/台……
+    ("这套菜", "这套胎"), ("菜还能跑", "胎还能跑"), ("换菜", "换胎"),
+    ("条菜", "条胎"), ("轮菜", "轮胎"),
+    ("近战", "进站"), ("近站", "进站"),
+    ("这套鞋", "这套胎"), ("鞋还能跑", "胎还能跑"), ("换鞋", "换胎"),
+    ("条鞋", "条胎"), ("轮鞋", "轮胎"),
+    # 2026-10-28 mic_check 实测（真实采集链路 + 游戏声外放，云端引擎）：
+    #   「这套胎也要快撑不住了」→「这套牌也要快撑不住了」（胎 → 牌）
+    #   同一场测试里「这套胎好像要坏掉了」却是对的 —— 说明云端语言模型在
+    #   「胎 + 也」这个组合上会往「牌」猜（"这套牌"是常见搭配）。所以按搭配纠，不按单字纠。
+    ("这套牌", "这套胎"), ("换牌", "换胎"), ("条牌", "条胎"), ("轮牌", "轮胎"),
+    ("牌还能跑", "胎还能跑"), ("牌也要", "胎也要"), ("牌快撑", "胎快撑"),
     # —— 粤语归一成普通话 ——
     # 实测：`language="zh"` 那个参数在 sherpa 的 SenseVoice 上**不起作用**（见下方 ASR_LANG 说明），
     # 粤语照样按粤语出字（"我要唔要换胎啊？"）。所以在后处理里做归一，
@@ -186,6 +239,81 @@ ASR_FIX = (
     ("咁", "这么"), ("嘅话", "的话"), ("有冇", "有没有"), ("得唔得", "行不行"),
     ("換", "换"), ("進", "进"), ("輪", "轮"), ("這", "这"), ("還", "还"),
 )
+
+
+def looks_like_ambient(text):
+    """判断这句是不是"英文环境音"而不是他在说话。
+
+    ⚠️ 适用范围只有**英文**：2026-10-28 用 B站游戏视频当背景实测，连着两句识别成
+    "I understand." / "Okay, so remember when you get within a…"，白等几秒。
+    但用户 2026-10-28 明确：**他游戏里的工程师是中文的** ——
+    所以这条挡不住"工程师说话和他的话混在一起"那种情况。中文混音属于已知的可接受损耗
+    （他本人也认可），真正的第二道保险是 AI 提示词第 0 条（听不懂只回"没听清"）。
+
+    判据：几乎没有汉字（<2 个）却有 8 个以上英文字母 → 当环境音丢掉。
+    他要是真讲英文单词（DRS / ERS / undercut），夹在中文句子里会有汉字，不受影响。
+    """
+    cjk = sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff")
+    lat = sum(1 for ch in text if ch.isascii() and ch.isalpha())
+    # 阈值 2026-10-28 从 8 降到 6：实测外放漏音会被云端识别成 "The.The."（6 个字母），
+    # 按 8 判它算过关，就会被当成用户提问送进 AI 答非所问。
+    # 降到 6 能挡住它，而单独说的 DRS / ERS（3 个字母）仍然保留。
+    return cjk < 2 and lat >= 6
+
+
+SPOKEN_LOG = os.path.join(HERE, "run", "spoken.txt")
+
+
+def is_self_echo(text, window=20.0, ratio=0.45):
+    """判断这句是不是"我们自己刚播报出去、又被麦克风收回来的"。
+
+    为什么必须挡：喇叭外放（他不戴耳机），播报的中文和游戏工程师的中文都会被收进去。
+    更要命的是**我们自己的播报**——"胎剩 14 圈，差 16 圈。第 16 圈进。"
+    被识别回来当成他的提问，就会再去问 AI、再播报一遍，变成自问自答的死循环。
+
+    做法：读 `run/spoken.txt` 最近 window 秒里说过的句子，做字符级相似度比对。
+    阈值 0.45 是实测定的：同一句话被识别回来落在 0.53–0.78，而正常提问最高只有 0.25
+    （"这套胎还能跑几圈"对播报"胎剩 14 圈"只有 0.18）—— 中间空一大截，取 0.45 两头都安全。
+    """
+    try:
+        if not os.path.exists(SPOKEN_LOG):
+            return False
+        import difflib
+        now = time.time()
+        lt = time.localtime(now)
+        # ⚠️ 别用 now % 86400 —— 那是 **UTC** 的当日秒数，本地时间（+8）会差 8 小时，
+        # 时间戳全部落到"未来"，等于永远匹配不上（2026-10-28 第一版就是这么写的）。
+        day_start = now - (lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec)
+        flat = "".join(ch for ch in text if ch.isalnum() or "\u4e00" <= ch <= "\u9fff")
+        cand = []
+        with open(SPOKEN_LOG, "r", encoding="utf-8") as f:
+            for line in f.readlines()[-40:]:
+                parts = line.rstrip("\n").split("  ", 1)
+                if len(parts) != 2:
+                    continue
+                try:
+                    hh, mm, ss = [int(x) for x in parts[0].split(":")]
+                except ValueError:
+                    continue
+                t = day_start + hh * 3600 + mm * 60 + ss
+                age = now - t
+                if age < 0:
+                    age += 86400          # 跨零点
+                if 0 <= age <= window:
+                    cand.append(parts[1].strip())
+        for c in cand:
+            cf = "".join(ch for ch in c if ch.isalnum() or "\u4e00" <= ch <= "\u9fff")
+            if len(cf) < 6:
+                continue
+            # 两条路任一命中就算：① 整体相似 ② 一方是另一方的子串
+            # 第二条是关键 —— 识别经常只抓到播报的后半句（"差十六圈，第16圈进"）。
+            if difflib.SequenceMatcher(None, flat, cf).ratio() >= ratio:
+                return True
+            if (len(flat) >= 6 and flat in cf) or (len(cf) >= 6 and cf in flat):
+                return True
+        return False
+    except Exception:
+        return False
 
 
 def fix_asr(text):
@@ -339,15 +467,20 @@ SENSEVOICE_TOKENS = os.path.join(SENSEVOICE_DIR, "tokens.txt")
 
 
 class Engine:
-    """两种识别引擎，接口一样：transcribe(音频数组) -> 文本
+    """三种识别引擎，接口一样：transcribe(音频数组) -> 文本
 
-    sensevoice ：阿里 SenseVoice，中文专精，实测 0.12 秒
-    whisper    ：faster-whisper，通用，实测 2.0 秒
+    cloud      ：腾讯云「一句话识别」（和微信输入法同一套引擎）。车里抗噪最好，
+                 需要 asr.json 里有密钥；失败自动退回本地，不会因为断网哑掉。
+    sensevoice ：阿里 SenseVoice，本地，中文专精，实测 0.12 秒
+    whisper    ：faster-whisper，本地，通用，实测 2.0 秒
     """
 
     def __init__(self, kind, whisper_size="small"):
         self.kind = kind
-        if kind == "sensevoice":
+        self._local = None          # 云端失败时的本地退路（用到才加载，省内存）
+        if kind == "cloud":
+            pass                    # 什么都不用加载，asr_cloud 里按需调
+        elif kind == "sensevoice":
             import sherpa_onnx
             self.rec = sherpa_onnx.OfflineRecognizer.from_sense_voice(
                 model=SENSEVOICE_MODEL, tokens=SENSEVOICE_TOKENS,
@@ -357,7 +490,24 @@ class Engine:
             from faster_whisper import WhisperModel
             self.wm = WhisperModel(whisper_size, device="cpu", compute_type="int8")
 
+    def _fallback(self):
+        """云端不可用时的本地引擎。优先 SenseVoice（有模型就用）。"""
+        if self._local is None:
+            self._local = Engine(pick_engine("auto", allow_cloud=False))
+        return self._local
+
     def transcribe(self, audio):
+        if self.kind == "cloud":
+            try:
+                import asr_cloud
+                return asr_cloud.recognize(audio, SAMPLE_RATE)
+            except Exception as e:
+                # 比赛中宁可退回本地也别哑：云端超时、欠费、断网都走这条。
+                print("[ASR] 云端识别失败（%s），这次退回本地" % str(e)[:90])
+                try:
+                    return self._fallback().transcribe(audio)
+                except Exception:
+                    return ""
         if self.kind == "sensevoice":
             s = self.rec.create_stream()
             s.accept_waveform(SAMPLE_RATE, audio)
@@ -368,12 +518,22 @@ class Engine:
         return "".join(x.text for x in segs).strip()
 
 
-def pick_engine(requested):
-    """auto：有 SenseVoice 模型就用它，否则退回 Whisper"""
+def pick_engine(requested, allow_cloud=True):
+    """auto：配了云端密钥就用云端，否则本地 SenseVoice，再退 Whisper"""
     if requested == "whisper":
         return "whisper"
     if requested == "sensevoice":
         return "sensevoice"
+    if allow_cloud:
+        try:
+            import asr_cloud
+            if asr_cloud.configured():
+                return "cloud"
+            if requested == "cloud":
+                print("⚠ 选了云端识别，但 asr.json 里没有密钥 —— 先用本地。"
+                      "填好 secret_id / secret_key 再启动就生效。")
+        except Exception as e:
+            print("⚠ 云端识别模块加载失败（%s），先用本地" % str(e)[:60])
     if os.path.exists(SENSEVOICE_MODEL) and os.path.exists(SENSEVOICE_TOKENS):
         return "sensevoice"
     return "whisper"
@@ -545,8 +705,9 @@ def main():
     ap.add_argument("--mic-test", action="store_true", help="试麦克风音量")
     ap.add_argument("--device", type=int, default=None, help="麦克风编号")
     ap.add_argument("--model", default="small", help="Whisper 模型大小（仅 --engine whisper 时用）")
-    ap.add_argument("--engine", choices=["auto", "sensevoice", "whisper"], default="auto",
-                    help="识别引擎：auto=有 SenseVoice 模型就用它（默认，快 17 倍）")
+    ap.add_argument("--engine", choices=["auto", "cloud", "sensevoice", "whisper"],
+                    default="auto",
+                    help="识别引擎：auto=配了腾讯云密钥就用云端，否则本地 SenseVoice")
     ap.add_argument("--asr-lang", default=ASR_LANG,
                     help="识别语言：zh（默认，只认普通话）/ auto / yue / en")
     ap.add_argument("--wake", default=WAKE_DEFAULT, help="唤醒词，逗号分隔")
@@ -754,6 +915,15 @@ def main():
             _bare = "".join(ch for ch in text if ch.isalnum() or "\u4e00" <= ch <= "\u9fff")
             if len(_bare) < 3:
                 print("         [跳过] 只听到「%s」，太短不算一句话" % text.strip()[:10])
+                continue
+            # 是不是我们自己刚播出去、又被麦克风收回来的？（外放 + 不戴耳机必有）
+            # 不挡的话会自问自答：播报 → 被识别成提问 → 再问 AI → 再播报。
+            if is_self_echo(text):
+                print("         [跳过] 这句像是我们自己的播报回声：%s" % text.strip()[:20])
+                continue
+            # 英文环境音（B站/YouTube 之类）——挡不住中文的工程师，那条另算
+            if looks_like_ambient(text):
+                print("         [跳过] 整句英文，当环境音：%s" % text.strip()[:24])
                 continue
             # 识别结果先写出来（面板每秒读一次显示在控制台上）。
             # 放在唤醒词判断之前：哪怕这句话没叫唤醒词、被忽略，你也能看见它听成了什么。

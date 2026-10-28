@@ -1,4 +1,54 @@
 {
+ "aec_probe.py": {
+  "funcs": [
+   "capture",
+   "erle",
+   "est_delay",
+   "list_devices",
+   "main",
+   "pick_devices",
+   "resample",
+   "rms_db",
+   "run_aec",
+   "run_aec3",
+   "save_wav",
+   "shift_ref",
+   "to_i16"
+  ],
+  "routes": [],
+  "files": [
+   "mic_aec.wav",
+   "mic_raw.wav",
+   "out.wav",
+   "rec.wav",
+   "ref.wav"
+  ],
+  "lines": 371
+ },
+ "aec_test.py": {
+  "funcs": [
+   "_grab",
+   "asr_both",
+   "get_engine",
+   "main",
+   "process",
+   "record_worker",
+   "set_state",
+   "snap"
+  ],
+  "routes": [
+   "/api/start",
+   "/api/state",
+   "/audio/"
+  ],
+  "files": [
+   "aec_test.log",
+   "mic_aec.wav",
+   "mic_raw.wav",
+   "ref.wav"
+  ],
+  "lines": 577
+ },
  "analysis.py": {
   "funcs": [
    "_fmt",
@@ -7,6 +57,40 @@
   "routes": [],
   "files": [],
   "lines": 835
+ },
+ "asr_cloud.py": {
+  "funcs": [
+   "_call",
+   "_hmac",
+   "_load_conf",
+   "_sha256_hex",
+   "_sign",
+   "_wav_bytes",
+   "configured",
+   "recognize"
+  ],
+  "routes": [],
+  "files": [
+   "asr.json"
+  ],
+  "lines": 199
+ },
+ "asr_test.py": {
+  "funcs": [
+   "_resample",
+   "fix_audio",
+   "log_result",
+   "main",
+   "selftest",
+   "trim_speech"
+  ],
+  "routes": [
+   "/ask",
+   "/index.html",
+   "/recognize"
+  ],
+  "files": [],
+  "lines": 348
  },
  "atomicio.py": {
   "funcs": [
@@ -337,7 +421,9 @@
    "gateway_alive",
    "import_deps",
    "is_muted",
+   "is_self_echo",
    "list_devices",
+   "looks_like_ambient",
    "main",
    "mic_test",
    "normalize",
@@ -353,9 +439,36 @@
    "AI_answer.txt",
    "AI_question.json",
    "heard.txt",
+   "spoken.txt",
    "tokens.txt"
   ],
-  "lines": 790
+  "lines": 960
+ },
+ "mic_check.py": {
+  "funcs": [
+   "do_asr",
+   "get_engine",
+   "main",
+   "measure_level",
+   "record_vad",
+   "set_state",
+   "snap"
+  ],
+  "routes": [
+   "/api/clear",
+   "/api/level",
+   "/api/start",
+   "/api/state",
+   "/audio/last.wav"
+  ],
+  "files": [
+   "audio/last.wav",
+   "last_speech.wav",
+   "level_mic.wav",
+   "level_ref.wav",
+   "mic_check.log"
+  ],
+  "lines": 691
  },
  "mode.py": {
   "funcs": [
@@ -705,7 +818,7 @@
    "sapi_%d.wav",
    "spoken.txt"
   ],
-  "lines": 270
+  "lines": 287
  },
  "sup.py": {
   "funcs": [
