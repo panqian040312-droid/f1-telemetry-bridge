@@ -1,0 +1,74 @@
+{
+  // 按 F5 时弹出的列表就是下面这些。
+  // 全部用 internalConsole：输出在 VSCode 的「调试控制台」里，不弹独立黑窗口。
+  // 如果按 F5 报 "configured debug type not supported"，把 "debugpy" 全改成 "python"
+  //（那是 Python 扩展版本差异，两种写法功能一样）。
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "回声消除测试台（网页）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/f1bridge/aec_test.py",
+      "cwd": "${workspaceFolder}/f1bridge",
+      "console": "internalConsole",
+      "justMyCode": true
+    },
+    {
+      "name": "语音测试台（网页）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/f1bridge/asr_test.py",
+      "cwd": "${workspaceFolder}/f1bridge",
+      "console": "internalConsole",
+      "justMyCode": true
+    },
+    {
+      "name": "主桥 bridge.py",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/f1bridge/bridge.py",
+      "cwd": "${workspaceFolder}/f1bridge",
+      "console": "internalConsole",
+      "justMyCode": true
+    },
+    {
+      "name": "常听 listen.py",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/f1bridge/listen.py",
+      "cwd": "${workspaceFolder}/f1bridge",
+      "console": "internalConsole",
+      "justMyCode": true
+    },
+    {
+      "name": "语音前端 voice.py（常听模式）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/f1bridge/voice.py",
+      "args": ["--always-listen"],
+      "cwd": "${workspaceFolder}/f1bridge",
+      "console": "internalConsole",
+      "justMyCode": true
+    },
+    {
+      "name": "代码体检 lint.py",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/f1bridge/lint.py",
+      "cwd": "${workspaceFolder}/f1bridge",
+      "console": "internalConsole",
+      "justMyCode": true
+    },
+    {
+      "name": "代码地图 codemap.py --check",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/f1bridge/codemap.py",
+      "args": ["--check"],
+      "cwd": "${workspaceFolder}/f1bridge",
+      "console": "internalConsole",
+      "justMyCode": true
+    }
+  ]
+}

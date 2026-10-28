@@ -1,0 +1,33 @@
+{
+  // 指向 f1bridge 下的虚拟环境。不配这条的话按 F5 会用系统 Python，
+  // 那边没有 numpy / soundcard / sherpa-onnx，一跑就 ImportError。
+  "python.defaultInterpreterPath": "${workspaceFolder}/f1bridge/.venv/Scripts/python.exe",
+
+  // 打开项目时自动激活 venv，VSCode 左下角/右下角会显示 .venv
+  "python.terminal.activateEnvironment": true,
+
+  // 中文注释、中文日志一律用 UTF-8，别让 VSCode 猜
+  "files.encoding": "utf8",
+  "files.autoGuessEncoding": false,
+
+  // .cmd 是 GBK（系统代码页），VSCode 默认按 UTF-8 打开会显示乱码。
+  // 这几个文件现在全是英文，但保留这条免得以后又踩。
+  "files.associations": {
+    "*.cmd": "bat"
+  },
+
+  // 别让编辑器扫 vendor 里那几万个第三方头文件，会卡
+  "files.watcherExclude": {
+    "**/vendor/**": true,
+    "**/raw/**": true,
+    "**/trace/**": true,
+    "**/.venv/**": true,
+    "**/__pycache__/**": true
+  },
+  "search.exclude": {
+    "**/vendor/**": true,
+    "**/raw/**": true,
+    "**/trace/**": true,
+    "**/.venv/**": true
+  }
+}

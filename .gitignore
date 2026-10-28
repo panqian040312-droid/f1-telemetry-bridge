@@ -5,6 +5,7 @@
 
 # ----- 密钥：绝对不能进版本库 -----
 apikey.txt
+f1bridge/asr.json
 **/.racenet-token
 .env
 *.key
@@ -62,3 +63,17 @@ _frames/
 .workbuddy/
 .DS_Store
 Thumbs.db
+
+# ----- 第三方编译工具链与 AEC3 源码（约 940 MB，按需重建）-----
+# 只有 BUILD.md 进库：它记录了完整重建步骤，照它做就能再生成 exe。
+# 注意写法：父目录整体忽略时，必须逐层放行，否则 ! 规则不生效。
+f1bridge/vendor/*
+!f1bridge/vendor/aec3/
+f1bridge/vendor/aec3/*
+!f1bridge/vendor/aec3/BUILD.md
+
+# ----- pip 探测用的临时下载目录 -----
+_probe_pip/
+
+# ----- 录音与测试音频（运行时生成，可重录）-----
+*.wav
