@@ -125,9 +125,12 @@
    "_msgbox",
    "_on_penalty",
    "_radio_log",
+   "_reject_packet",
    "_run",
    "_store_tables",
    "_track_incidents",
+   "_update_live",
+   "_warn_file",
    "current_for_analysis",
    "dump_loop",
    "game_running",
@@ -154,9 +157,10 @@
   ],
   "files": [
    "garage.db",
-   "pits.json"
+   "pits.json",
+   "warnings.log"
   ],
-  "lines": 1539
+  "lines": 1617
  },
  "chat.py": {
   "funcs": [

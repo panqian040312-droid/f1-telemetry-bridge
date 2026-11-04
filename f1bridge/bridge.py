@@ -203,6 +203,8 @@ STATE = {
     "raw": {},              # packetId -> {bytes, hex}
     "counters": {},         # packetId -> 收包数
     "sizeMismatch": {},     # packetId -> 与官方声明大小不符的次数
+    "badPackets": 0,        # 长度不符 + 不认识的包，合计（这些一律不进当前状态）
+    "unknownPackets": 0,    # 其中"包 ID 不认识 / 包头读不出"的那部分
     "totalPackets": 0,
     "totalBytes": 0,        # 累计收到的字节数，用来算"全存原始包要多大"
     "forwarded": 0,
@@ -214,10 +216,43 @@ STATE = {
 LOG = LapLog()
 
 
+_WARN_FH = [None]     # 告警流水文件句柄（懒开）
+_WARN_SEEN = set()    # 已落盘的告警，去重用
+
+
+def _warn_file(msg):
+    """把告警追加进 logs/warnings.log，同时打到标准输出。
+
+    🔴 2026-11-05 补的。原来 warn() 只往 STATE["warnings"] 塞一句话就完了：
+      不打印、不落盘，托盘只显示「告警 N 条」，你永远不知道是哪几条；
+      进程一退内存就空，事后查不到。
+      而「包格式变了」这类事故，恰恰只能靠这条流水留证据 —— 见 P0-1。
+    """
+    try:
+        if _WARN_FH[0] is None:
+            d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+            os.makedirs(d, exist_ok=True)
+            _WARN_FH[0] = open(os.path.join(d, "warnings.log"), "a",
+                               encoding="utf-8", buffering=1)
+        _WARN_FH[0].write("%s\t%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg))
+    except Exception:
+        pass                              # 日志写不出来也不能影响收包
+    try:
+        print("[警告] %s" % msg, flush=True)
+    except Exception:
+        pass
+
+
 def warn(msg):
     with LOCK:
-        if msg not in STATE["warnings"] and len(STATE["warnings"]) < 30:
-            STATE["warnings"].append(msg)
+        fresh = msg not in STATE["warnings"]
+        if fresh and len(STATE["warnings"]) < 30:
+            STATE["warnings"].append(msg)     # 面板那张表，去重且最多 30 条
+    # 落盘只对「从没见过的消息」做一次：收包 237 次/秒，不去重会把磁盘写爆。
+    # _WARN_SEEN 不设上限 —— 上面那个 30 是面板的显示上限，不该限制留证据。
+    if fresh and msg not in _WARN_SEEN:
+        _WARN_SEEN.add(msg)
+        _warn_file(msg)
 
 
 # ---------------------------------------------------------------- 语音播报
@@ -903,30 +938,71 @@ def _on_penalty(parsed):
         }, lap=_lap, meta=parsed)
 
 
+def _reject_packet(pid, parsed, data, key):
+    """一包不该进当前状态时的统一出口：只计数、只告警，一个字段都不写。
+
+    🔴 P0-1：长度对不上说明解析位置已经错了，按旧步长读出来的"像真数据"的假值
+       绝不能冒充当前状态。所以必须连 LIVE、圈速、判罚、能量账一起跳过 ——
+       只挡 scope/raw 是不够的，它们读的是同一份错位的 parsed。
+    🔴 这不是丢包：调用方在进来之前已经把字节写进原始档了，一条不少。
+    三种情况分开报，因为处理方向完全不同：
+       pid is None      → 连包头都读不出来，格式可能整体变了
+       expectedBytes 空 → 包 ID 不认识，是游戏发了本代码没有的包
+       其余             → 认得的包但字节数变了，多半是规格微调
+    调用时必须持有 LOCK（warn 内部会重入，安全）。
+    """
+    if pid is not None and parsed.get("sizeOk", True):
+        return False
+    STATE["badPackets"] = STATE.get("badPackets", 0) + 1
+    if pid is None:
+        STATE["unknownPackets"] = STATE.get("unknownPackets", 0) + 1
+        warn("收到连包头都读不出来的数据（%d 字节）——格式可能整体变了；"
+             "原始字节已进档，只差解析" % len(data))
+    elif parsed.get("expectedBytes") is None:
+        # 包 ID 本身不认识。和"长度变了"是两回事，混报会把人往错方向引
+        STATE["unknownPackets"] = STATE.get("unknownPackets", 0) + 1
+        warn("收到不认识的数据包 ID %s，%d 字节 —— 不是长度问题，"
+             "是游戏发了本代码没有的包；原始字节已在档" % (key, len(data)))
+    else:
+        STATE["sizeMismatch"][key] = STATE["sizeMismatch"].get(key, 0) + 1
+        warn("包 %s 长度 %d 与官方声明的 %s 不一致，解析位置可能不对"
+             "（已拒绝写入当前状态，原始字节仍在档）"
+             % (parsed.get("packetName"), len(data), parsed.get("expectedBytes")))
+    return True
+
+
+def _update_live(parsed):
+    """把这一包的实时字段并进 LIVE —— 策略判据读的就是它。"""
+    LIVE["playerCarIndex"] = parsed.get("playerCarIndex")
+    STATE["sessionUID"] = parsed.get("sessionUID") or STATE.get("sessionUID")
+    # 只接受 dict：场次包里也有同名的规则字段，别把真实数据覆盖掉
+    for k in ("lapData", "carTelemetry", "carStatus", "carDamage",
+              "sessionHistory", "motionEx"):
+        if isinstance(parsed.get(k), dict):
+            LIVE[k] = parsed[k]
+    # 整张表（22 台车）：undercut/overcut 要用，别当垃圾扔了
+    if parsed.get("gridLap"):
+        LIVE["gridLap"] = parsed["gridLap"]
+
+
 def on_packet(data):
     pid, parsed = pk.parse_packet(data)
-    if pid is None:  return
-    key = str(pid); RAW and RAW.put(data)    # 原始包存档，锁外写
+    # 🔴 底账优先（P1-1）：认不出来的包更要留档。
+    #    以前 `if pid is None: return` 卡在计数和 RAW.put 之前，结果是"越畸形越不留"——
+    #    解析失败的包既不计入任何计数器、也不进原始档，出事后连现场都没了。
+    RAW and RAW.put(data)                    # 原始包存档，锁外写
+    key = str(pid) if pid is not None else ""
     with LOCK:
         STATE["totalPackets"] += 1
-        STATE["totalBytes"] = STATE.get("totalBytes", 0) + len(data); STATE["lastPacketAt"] = time.time()
-        STATE["counters"][key] = STATE["counters"].get(key, 0) + 1
+        STATE["totalBytes"] = STATE.get("totalBytes", 0) + len(data)
+        STATE["lastPacketAt"] = time.time()
+        if key:
+            STATE["counters"][key] = STATE["counters"].get(key, 0) + 1
+        if _reject_packet(pid, parsed, data, key):
+            return                            # 坏包到此为止，下面一行都不执行
         STATE["scope"][key] = parsed
         STATE["raw"][key] = {"bytes": len(data), "hex": data[:64].hex()}
-        if not parsed.get("sizeOk", True):
-            STATE["sizeMismatch"][key] = STATE["sizeMismatch"].get(key, 0) + 1
-            warn("包 %s 长度 %d 与官方声明的 %s 不一致，解析位置可能不对"
-                 % (parsed.get("packetName"), len(data), parsed.get("expectedBytes")))
-
-        LIVE["playerCarIndex"] = parsed.get("playerCarIndex"); STATE["sessionUID"] = parsed.get("sessionUID") or STATE.get("sessionUID")
-        # 只接受 dict：场次包里也有同名的规则字段，别把真实数据覆盖掉
-        for k in ("lapData", "carTelemetry", "carStatus", "carDamage",
-                  "sessionHistory", "motionEx"):
-            if isinstance(parsed.get(k), dict):
-                LIVE[k] = parsed[k]
-        # 整张表（22 台车）：undercut/overcut 要用，别当垃圾扔了
-        if parsed.get("gridLap"):
-            LIVE["gridLap"] = parsed["gridLap"]
+        _update_live(parsed)
         _store_tables(parsed)
         # 历史包是"每台车一个包"，按 carIdx 累积，不能互相覆盖
         sh = parsed.get("sessionHistory")
@@ -1084,7 +1160,9 @@ async function tick(){
       await (await fetch('/radio',{cache:'no-store'})).text();
     const rows = Object.keys(m.counters).sort((a,b)=>a-b).map(k=>{
       const sc = m.scope[k]||{}, bad = m.sizeMismatch[k];
-      return '<tr><td>'+k+' '+sc.packetName+'</td><td'+(bad?' class="bad"':'')+'>'
+      // sc 可能是空的：坏包一律不写 scope（P0-1），所以这个包从没成功解析过时
+      // packetName 就不存在，不能直接拼出 "6 undefined"
+      return '<tr><td>'+k+' '+(sc.packetName||'未解析')+'</td><td'+(bad?' class="bad"':'')+'>'
         + m.counters[k] + ' 次' + (sc.expectedBytes? '（应为 '+sc.expectedBytes+' 字节）':'')
         + (bad? ' 长度不符 '+bad+' 次':'') + '</td></tr>';
     }).join('');

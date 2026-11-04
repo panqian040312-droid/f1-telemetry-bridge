@@ -455,7 +455,7 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 1539,
+  "lines": 1617,
   "funcs": [
    {
     "name": "_store_tables",
@@ -500,127 +500,148 @@
     "private": false
    },
    {
+    "name": "_warn_file",
+    "line": 223,
+    "args": 1,
+    "doc": "把告警追加进 logs/warnings.log，同时打到标准输出。",
+    "private": true
+   },
+   {
     "name": "warn",
-    "line": 217,
+    "line": 246,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "_radio_log",
-    "line": 281,
+    "line": 316,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "voice_loop",
-    "line": 285,
+    "line": 320,
     "args": 0,
     "doc": "规则播报：只在事件发生时报，不刷屏。",
     "private": false
    },
    {
     "name": "rivals_snapshot",
-    "line": 644,
+    "line": 679,
     "args": 0,
     "doc": "全场每台车现在的胎：配方 + 这套跑了多少圈。",
     "private": false
    },
    {
     "name": "current_for_analysis",
-    "line": 683,
+    "line": 718,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_garage_sync",
-    "line": 859,
+    "line": 894,
     "args": 1,
     "doc": "把新完成的圈写进车库数据库（长期保存，按赛道归档）",
     "private": true
    },
    {
     "name": "_on_penalty",
-    "line": 885,
+    "line": 920,
     "args": 1,
     "doc": "罚单落库。**全场都记**，不靠 parsed[\"player\"] 过滤 ——",
     "private": true
    },
    {
+    "name": "_reject_packet",
+    "line": 941,
+    "args": 4,
+    "doc": "一包不该进当前状态时的统一出口：只计数、只告警，一个字段都不写。",
+    "private": true
+   },
+   {
+    "name": "_update_live",
+    "line": 974,
+    "args": 1,
+    "doc": "把这一包的实时字段并进 LIVE —— 策略判据读的就是它。",
+    "private": true
+   },
+   {
     "name": "on_packet",
-    "line": 906,
+    "line": 988,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "snapshot",
-    "line": 1023,
+    "line": 1099,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "run_http",
-    "line": 1157,
+    "line": 1235,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dump_loop",
-    "line": 1165,
+    "line": 1243,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "game_udp_settings",
-    "line": 1190,
+    "line": 1268,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 1223,
+    "line": 1301,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 1235,
+    "line": 1313,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 1244,
+    "line": 1322,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 1283,
+    "line": 1361,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 1507,
+    "line": 1585,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 1519,
+    "line": 1597,
     "args": 0,
     "doc": "",
     "private": true
@@ -629,17 +650,17 @@
   "classes": [
    {
     "name": "Voice",
-    "line": 225,
+    "line": 260,
     "methods": 3
    },
    {
     "name": "Recorder",
-    "line": 699,
+    "line": 734,
     "methods": 6
    },
    {
     "name": "Handler",
-    "line": 1104,
+    "line": 1182,
     "methods": 3
    }
   ],
@@ -667,7 +688,8 @@
   "is_http": true,
   "files": [
    "garage.db",
-   "pits.json"
+   "pits.json",
+   "warnings.log"
   ],
   "tables": [],
   "udp": {
