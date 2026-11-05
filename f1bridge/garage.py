@@ -58,9 +58,30 @@ class Garage:
         self.lock = threading.Lock()
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.execute("PRAGMA journal_mode=WAL")
+        # 🔴 2026-11-05（改进表 P0-3）：WAL 默认每 1000 页才自动 checkpoint，
+        #    而一场比赛每圈都 commit，中途被 taskkill /F 时 -wal 会一直涨。
+        #    实测没关过的库：garage.db-wal 630,392 B vs 主库 40,960 B —— 
+        #    这时候去备份/拷贝那个 .db，等于拿到一份没有最近数据的库。
+        #    64 页（每页 4 KB ≈ 256 KB）压住上限，强杀也只丢这 256 KB。
+        self.db.execute("PRAGMA wal_autocheckpoint=64")
         self._create()
         self.uid = None
         self.sid = None
+
+    def close(self):
+        """正常退出时收尾：先把 WAL 并回主库，再关连接。
+
+        光靠 close() 不够 —— 强杀走不到这里，所以上面那个 autocheckpoint 才是主要防线；
+        这里补的是 Ctrl+C / 托盘退出这种能收尾的路径，让库文件当场就是完整的。
+        """
+        try:
+            self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except Exception:
+            pass
+        try:
+            self.db.close()
+        except Exception:
+            pass
 
     def _create(self):
         with self.db:

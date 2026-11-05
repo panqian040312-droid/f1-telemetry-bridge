@@ -1552,6 +1552,21 @@ def main():
             pass
         if RECORDER:
             RECORDER.close()
+        # 🔴 2026-11-05（改进表 P0-3 / P0-4）：这两个以前都没关。
+        #    RAW 有 1 MB 缓冲，不关就丢最后约 4 秒的原始包（237 包/秒 × 1.1 KB，日志无提示）；
+        #    GARAGE 不关则 WAL 永不 checkpoint，那时备份那个 .db 等于拿到一份缺最近数据的库。
+        #    注意这只有在 Ctrl+C / 托盘退出时才跑得到；taskkill /F 走不到这里，
+        #    强杀那条路靠 garage 里的 wal_autocheckpoint=64 兜底。
+        if RAW:
+            try:
+                RAW.close()
+            except Exception:
+                pass
+        if GARAGE:
+            try:
+                GARAGE.close()
+            except Exception:
+                pass
         try:
             tx.close()
         except Exception:

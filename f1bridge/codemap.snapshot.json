@@ -160,7 +160,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 1617
+  "lines": 1632
  },
  "chat.py": {
   "funcs": [
@@ -362,7 +362,7 @@
   "files": [
    "garage.db"
   ],
-  "lines": 383
+  "lines": 404
  },
  "healthcheck.py": {
   "funcs": [
@@ -704,7 +704,7 @@
   "funcs": [],
   "routes": [],
   "files": [],
-  "lines": 104
+  "lines": 165
  },
  "rawread.py": {
   "funcs": [

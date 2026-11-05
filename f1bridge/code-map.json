@@ -455,7 +455,7 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 1617,
+  "lines": 1632,
   "funcs": [
    {
     "name": "_store_tables",
@@ -634,14 +634,14 @@
    },
    {
     "name": "_hold_window",
-    "line": 1585,
+    "line": 1600,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 1597,
+    "line": 1612,
     "args": 0,
     "doc": "",
     "private": true
@@ -1506,7 +1506,7 @@
  },
  "garage.py": {
   "doc": "车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步",
-  "lines": 383,
+  "lines": 404,
   "funcs": [
    {
     "name": "track_name",
@@ -1524,21 +1524,21 @@
    },
    {
     "name": "list_tracks",
-    "line": 288,
+    "line": 309,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "track_report",
-    "line": 303,
+    "line": 324,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 351,
+    "line": 372,
     "args": 0,
     "doc": "",
     "private": false
@@ -1548,7 +1548,7 @@
    {
     "name": "Garage",
     "line": 55,
-    "methods": 6
+    "methods": 7
    }
   ],
   "imports": [],
@@ -3139,13 +3139,13 @@
  },
  "rawdump.py": {
   "doc": "原始 UDP 包存档：把收到的每一帧原样写盘，供开发期回溯。",
-  "lines": 104,
+  "lines": 165,
   "funcs": [],
   "classes": [
    {
     "name": "RawDump",
     "line": 28,
-    "methods": 6
+    "methods": 8
    }
   ],
   "imports": [

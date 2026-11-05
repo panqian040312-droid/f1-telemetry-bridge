@@ -37,30 +37,68 @@ class RawDump:
         self.files = 0
         self.bytes = 0
         self.packets = 0
+        self.broken = False      # True = 存档已停，后面的包一包都进不去
+        self.broken_why = ""
+        self.dropped = 0         # broken 之后被丢掉的包数
         if enabled:
             os.makedirs(directory, exist_ok=True)
             self._open()
 
     # ---------------------------------------------------------------- 内部
+    def _fail(self, exc):
+        """写不进去时把状态置成 broken，并当场喊一声。
+
+        🔴 2026-11-05（改进表 P0-5）：以前 put() 整段 `except: pass`，
+           文件句柄一失效（磁盘满、_open 失败、杀软占用），之后每个包都写失败、
+           每个异常都被吞 —— stats() 只是不再增长，看上去一切正常，实际存档已经停了。
+           宁可吵一次，也不要留一个"看着在跑、其实没写"的假象。
+        """
+        self.broken = True
+        self.broken_why = "%s: %s" % (type(exc).__name__, exc)
+        try:
+            if self.f is not None:
+                self.f.close()
+        except Exception:
+            pass
+        self.f = None
+        try:
+            print("[原始档] 已停止存档：%s（之后收到的包不再保存）" % self.broken_why,
+                  flush=True)
+        except Exception:
+            pass
+
     def _open(self):
         stamp = time.strftime("%Y%m%d_%H%M%S")
         self.path = os.path.join(self.dir, "raw_%s_%02d.bin" % (stamp, self.files))
         # 1 MB 缓冲：350 KB/s 的写入量，每秒 flush 一次就够，不会卡住 60Hz 的收包
-        self.f = open(self.path, "wb", buffering=1024 * 1024)
+        try:
+            self.f = open(self.path, "wb", buffering=1024 * 1024)
+        except OSError as exc:
+            # 关键：这里不把 f 留在"已关闭的旧句柄"上，直接置 broken。
+            # 以前 _rotate() 先 close 再 open，open 抛异常时 self.f 还指向已关闭文件，
+            # 之后每个包都在关闭句柄上 write → ValueError → 被吞 → 永久静默停止。
+            self.f = None
+            self._fail(exc)
+            return False
         self.size = 0
         self.files += 1
+        return True
 
     def _rotate(self):
         try:
             self.f.close()
         except Exception:
             pass
-        self._open()
+        self.f = None
+        self._open()             # 失败时 _open 内部已经把 broken 置上了
 
     # ---------------------------------------------------------------- 对外
     def put(self, data, t=None):
-        """写一个原始包。任何异常都不该影响收包线程，所以整段吞掉。"""
-        if not self.enabled or self.f is None:
+        """写一个原始包。任何异常都不该影响收包线程 —— 但也不许静默。"""
+        if not self.enabled:
+            return
+        if self.broken or self.f is None:
+            self.dropped += 1    # 已经报过一次了，之后只累加，不再刷屏
             return
         try:
             ts = time.time() if t is None else t
@@ -71,14 +109,37 @@ class RawDump:
             self.packets += 1
             if self.size >= MAX_FILE:
                 self._rotate()
+        except Exception as exc:
+            self._fail(exc)
+
+    def close(self):
+        """收尾：刷缓冲 + fsync，别让最后那 1 MB 停在内存里。
+
+        改进表 P0-4：1 MB 缓冲 × 237 包/秒 ≈ 最后 4 秒的原始包会丢，而且日志没提示。
+        """
+        if self.f is None:
+            return
+        try:
+            self.f.flush()
+            os.fsync(self.f.fileno())
         except Exception:
             pass
+        try:
+            self.f.close()
+        except Exception:
+            pass
+        self.f = None
 
     def stats(self):
-        return {"enabled": self.enabled, "files": self.files,
-                "packets": self.packets,
-                "mb": round(self.bytes / 1048576.0, 1),
-                "current": os.path.basename(self.path) if self.path else None}
+        d = {"enabled": self.enabled, "files": self.files,
+             "packets": self.packets,
+             "mb": round(self.bytes / 1048576.0, 1),
+             "current": os.path.basename(self.path) if self.path else None}
+        if self.broken:
+            d["broken"] = True           # 面板/日志一眼能看到"存档已经停了"
+            d["brokenWhy"] = self.broken_why
+            d["dropped"] = self.dropped
+        return d
 
     def close(self):
         if self.f is not None:
