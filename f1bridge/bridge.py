@@ -205,6 +205,8 @@ STATE = {
     "sizeMismatch": {},     # packetId -> 与官方声明大小不符的次数
     "badPackets": 0,        # 长度不符 + 不认识的包，合计（这些一律不进当前状态）
     "unknownPackets": 0,    # 其中"包 ID 不认识 / 包头读不出"的那部分
+    "lostFrames": {},       # packetId -> 按帧号算出来的丢包数（见 _track_lost）
+    "lostFramesTotal": 0,
     "totalPackets": 0,
     "totalBytes": 0,        # 累计收到的字节数，用来算"全存原始包要多大"
     "forwarded": 0,
@@ -985,6 +987,80 @@ def _update_live(parsed):
         LIVE["gridLap"] = parsed["gridLap"]
 
 
+# ---------------------------------------------------------------- 丢帧计数
+#
+# 🔴 2026-11-05（改进表 P1-2）：frameIdentifier 解出来以前全仓没人用，
+#    等于没有"应到未到"的计数 —— 实测同一份文件 pid6 33,554 条、pid2 33,556 条，
+#    真丢过 2 条却查不出来。
+#
+# ⚠️ 改进表原来的方案是「新帧 − 旧帧 > 1 就累加」，不能直接用。
+#    实测各包的发送步长根本不是 1（raw_20261025_151531_00.bin 前 4 万条）：
+#      Motion/LapData/CarTelemetry/CarStatus/MotionEx  步长 1   （每帧发）
+#      SessionHistory/TyreSets                          步长 3
+#      CarDamage                                        步长 6
+#      Session/CarSetups                                步长 30  （每 0.5 秒）
+#      LapPositions                                     步长 60  （每 1 秒）
+#       Event                                            步长 0   （同一帧可能连发几条，是正常）
+#    按 1 判的话，场次包每 30 帧就报 29 个假丢帧，一天几十万条噪声。
+#    所以改成：**按 pid 自动学步长**（最近差值的众数），只算超出步长的部分。
+_LOSS = {}             # pid -> {"last": 帧号, "hist": [近 40 个差值], "step": 步长}
+_LOSS_UID = [None]     # 上面这份统计属于哪个 sessionUID
+
+
+def _reset_lost():
+    """场次变了 / 倒带之后重新学步长。倒带会让帧号倒退，旧基准必须作废。"""
+    _LOSS.clear()
+
+
+def _track_lost(pid, fid, uid):
+    """按帧号差判断这一包之前丢了几条。返回新丢的条数，0 = 没丢。
+
+    调用时必须持有 LOCK（会改 _LOSS）。
+
+    ⚠️ 只统计**每帧都发**的包（实测 0 / 2 / 6 / 7 / 13）。
+       慢速包没法用这个方法：Session 步长 30、CarDamage 6、LapPositions 60、
+       Event 同一帧连发好几条（步长 0）。对它们来说"差大于步长"既可能是丢包，
+       也可能是游戏压根没发（暂停、菜单、加载），分不出来 —— 算进去只有噪声。
+       所以一旦发现某个 pid 的步长不是 1，就永久跳过它。
+    """
+    if fid is None:
+        return 0
+    if _LOSS_UID[0] != uid:
+        _LOSS.clear()
+        _LOSS_UID[0] = uid
+    st = _LOSS.get(pid)
+    if st is None:
+        _LOSS[pid] = {"last": fid, "hist": []}
+        return 0
+    d = fid - st["last"]
+    st["last"] = fid
+    if d < 0:
+        # 帧号倒退 = 倒带（flashback）。这不是丢帧，把基准作废重来
+        st["hist"].clear()
+        return 0
+    if d == 0:
+        return 0                       # 同一帧里的多条（事件包常见），正常
+    h = st["hist"]
+    h.append(d)
+    if len(h) > 40:
+        del h[0]
+    if st.get("skip"):
+        return 0
+    if len(h) < 20:
+        return 0                       # 样本不够，先别判，免得开局就误报
+    tally = {}
+    for x in h:
+        tally[x] = tally.get(x, 0) + 1
+    step, cnt = max(tally.items(), key=lambda kv: (kv[1], -kv[0]))
+    if step != 1 or cnt < len(h) * 0.8:
+        st["skip"] = True              # 不是每帧发的包，这个方法对它无效
+        return 0
+    if d <= 1:
+        return 0
+    return d - 1
+
+
+
 def on_packet(data):
     pid, parsed = pk.parse_packet(data)
     # 🔴 底账优先（P1-1）：认不出来的包更要留档。
@@ -1003,6 +1079,10 @@ def on_packet(data):
         STATE["scope"][key] = parsed
         STATE["raw"][key] = {"bytes": len(data), "hex": data[:64].hex()}
         _update_live(parsed)
+        _nl = _track_lost(pid, parsed.get("frameIdentifier"), parsed.get("sessionUID"))
+        if _nl:
+            STATE["lostFrames"][key] = STATE["lostFrames"].get(key, 0) + _nl
+            STATE["lostFramesTotal"] = STATE.get("lostFramesTotal", 0) + _nl
         _store_tables(parsed)
         # 历史包是"每台车一个包"，按 carIdx 累积，不能互相覆盖
         sh = parsed.get("sessionHistory")
@@ -1032,6 +1112,7 @@ def on_packet(data):
                     STATE["flashbacks"] = STATE.get("flashbacks", 0) + 1
                     STATE["lastFlashbackAt"] = round(time.time(), 1)
                 FLBK_PENDING[0] = True        # 让播报线程把手里的罚时状态清掉
+                _reset_lost()                 # 帧号会倒退，丢帧统计的基准要作废
                 TRACE.reset()
                 LOG.reset_lap_cache()         # 分段缓存也要清，否则重跑那圈会拼上一遍的 S1/S2
                 if RECORDER is not None:
@@ -1103,6 +1184,7 @@ def snapshot():
         s["raw"] = dict(STATE["raw"])
         s["counters"] = dict(STATE["counters"])
         s["sizeMismatch"] = dict(STATE["sizeMismatch"])
+        s["lostFrames"] = dict(STATE["lostFrames"])   # 不浅拷贝会和收包线程抢同一个 dict
         s["warnings"] = list(STATE["warnings"])
         s["spoken"] = list(STATE["spoken"])[-10:]
         s["voiceBroken"] = VOICE.broken
@@ -1250,7 +1332,10 @@ def dump_loop(sock):
         except OSError as e:
             print("收包出错:", e)
             continue
-        pid = data[5] if len(data) > 5 else None
+        # 包 ID 在偏移 6：偏移 5 是 m_packetVersion（永远是 1）。
+        # 2026-11-05 之前这里写成 data[5]，--dump 收 10 个包全显示成 Session，
+        # 和 rawread.py 里 50 万条全算成 Session 是同一个错（改进表 P1-5）。
+        pid = data[6] if len(data) > 6 else None
         seen[(pid, len(data))] = seen.get((pid, len(data)), 0) + 1
         if time.time() - last > 2.0:
             last = time.time()

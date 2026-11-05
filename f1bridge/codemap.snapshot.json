@@ -126,9 +126,11 @@
    "_on_penalty",
    "_radio_log",
    "_reject_packet",
+   "_reset_lost",
    "_run",
    "_store_tables",
    "_track_incidents",
+   "_track_lost",
    "_update_live",
    "_warn_file",
    "current_for_analysis",
@@ -160,7 +162,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 1632
+  "lines": 1717
  },
  "chat.py": {
   "funcs": [
@@ -714,7 +716,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 98
+  "lines": 115
  },
  "replay.py": {
   "funcs": [

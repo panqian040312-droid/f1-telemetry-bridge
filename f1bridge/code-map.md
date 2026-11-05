@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-11-05 14:01　文件 52 个　函数 470 个
+生成时间：2026-11-05 14:06　文件 52 个　函数 472 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -16,7 +16,7 @@
 | `asr_test.py` | 348 | 语音测试台（网页版）：按住空格说话，立刻看到它听成了什么。 | listen | — |
 | `atomicio.py` | 53 | 跨进程状态文件的原子写。 | — | chat.py, mode.py, practice.py, voice.py |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 1632 | F1 25 遥测桥 | analysis, coach, driving, garage, mode, packets, radio, rawdump, speech, tray, ttslock | — |
+| `bridge.py` | 1717 | F1 25 遥测桥 | analysis, coach, driving, garage, mode, packets, radio, rawdump, speech, tray, ttslock | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
 | `check-apikey.py` | 93 | 检查 apikey.txt 格式对不对 —— 只看格式，不显示内容 | — | — |
 | `check-index.py` | 170 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
@@ -44,7 +44,7 @@
 | `racingline.py` | 186 | racingline —— 由赛道中心线算一条「几何参考走线」。 | — | — |
 | `radio.py` | 283 | 电台调度：什么时候该说话，什么时候该闭嘴。 | speech | bridge.py, listen.py |
 | `rawdump.py` | 165 | 原始 UDP 包存档：把收到的每一帧原样写盘，供开发期回溯。 | rawread | bridge.py |
-| `rawread.py` | 98 | 读原始包存档（raw_*.bin），把里面的包还原出来。 | — | rawdump.py |
+| `rawread.py` | 115 | 读原始包存档（raw_*.bin），把里面的包还原出来。 | — | rawdump.py |
 | `replay.py` | 179 | 把一场真实比赛一圈圈喂回去，看这套系统会播什么、算力花在哪。 | analysis, coach, garage, mode | — |
 | `replaycap.py` | 262 | 全场抓取器：把 22 台车的逐帧数据录成一条 JSONL，供赛后解读。 | packets | — |
 | `replayprobe.py` | 253 | 回放抓取探针：验证《F1 25》回放模式到底发不发 UDP 遥测。 | packets | — |
@@ -314,18 +314,18 @@
 - `save_pits()` L112 — 原子写：先写 .tmp 再整体替换。中途被关掉也只丢这一次学习，不会留下半个 JSON。
 - `pit_approach()` L125 — 离进站口还有多少米。不知道进站口在哪就返回 None（当成"还远"）。
 - `recent_incidents()` L193
-- `warn()` L246
-- `voice_loop()` L320 — 规则播报：只在事件发生时报，不刷屏。
-- `rivals_snapshot()` L679 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
-- `current_for_analysis()` L718
-- `on_packet()` L988
-- `snapshot()` L1099
-- `run_http()` L1235
-- `dump_loop()` L1243
-- `game_udp_settings()` L1268 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
-- `game_running()` L1301 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
-- `run_tray()` L1322 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
-- `main()` L1361
+- `warn()` L248
+- `voice_loop()` L322 — 规则播报：只在事件发生时报，不刷屏。
+- `rivals_snapshot()` L681 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
+- `current_for_analysis()` L720
+- `on_packet()` L1064
+- `snapshot()` L1180
+- `run_http()` L1317
+- `dump_loop()` L1325
+- `game_udp_settings()` L1353 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
+- `game_running()` L1386 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
+- `run_tray()` L1407 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
+- `main()` L1446
 
 ### `chat.py`
 

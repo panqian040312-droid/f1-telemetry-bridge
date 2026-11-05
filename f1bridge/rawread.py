@@ -62,23 +62,40 @@ def main():
         want = int(sys.argv[sys.argv.index("--pid") + 1])
     show_hex = "--hex" in sys.argv
 
+    # 🔴 2026-11-05（改进表 P1-6）：--out 以前写在 for 循环体内，
+    #    50 万包就开关文件 50 万次；而且模式是 "ab"，对已存在的文件静默追加，
+    #    同一条命令跑第二遍，导出文件直接翻倍。
+    #    现在循环外只开一次，"wb" 覆盖写，覆盖前明确告诉你。
+    out_f = None
+    if want is not None and "--out" in sys.argv:
+        out_path = sys.argv[sys.argv.index("--out") + 1]
+        if os.path.exists(out_path) and os.path.getsize(out_path) > 0:
+            print("注意：%s 已存在（%d 字节），将被覆盖"
+                  % (out_path, os.path.getsize(out_path)))
+        out_f = open(out_path, "wb")
+
     stat = {}
     t0 = t1 = None
-    for t, body in iter_packets(path):
-        p = pid_of(body)
-        s = stat.setdefault(p, {"n": 0, "bytes": 0})
-        s["n"] += 1
-        s["bytes"] += len(body)
-        if t0 is None:
-            t0 = t
-        t1 = t
-        if want is not None and p == want:
-            if show_hex:
-                print("%.3f  %s" % (t, body[:48].hex()))
-            elif "--out" in sys.argv:
-                out = sys.argv[sys.argv.index("--out") + 1]
-                with open(out, "ab") as g:
-                    g.write(body)
+    try:
+        for t, body in iter_packets(path):
+            p = pid_of(body)
+            s = stat.setdefault(p, {"n": 0, "bytes": 0})
+            s["n"] += 1
+            s["bytes"] += len(body)
+            if t0 is None:
+                t0 = t
+            t1 = t
+            if want is not None and p == want:
+                if show_hex:
+                    print("%.3f  %s" % (t, body[:48].hex()))
+                elif out_f is not None:
+                    out_f.write(body)
+    finally:
+        if out_f is not None:
+            out_f.close()
+            print("已导出到 %s（%d 字节）"
+                  % (sys.argv[sys.argv.index("--out") + 1], os.path.getsize(
+                      sys.argv[sys.argv.index("--out") + 1])))
 
     if want is None:
         total = sum(v["bytes"] for v in stat.values())
