@@ -125,6 +125,7 @@
    "_msgbox",
    "_on_penalty",
    "_radio_log",
+   "_raw_put",
    "_reject_packet",
    "_reset_lost",
    "_run",
@@ -162,7 +163,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 1717
+  "lines": 1811
  },
  "chat.py": {
   "funcs": [
@@ -317,6 +318,20 @@
   "routes": [],
   "files": [],
   "lines": 250
+ },
+ "desktop_icon.py": {
+  "funcs": [
+   "_steam_libraries",
+   "build",
+   "check",
+   "find_icon",
+   "main"
+  ],
+  "routes": [],
+  "files": [
+   "F1控制台.cmd"
+  ],
+  "lines": 149
  },
  "drive.py": {
   "funcs": [

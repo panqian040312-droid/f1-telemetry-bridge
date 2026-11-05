@@ -753,6 +753,8 @@ class Recorder:
         self.mx = None          # 最新 MotionEx（悬挂 / 离地 / 局部速度），包 13
         self.buf = []
         self.frames = 0
+        self.write_errors = 0    # 写盘失败次数（改进表 P0-2：以前失败了没人知道）
+        self.lost_frames = 0     # 因为写盘失败而丢掉的帧数
         self.last_flush = time.time()
 
     def _mu(self):
@@ -861,20 +863,39 @@ class Recorder:
             "bt": tel.get("brakesTempC"),
             "tt": tel.get("tyresSurfaceTempC"),
         }, separators=(",", ":")))
-        self.frames += 1
+        # frames 的账全在 flush 里结：只有真正写到盘上的行才计入。
+        # 缓冲里还没 flush 的最多 119 行暂时不算——最多 2 秒的延迟，
+        # 但绝不会出现"计数器说录了、文件里没有"。
         if len(self.buf) >= 120 or (time.time() - self.last_flush) > 1.0:
             self.flush()
 
     def flush(self):
+        """把缓冲写盘。返回写出去的行数；失败返回 0，并且不咽掉异常。
+
+        🔴 2026-11-06（改进表 P0-2）：原来这里是 `except Exception: pass`，
+           而 `frames += 1` 写在 feed() 里、flush 之前 —— 一次写盘失败（磁盘满、
+           文件被杀软占用）就吞掉整批 ≤120 帧，计数器还显示"已录"，两边永久对不上。
+           现在：写成功才把行数加进 frames；失败记进 write_errors / lost_frames 并喊一声。
+        """
         # 先换走缓冲再写：写盘期间 feed() 还会往里加，先换走才不会把新帧一起清掉
         buf, self.buf = self.buf, []
-        if buf:
+        self.last_flush = time.time()
+        if not buf:
+            return 0
+        try:
+            self.f.write("\n".join(buf) + "\n")
+            self.f.flush()
+        except Exception as exc:
+            self.write_errors += 1
+            self.lost_frames += len(buf)
             try:
-                self.f.write("\n".join(buf) + "\n")
-                self.f.flush()
+                print("[逐帧录制] 写盘失败，丢了 %d 帧：%s"
+                      % (len(buf), str(exc)[:120]), flush=True)
             except Exception:
                 pass
-        self.last_flush = time.time()
+            return 0
+        self.frames += len(buf)
+        return len(buf)
 
     def close(self):
         self.flush()
@@ -888,6 +909,36 @@ RECORDER = None
 SESSION_REPORTED = False
 GARAGE = None
 RAW = None          # 原始包存档（开发期用，见 rawdump.py）
+
+# ---------------------------------------------------------------- 原始档写队列
+#
+# 🔴 2026-11-06（改进表 P1-4）：原来收包、转发、解析、写 raw、写 trace、SQLite commit
+#    全在一条线程上串行，一个写盘抖动就把 recvfrom 堵住，内核缓冲（Windows 默认 64 KB，
+#    260 KB/s 下只够 250 ms）一溢出就丢包 —— 实测 S28 那场丢了 0.36%（1800 / 501103），
+#    5 个每帧包同步丢，正是缓冲溢出的特征。
+#    raw 是这里最大的一笔 IO（260 KB/s，占三路写盘的九成以上），所以先把它挪出收包线程。
+#    trace 只有 18 KB/s 且自身有 1 MB 缓冲、每秒才 flush 一次，留在原处 ——
+#    为了 18 KB/s 再引一层队列，只会多一条可能出错的路径。
+_RAW_Q = queue.Queue(maxsize=5000)   # 5000 包 ≈ 5.5 MB ≈ 21 秒的积压
+_RAW_DROPS = [0]                     # 队列满时丢掉的包数（丢包也要能看见）
+_RAW_THREAD = [None]
+
+
+def _raw_put(data):
+    """原始包入队。收包线程只做这一件事，真正的写盘在 _raw_writer 里。
+
+    ⚠️ 时间戳必须在**收包这一侧**取。RawDump.put() 的 t 默认是 time.time()，
+       要是留给写线程去取，记下来的就是"写盘时刻"——队列一积压，raw 里所有包的
+       时间戳会整体滞后，rawread / 时序分析全跟着错。所以这里把 t 一起入队。
+    """
+    if RAW is None:
+        return
+    try:
+        _RAW_Q.put_nowait((time.time(), data))
+    except queue.Full:
+        # 队列满说明写盘跟不上。丢这一包，但记账 —— 不能让"原始档缺数据"变成无声的
+        _RAW_DROPS[0] += 1
+
 _GARAGE_N = 0
 _GARAGE_LAST = [None]   # 最后写进库的那条圈 (圈号, recordedAt)，用来发现"被就地改写"
 HTTP_PORT = [8765]      # 只为了让"非 main 的函数"也能拼出面板地址（原来直接用了 args）
@@ -1066,7 +1117,8 @@ def on_packet(data):
     # 🔴 底账优先（P1-1）：认不出来的包更要留档。
     #    以前 `if pid is None: return` 卡在计数和 RAW.put 之前，结果是"越畸形越不留"——
     #    解析失败的包既不计入任何计数器、也不进原始档，出事后连现场都没了。
-    RAW and RAW.put(data)                    # 原始包存档，锁外写
+    #    P1-4 之后这里只是入队，写盘在单独的线程里，收包线程不再等磁盘。
+    _raw_put(data)
     key = str(pid) if pid is not None else ""
     with LOCK:
         STATE["totalPackets"] += 1
@@ -1185,6 +1237,8 @@ def snapshot():
         s["counters"] = dict(STATE["counters"])
         s["sizeMismatch"] = dict(STATE["sizeMismatch"])
         s["lostFrames"] = dict(STATE["lostFrames"])   # 不浅拷贝会和收包线程抢同一个 dict
+        s["rawDropped"] = _RAW_DROPS[0]               # 原始档丢包（P1-4 队列满时）
+        s["rawQueued"] = _RAW_Q.qsize()               # 还积压多少包没写盘
         s["warnings"] = list(STATE["warnings"])
         s["spoken"] = list(STATE["spoken"])[-10:]
         s["voiceBroken"] = VOICE.broken
@@ -1511,6 +1565,27 @@ def main():
                 _rawdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), _rawdir)
             RAW = rawdump.RawDump(_rawdir)
             print("  原始包存档      %s（约 1.2 GB/小时，--no-raw 可关）" % _rawdir)
+
+            # 原始档写盘线程（改进表 P1-4）：收包线程只入队，这里慢慢写。
+            # 队列满了会丢包并记进 _RAW_DROPS —— 宁可少存几个包，
+            # 也不能让磁盘速度反过来卡住收包。
+            def _raw_writer():
+                while True:
+                    try:
+                        item = _RAW_Q.get(timeout=0.5)
+                    except queue.Empty:
+                        if stop.is_set():
+                            break          # 收尾：队列已经空了才退
+                        continue
+                    if item is None:
+                        break
+                    # 时间戳用入队时取的那个，别在这里重新取（会滞后）
+                    _ts, _data = item
+                    RAW.put(_data, _ts)     # put() 自己转 broken，不会抛
+
+            _RAW_THREAD[0] = threading.Thread(target=_raw_writer, daemon=True,
+                                              name="raw-writer")
+            _RAW_THREAD[0].start()
         except Exception as e:
             RAW = None
             print("  ⚠ 原始包存档起不来：%s" % str(e)[:100])
@@ -1526,6 +1601,18 @@ def main():
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     # 故意不设 SO_REUSEADDR：端口被占用时直接报错，而不是悄悄抢别人的数据
+    # 🔴 2026-11-06（改进表 P1-4）：接收缓冲。Windows 默认约 64 KB，全包 260 KB/s
+    #    只够 250 ms —— 主线程一卡（写盘、SQLite commit）内核就溢出丢包。
+    #    实测 S28 那场丢了 0.36%（1800 / 501103 条），5 个每帧包同步丢，
+    #    正是缓冲溢出的特征。4 MB ≈ 15 秒，够扛住任何一次磁盘抖动。
+    #    Windows 会把值钳到实际可用上限，所以要读回来确认到底拿到了多少。
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 << 20)
+        STATE["rcvbufBytes"] = sock.getsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF)
+        print("  接收缓冲        %d KB（内核给的实际值）" % (STATE["rcvbufBytes"] // 1024))
+    except OSError as e:
+        STATE["rcvbufBytes"] = 0
+        warn("设置接收缓冲失败（不影响收包，但更容易丢）：%s" % e)
     try:
         sock.bind((args.listen_ip, args.listen))
     except OSError as e:
@@ -1637,6 +1724,13 @@ def main():
             pass
         if RECORDER:
             RECORDER.close()
+        # 等原始档写线程把队列里剩下的包写完再关文件（P1-4）。
+        # 队列上限 5000 包 ≈ 5.5 MB，写盘几百毫秒就清完，3 秒是保险值。
+        if _RAW_THREAD[0] is not None:
+            try:
+                _RAW_THREAD[0].join(timeout=3.0)
+            except Exception:
+                pass
         # 🔴 2026-11-05（改进表 P0-3 / P0-4）：这两个以前都没关。
         #    RAW 有 1 MB 缓冲，不关就丢最后约 4 秒的原始包（237 包/秒 × 1.1 KB，日志无提示）；
         #    GARAGE 不关则 WAL 永不 checkpoint，那时备份那个 .db 等于拿到一份缺最近数据的库。

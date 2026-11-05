@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-11-05 14:06　文件 52 个　函数 472 个
+生成时间：2026-11-06 01:03　文件 53 个　函数 478 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -16,7 +16,7 @@
 | `asr_test.py` | 348 | 语音测试台（网页版）：按住空格说话，立刻看到它听成了什么。 | listen | — |
 | `atomicio.py` | 53 | 跨进程状态文件的原子写。 | — | chat.py, mode.py, practice.py, voice.py |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 1717 | F1 25 遥测桥 | analysis, coach, driving, garage, mode, packets, radio, rawdump, speech, tray, ttslock | — |
+| `bridge.py` | 1811 | F1 25 遥测桥 | analysis, coach, driving, garage, mode, packets, radio, rawdump, speech, tray, ttslock | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
 | `check-apikey.py` | 93 | 检查 apikey.txt 格式对不对 —— 只看格式，不显示内容 | — | — |
 | `check-index.py` | 170 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
@@ -24,6 +24,7 @@
 | `codemap.py` | 535 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
 | `context.py` | 420 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py |
 | `corners.py` | 250 | 把一圈切成弯：每个弯的弯心、刹车点、刹车距离、挡位、进出弯速度。 | — | — |
+| `desktop_icon.py` | 149 | 在桌面生成一个带 F1 图标的「F1控制台」快捷方式。 | — | — |
 | `drive.py` | 352 | 逐帧跑法分析：锁死、跑出赛道、逐圈速度对比 | — | — |
 | `driving.py` | 82 | 一圈的驾驶操作账本：用来回答"这圈为什么慢"。 | — | bridge.py |
 | `fitpage.py` | 137 | fitpage —— 给已生成好的 HTML 注入「适应屏幕 / 实际大小」两档。 | — | — |
@@ -145,6 +146,7 @@
 | `wav` | `codemap.py` |
 | `变更记录.md` | `codemap.py` |
 | `索引.md` | `codemap.py` |
+| `F1控制台.cmd` | `desktop_icon.py` |
 | `garage.db` | `garage.py` |
 | `ptt.txt` | `healthcheck.py` |
 | `lint.baseline.json` | `lint.py` |
@@ -318,14 +320,14 @@
 - `voice_loop()` L322 — 规则播报：只在事件发生时报，不刷屏。
 - `rivals_snapshot()` L681 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
 - `current_for_analysis()` L720
-- `on_packet()` L1064
-- `snapshot()` L1180
-- `run_http()` L1317
-- `dump_loop()` L1325
-- `game_udp_settings()` L1353 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
-- `game_running()` L1386 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
-- `run_tray()` L1407 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
-- `main()` L1446
+- `on_packet()` L1115
+- `snapshot()` L1232
+- `run_http()` L1371
+- `dump_loop()` L1379
+- `game_udp_settings()` L1407 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
+- `game_running()` L1440 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
+- `run_tray()` L1461 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
+- `main()` L1500
 
 ### `chat.py`
 
@@ -407,6 +409,13 @@
 - `pick()` L192
 - `show()` L214
 - `main()` L228
+
+### `desktop_icon.py`
+
+- `find_icon()` L51
+- `check()` L85
+- `build()` L114
+- `main()` L142
 
 ### `drive.py`
 
