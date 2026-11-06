@@ -52,6 +52,52 @@ def fmt(ms):
     return "%d:%06.3f" % (ms // 60000, (ms % 60000) / 1000.0)
 
 
+# ---------------------------------------------------------------- 表结构版本
+#
+# 🔴 2026-11-06（改进表 P2-6）：以前是几十行 `if "x" not in cols: ALTER`，
+#    没有版本号，也没法回答"这个库是哪一版"。加列本身幂等（列在就跳过），
+#    但**改数据**类的升级（回填字段、换算单位）重跑一次就出错，所以要有编号。
+#
+# 规矩：
+#   · 加一列 / 加一张表 → 写进 _COLUMNS，同时把 SCHEMA_VERSION +1
+#   · 要改已有数据 → 写进 _MIGRATIONS，带编号，只跑一次
+SCHEMA_VERSION = 1
+
+# 建库之后可能缺的列。新库靠 CREATE TABLE 就有，老库靠这里的 ALTER 补齐。
+# (表, 列, 类型, 为什么加)
+_COLUMNS = [
+    ("laps", "position", "INTEGER", "名次（2026-10-19 前没存过）"),
+    ("laps", "yellow", "INTEGER", "黄旗"),
+    ("laps", "ers_at_line", "REAL", "过线时的电量"),
+    ("laps", "ers_mj", "REAL", "本圈用的电量（MJ）"),
+    ("laps", "gap_ahead", "INTEGER", "与前车差（毫秒）"),
+    ("laps", "gap_leader", "INTEGER", "与领跑者差"),
+    ("laps", "gap_behind", "INTEGER", "与后车差"),
+    ("laps", "weather_id", "INTEGER", "干湿标签：赛后要把干地圈和雨胎圈分开统计"),
+    ("laps", "track_temp", "REAL", "赛道温度"),
+    ("laps", "slip_p95", "REAL", "滑移率 95 分位"),
+    ("laps", "pit_lane_ms", "INTEGER", "维修区通道用时（算进站损失要用）"),
+    ("laps", "pit_stop_ms", "INTEGER", "停车用时"),
+    ("laps", "tyre_damage", "INTEGER", "胎体损伤"),
+    ("laps", "blister", "INTEGER", "起泡"),
+    ("laps", "wing_dmg", "INTEGER", "翼片损伤（影响下压力）"),
+    ("laps", "floor_dmg", "INTEGER", "地板损伤（影响底部气流）"),
+    ("laps", "engine_dmg", "INTEGER", "引擎损伤（影响功率）"),
+    ("laps", "tread_temp", "REAL", "胎面均温（判赛道变湿的关键量）"),
+    ("laps", "mu_p95", "REAL", "摩擦利用率 95 分位（干地约 1.8–1.9，全湿约 1.3–1.4）"),
+    ("laps", "latg_p95", "REAL", "横向 G 95 分位（含下压力）"),
+    ("laps", "mu_f_p95", "REAL", "前轴摩擦利用率（先到顶 = 推头）"),
+    ("laps", "mu_r_p95", "REAL", "后轴摩擦利用率（先到顶 = 甩尾）"),
+    ("sessions", "packet_format", "INTEGER", "UDP packetFormat —— 格式变了能查出来"),
+    ("sessions", "game_year", "INTEGER", "gameYear"),
+]
+
+# 编号迁移：只用于**改数据**的升级。纯加列走 _COLUMNS 就够，别往这里塞。
+# (版本号, 说明, [SQL...])
+_MIGRATIONS = [
+]
+
+
 class Garage:
     def __init__(self, path=DEFAULT_DB):
         self.path = path
@@ -116,37 +162,7 @@ class Garage:
             );
             CREATE INDEX IF NOT EXISTS idx_lap_sess ON laps(session_id);
             """)
-            # 老库补列：名次 2026-10-19 之前没存过，赛后查不到每圈跑到第几
-            cols = [r[1] for r in self.db.execute("PRAGMA table_info(laps)")]
-            if "position" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN position INTEGER")
-            if "yellow" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN yellow INTEGER")
-            if "ers_at_line" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN ers_at_line REAL")
-            if "ers_mj" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN ers_mj REAL")
-            if "gap_ahead" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN gap_ahead INTEGER")
-            if "gap_leader" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN gap_leader INTEGER")
-            if "gap_behind" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN gap_behind INTEGER")
-            # 干湿标签：赛后要把干地圈和雨胎圈分开统计，全靠这三列
-            if "weather_id" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN weather_id INTEGER")
-            if "track_temp" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN track_temp REAL")
-            if "slip_p95" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN slip_p95 REAL")
-            # 进站计时：攒够几次就能定下这条赛道的 T_pit（进站损失）
-            if "pit_lane_ms" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN pit_lane_ms INTEGER")
-            if "pit_stop_ms" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN pit_stop_ms INTEGER")
-            # 爆胎前兆：胎体损伤 / 起泡（原来只存了磨损百分比）
-            # 事件表：罚时、红旗、安全车这些是"什么时候发生了什么"，
-            # 塞进 laps 会破坏"一圈一行"的结构，所以单独一张表。
+            # 事件表先建（和补列无关，但要在 laps 补列之后、add_event 之前存在）
             self.db.execute("""
             CREATE TABLE IF NOT EXISTS events(
               id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -156,32 +172,43 @@ class Garage:
               detail TEXT,
               recorded_at REAL
             )""")
-            if "tyre_damage" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN tyre_damage INTEGER")
-            if "blister" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN blister INTEGER")
-            # 车损：包 10 一共解了 18 个损伤字段，以前一个都没存。
-            # 按"影响什么"归成三列：翼片（下压力）、地板（底部气流）、引擎（性能衰减）。
-            if "wing_dmg" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN wing_dmg INTEGER")
-            if "floor_dmg" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN floor_dmg INTEGER")
-            if "engine_dmg" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN engine_dmg INTEGER")
-            # 胎面均温：判"赛道在变湿"的关键量（雨来了胎温往下掉，干地磨到后期往上走）
-            if "tread_temp" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN tread_temp REAL")
-            # 摩擦利用率 95 分位：抓地力的直接度量（干地约 1.8–1.9，全湿约 1.3–1.4）
-            if "mu_p95" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN mu_p95 REAL")
-            # 横向 G 95 分位：含下压力，和 mu_p95 一起看才能分清"滑了"还是"慢了"
-            if "latg_p95" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN latg_p95 REAL")
-            # 前/后轴摩擦利用率：判推头还是甩尾（前先到顶=推头，后先到顶=甩尾）
-            if "mu_f_p95" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN mu_f_p95 REAL")
-            if "mu_r_p95" not in cols:
-                self.db.execute("ALTER TABLE laps ADD COLUMN mu_r_p95 REAL")
+            self._migrate()
+
+    def _migrate(self):
+        """补齐缺的列，跑一遍编号迁移，把版本号写进 user_version。
+
+        · 加列是幂等的：列已存在就跳过，所以老库、新库走同一段代码
+        · 编号迁移只跑一次（靠 user_version 记已到哪一版）
+        · 版本号只升不降：拿旧版代码开新库时不会被"降级"
+        """
+        cache = {}
+        added = []
+        for table, name, typ, _why in _COLUMNS:
+            if table not in cache:
+                cache[table] = [r[1] for r in
+                                self.db.execute("PRAGMA table_info(%s)" % table)]
+            if name in cache[table]:
+                continue
+            self.db.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, name, typ))
+            cache[table].append(name)
+            added.append("%s.%s" % (table, name))
+
+        ver = self.db.execute("PRAGMA user_version").fetchone()[0]
+        for num, why, sqls in _MIGRATIONS:
+            if ver >= num:
+                continue
+            for sql in sqls:
+                self.db.execute(sql)
+            self.db.execute("PRAGMA user_version=%d" % num)   # PRAGMA 不能参数化
+            ver = num
+            print("[车库] 迁移到第 %d 版：%s" % (num, why))
+
+        if ver < SCHEMA_VERSION:
+            self.db.execute("PRAGMA user_version=%d" % SCHEMA_VERSION)
+        if added:
+            print("[车库] 补齐 %d 列：%s" % (len(added), ", ".join(added[:6])
+                                            + (" …" if len(added) > 6 else "")))
+        return added
 
     def add_event(self, kind, detail, lap=None, meta=None):
         """记一条事件（罚时、红旗、安全车…）。返回是否写成功。"""
@@ -224,14 +251,18 @@ class Garage:
                          meta.get("sessionType"), meta.get("sessionLength"), meta.get("weather"),
                          meta.get("trackTemperatureC"), meta.get("airTemperatureC"), self.sid))
             else:
+                # packet_format / game_year 以前拿到了却没入库（改进表 P2-6/未解），
+                # 记下来才能在出问题时回答"这份数据是哪个包格式录的"
                 cur = self.db.execute(
                     "INSERT INTO sessions(uid,track_id,track_name,session_type,session_length,"
-                    "weather,track_temp,air_temp,started_at,game_time) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    "weather,track_temp,air_temp,started_at,game_time,"
+                    "packet_format,game_year) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                     (uid, meta.get("trackId"), track_name(meta.get("trackId")),
                      meta.get("sessionType"), meta.get("sessionLength"), meta.get("weather"),
                      meta.get("trackTemperatureC"), meta.get("airTemperatureC"),
                      meta.get("started_at") or time.strftime("%Y-%m-%d %H:%M:%S"),
-                     meta.get("sessionTime")))
+                     meta.get("sessionTime"),
+                     meta.get("packetFormat"), meta.get("gameYear")))
                 self.sid = cur.lastrowid
             self.db.commit()
             self.uid = uid

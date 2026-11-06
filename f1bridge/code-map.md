@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-11-06 01:03　文件 53 个　函数 478 个
+生成时间：2026-11-06 09:19　文件 54 个　函数 482 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -14,9 +14,9 @@
 | `analysis.py` | 835 | 把桥收到的实时数据累积成"圈次日志"，并算出策略结论。 | — | bridge.py, replay.py |
 | `asr_cloud.py` | 199 | 腾讯云「一句话识别」—— 云端 ASR。 | — | listen.py |
 | `asr_test.py` | 348 | 语音测试台（网页版）：按住空格说话，立刻看到它听成了什么。 | listen | — |
-| `atomicio.py` | 53 | 跨进程状态文件的原子写。 | — | chat.py, mode.py, practice.py, voice.py |
+| `atomicio.py` | 90 | 跨进程状态文件的原子写。 | — | bridge.py, chat.py, mode.py, pitentry.py, practice.py, racenet.py, voice.py |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 1811 | F1 25 遥测桥 | analysis, coach, driving, garage, mode, packets, radio, rawdump, speech, tray, ttslock | — |
+| `bridge.py` | 1819 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, mode, packets, radio, rawdump, speech, tray, ttslock | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
 | `check-apikey.py` | 93 | 检查 apikey.txt 格式对不对 —— 只看格式，不显示内容 | — | — |
 | `check-index.py` | 170 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
@@ -25,27 +25,28 @@
 | `context.py` | 420 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py |
 | `corners.py` | 250 | 把一圈切成弯：每个弯的弯心、刹车点、刹车距离、挡位、进出弯速度。 | — | — |
 | `desktop_icon.py` | 149 | 在桌面生成一个带 F1 图标的「F1控制台」快捷方式。 | — | — |
-| `drive.py` | 352 | 逐帧跑法分析：锁死、跑出赛道、逐圈速度对比 | — | — |
+| `drive.py` | 357 | 逐帧跑法分析：锁死、跑出赛道、逐圈速度对比 | — | — |
 | `driving.py` | 82 | 一圈的驾驶操作账本：用来回答"这圈为什么慢"。 | — | bridge.py |
 | `fitpage.py` | 137 | fitpage —— 给已生成好的 HTML 注入「适应屏幕 / 实际大小」两档。 | — | — |
-| `garage.py` | 404 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, replay.py |
+| `garage.py` | 435 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, replay.py |
 | `healthcheck.py` | 283 | 启动自检：三条链到底通没通。 | sup, wheel | panel.py, voice.py |
 | `incident.py` | 207 | 异常行为分析：把撞车、冲出去、异常停车这些事件单独拎出来看 | — | — |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
 | `listen.py` | 960 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 128 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
-| `packets.py` | 966 | F1 25 UDP 包结构定义与解析 | — | bridge.py, replaycap.py, replayprobe.py, selftest.py, trace.py |
+| `packets.py` | 986 | F1 25 UDP 包结构定义与解析 | — | bridge.py, replaycap.py, replayprobe.py, selftest.py, trace.py |
 | `panel.py` | 807 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
-| `pitentry.py` | 202 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | — | — |
+| `pitentry.py` | 201 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
 | `practice.py` | 717 | 练习赛三组长距离 → 比赛策略 | atomicio | — |
 | `quali.py` | 232 | 排位赛分析：三节排位跑完，告诉你时间丢在哪一段、哪一圈。 | — | — |
-| `racenet.py` | 982 | Racenet 取数：赛道几何、EA 标准行车线、任意一圈的真实走线。 | — | racenet_all.py |
+| `racenet.py` | 980 | Racenet 取数：赛道几何、EA 标准行车线、任意一圈的真实走线。 | atomicio | racenet_all.py |
 | `racenet_all.py` | 255 | racenet_all —— 一次把每条赛道的「参考走线 + 最快走线」都取下来并生成页面。 | racenet | — |
 | `racingline.py` | 186 | racingline —— 由赛道中心线算一条「几何参考走线」。 | — | — |
 | `radio.py` | 283 | 电台调度：什么时候该说话，什么时候该闭嘴。 | speech | bridge.py, listen.py |
-| `rawdump.py` | 165 | 原始 UDP 包存档：把收到的每一帧原样写盘，供开发期回溯。 | rawread | bridge.py |
-| `rawread.py` | 115 | 读原始包存档（raw_*.bin），把里面的包还原出来。 | — | rawdump.py |
+| `rawdump.py` | 178 | 原始 UDP 包存档：把收到的每一帧原样写盘，供开发期回溯。 | rawread | bridge.py |
+| `rawprune.py` | 151 | 原始包存档的清理：按「最近 N 场 + M 天」给出可删清单。 | — | — |
+| `rawread.py` | 140 | 读原始包存档（raw_*.bin），把里面的包还原出来。 | — | rawdump.py |
 | `replay.py` | 179 | 把一场真实比赛一圈圈喂回去，看这套系统会播什么、算力花在哪。 | analysis, coach, garage, mode | — |
 | `replaycap.py` | 262 | 全场抓取器：把 22 台车的逐帧数据录成一条 JSONL，供赛后解读。 | packets | — |
 | `replayprobe.py` | 253 | 回放抓取探针：验证《F1 25》回放模式到底发不发 UDP 遥测。 | packets | — |
@@ -179,6 +180,7 @@
 | `本地没有 spline.json` | `racenet_all.py` |
 | `ring.json` | `racingline.py` |
 | `segments.json` | `racingline.py` |
+| `② 已经进过 garage.db` | `rawprune.py` |
 | `garage.db` | `replay.py` |
 | `aligned.json` | `session_view.py` |
 | `garage.db` | `session_view.py` |
@@ -301,8 +303,8 @@
 
 ### `atomicio.py`
 
-- `write_text_atomic()` L17 — 原子写文本。失败时抛异常，旧文件保持不变。
-- `write_json_atomic()` L27 — 原子写 JSON（ensure_ascii=False，中文不转义）。
+- `write_text_atomic()` L32 — 原子写文本。失败时抛异常，旧文件保持不变。
+- `write_json_atomic()` L64 — 原子写 JSON（ensure_ascii=False，中文不转义）。
 
 ### `brakemap.py`
 
@@ -313,21 +315,21 @@
 
 ### `bridge.py`
 
-- `save_pits()` L112 — 原子写：先写 .tmp 再整体替换。中途被关掉也只丢这一次学习，不会留下半个 JSON。
-- `pit_approach()` L125 — 离进站口还有多少米。不知道进站口在哪就返回 None（当成"还远"）。
-- `recent_incidents()` L193
-- `warn()` L248
-- `voice_loop()` L322 — 规则播报：只在事件发生时报，不刷屏。
-- `rivals_snapshot()` L681 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
-- `current_for_analysis()` L720
-- `on_packet()` L1115
-- `snapshot()` L1232
-- `run_http()` L1371
-- `dump_loop()` L1379
-- `game_udp_settings()` L1407 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
-- `game_running()` L1440 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
-- `run_tray()` L1461 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
-- `main()` L1500
+- `save_pits()` L113 — 原子写：走 atomicio（临时名带 pid/线程，被占用会自动重试）。
+- `pit_approach()` L127 — 离进站口还有多少米。不知道进站口在哪就返回 None（当成"还远"）。
+- `recent_incidents()` L195
+- `warn()` L250
+- `voice_loop()` L324 — 规则播报：只在事件发生时报，不刷屏。
+- `rivals_snapshot()` L683 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
+- `current_for_analysis()` L722
+- `on_packet()` L1123
+- `snapshot()` L1240
+- `run_http()` L1379
+- `dump_loop()` L1387
+- `game_udp_settings()` L1415 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
+- `game_running()` L1448 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
+- `run_tray()` L1469 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
+- `main()` L1508
 
 ### `chat.py`
 
@@ -425,10 +427,10 @@
 - `merge_events()` L96 — 按帧序号合并，隔得近的算一次
 - `event_info()` L113
 - `locking_wheels()` L126 — 这一帧有没有轮子锁死。返回 [(轮子, 轮速/车速, 滑移率), ...]
-- `offroad_surfaces()` L144
-- `spinning_wheels()` L149 — 驱动轮打滑：没在刹车、轮子转得比车速快很多。
-- `report()` L178
-- `main()` L308
+- `offroad_surfaces()` L148
+- `spinning_wheels()` L153 — 驱动轮打滑：没在刹车、轮子转得比车速快很多。
+- `report()` L183
+- `main()` L313
 
 ### `fitpage.py`
 
@@ -441,9 +443,9 @@
 
 - `track_name()` L43
 - `fmt()` L49
-- `list_tracks()` L309
-- `track_report()` L324
-- `main()` L372
+- `list_tracks()` L340
+- `track_report()` L355
+- `main()` L403
 
 ### `healthcheck.py`
 
@@ -516,29 +518,29 @@
 
 ### `packets.py`
 
-- `ms_to_time()` L122 — 毫秒 -> 可读圈速；0 或无效返回 None
-- `sector_to_ms()` L131
-- `parse_header()` L139
-- `parse_session()` L151
-- `parse_lap_data()` L261
-- `parse_car_telemetry()` L302
-- `parse_car_status()` L325
-- `parse_car_damage()` L362
-- `parse_event()` L385 — 事件包（id=3）：只看两种。
-- `parse_session_history()` L452
-- `parse_grid_lap()` L508 — 22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。
-- `parse_grid_telemetry()` L533 — 22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。
-- `parse_grid_status()` L558 — 22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。
-- `parse_grid_damage()` L573 — 22 台车的磨损（四轮取最差）。
-- `parse_car_setups()` L634 — 调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。
-- `parse_final_classification()` L686 — 成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。
-- `parse_tyre_sets()` L716 — TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。
-- `parse_motion()` L750 — Motion（包 0）：玩家车的横向/纵向 g 值与姿态。
-- `parse_grid_motion()` L773 — 22 台车的世界坐标 —— 判"并排、贴身、谁把谁挤出线"只能靠它。
-- `parse_participants()` L796 — Participants（包 4）：22 台车是谁。
-- `parse_lap_positions()` L826 — LapPositions（包 15）：每一圈、每一台车的名次。
-- `parse_motion_ex()` L850 — Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。
-- `parse_packet()` L889 — 解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。
+- `ms_to_time()` L131 — 毫秒 -> 可读圈速；0 或无效返回 None
+- `sector_to_ms()` L140
+- `parse_header()` L148
+- `parse_session()` L160
+- `parse_lap_data()` L270
+- `parse_car_telemetry()` L311
+- `parse_car_status()` L334
+- `parse_car_damage()` L377
+- `parse_event()` L400 — 事件包（id=3）：只看两种。
+- `parse_session_history()` L467
+- `parse_grid_lap()` L523 — 22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。
+- `parse_grid_telemetry()` L548 — 22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。
+- `parse_grid_status()` L573 — 22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。
+- `parse_grid_damage()` L588 — 22 台车的磨损（四轮取最差）。
+- `parse_car_setups()` L649 — 调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。
+- `parse_final_classification()` L701 — 成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。
+- `parse_tyre_sets()` L731 — TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。
+- `parse_motion()` L765 — Motion（包 0）：玩家车的横向/纵向 g 值与姿态。
+- `parse_grid_motion()` L788 — 22 台车的世界坐标 —— 判"并排、贴身、谁把谁挤出线"只能靠它。
+- `parse_participants()` L811 — Participants（包 4）：22 台车是谁。
+- `parse_lap_positions()` L841 — LapPositions（包 15）：每一圈、每一台车的名次。
+- `parse_motion_ex()` L865 — Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。
+- `parse_packet()` L904 — 解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。
 
 ### `panel.py`
 
@@ -551,13 +553,13 @@
 
 ### `pitentry.py`
 
-- `load_laps()` L36
-- `to_line()` L60
-- `dev_profile()` L68 — 逐点算跟参考线的距离，返回 [(距离, 偏离)]（按赛道距离升序）。
-- `onset()` L81 — 从后往前找脱离点：连续 need 个点都超过阈值的第一处。
-- `all_laps()` L96 — 把多个录制里的圈全捞出来（进站圈和参考圈往往不在同一个文件里）。
-- `median_line()` L107 — 多圈取中位数 → 一条"正常赛车线"。单圈当参考容易被那一圈自己的毛病带偏。
-- `main()` L117
+- `load_laps()` L38
+- `to_line()` L62
+- `dev_profile()` L70 — 逐点算跟参考线的距离，返回 [(距离, 偏离)]（按赛道距离升序）。
+- `onset()` L83 — 从后往前找脱离点：连续 need 个点都超过阈值的第一处。
+- `all_laps()` L98 — 把多个录制里的圈全捞出来（进站圈和参考圈往往不在同一个文件里）。
+- `median_line()` L109 — 多圈取中位数 → 一条"正常赛车线"。单圈当参考容易被那一圈自己的毛病带偏。
+- `main()` L119
 
 ### `practice.py`
 
@@ -590,35 +592,35 @@
 
 ### `racenet.py`
 
-- `norm_track()` L75
-- `load_token()` L84
-- `api_get()` L99
-- `grab_token_from_browser()` L114 — 从已登录的 Racenet 页面里把 access_token 抠出来（它在 SignalR 的 URL 参数里）。
-- `dir_of()` L135
-- `save_json()` L141
-- `gates_of()` L152 — 取出主赛道（不含维修区）的门，按 id 排序。
-- `gate_offsets()` L168
-- `ea_line()` L173 — EA 标准行车线 = 门的位置连起来。
-- `track_edges()` L178 — 左右赛道边缘（用门的位置 + 法线 + 左右限制推出来）。
-- `corners_of()` L193 — 弯角：起点门 + 终点门。接口没给弯名，按顺序编号 T1..Tn。
-- `brake_gate_ids()` L217
-- `lap_points()` L224 — 把 ghost 的并行数组拼成逐点记录。
-- `lap_meta()` L249
-- `my_ssid()` L261 — 自己的 ssid 与显示名（/api/F125Stats/player 不给 ssid，要从身份接口取）。
-- `my_times()` L275
-- `dist_to_polyline()` L285
-- `nearest_gate()` L301
-- `deviation_report()` L311 — 逐弯给出「这一圈离 EA 标准线最远偏了多少米，偏在哪一侧」。
-- `track_metres()` L344 — 每个门对应的沿赛道距离（米）。门是沿赛道顺序排的，累加相邻直线距离即可。
-- `lateral_offsets()` L359 — 把一串 (x, z) 投影到赛道，返回 [(门的 id, 沿赛道米数, 横向偏移)]。
-- `corner_times()` L392 — 每个弯用掉多少秒（按弯起止门对应的采样点时刻相减）。
-- `speed_color()` L422
-- `poly_d()` L432
-- `lateral_profile()` L439 — 每个采样点相对 EA 标准线的横向偏移（米，左正右负）+ 沿赛道的进度 0~1。
-- `build_chart()` L470 — 横向偏移曲线：横轴赛道进度，纵轴离标准线左右偏多少米。
-- `build_svg()` L523 — 赛道 + EA 标准线（虚线）+ 若干条实跑线。
-- `render()` L751 — laps: [{"ssid","ghost","meta","label","color","heat"}]，按圈速排好序。
-- `main()` L861
+- `norm_track()` L77
+- `load_token()` L86
+- `api_get()` L101
+- `grab_token_from_browser()` L116 — 从已登录的 Racenet 页面里把 access_token 抠出来（它在 SignalR 的 URL 参数里）。
+- `dir_of()` L137
+- `save_json()` L143
+- `gates_of()` L150 — 取出主赛道（不含维修区）的门，按 id 排序。
+- `gate_offsets()` L166
+- `ea_line()` L171 — EA 标准行车线 = 门的位置连起来。
+- `track_edges()` L176 — 左右赛道边缘（用门的位置 + 法线 + 左右限制推出来）。
+- `corners_of()` L191 — 弯角：起点门 + 终点门。接口没给弯名，按顺序编号 T1..Tn。
+- `brake_gate_ids()` L215
+- `lap_points()` L222 — 把 ghost 的并行数组拼成逐点记录。
+- `lap_meta()` L247
+- `my_ssid()` L259 — 自己的 ssid 与显示名（/api/F125Stats/player 不给 ssid，要从身份接口取）。
+- `my_times()` L273
+- `dist_to_polyline()` L283
+- `nearest_gate()` L299
+- `deviation_report()` L309 — 逐弯给出「这一圈离 EA 标准线最远偏了多少米，偏在哪一侧」。
+- `track_metres()` L342 — 每个门对应的沿赛道距离（米）。门是沿赛道顺序排的，累加相邻直线距离即可。
+- `lateral_offsets()` L357 — 把一串 (x, z) 投影到赛道，返回 [(门的 id, 沿赛道米数, 横向偏移)]。
+- `corner_times()` L390 — 每个弯用掉多少秒（按弯起止门对应的采样点时刻相减）。
+- `speed_color()` L420
+- `poly_d()` L430
+- `lateral_profile()` L437 — 每个采样点相对 EA 标准线的横向偏移（米，左正右负）+ 沿赛道的进度 0~1。
+- `build_chart()` L468 — 横向偏移曲线：横轴赛道进度，纵轴离标准线左右偏多少米。
+- `build_svg()` L521 — 赛道 + EA 标准线（虚线）+ 若干条实跑线。
+- `render()` L749 — laps: [{"ssid","ghost","meta","label","color","heat"}]，按圈速排好序。
+- `main()` L859
 
 ### `racenet_all.py`
 
@@ -643,11 +645,16 @@
 - `judge()` L62 — 返回 (能不能说, 原因)。st 是 /state 的完整结构。
 - `describe()` L100 — 给日志用的一句话，看清现在卡在哪
 
+### `rawprune.py`
+
+- `group_sessions()` L44 — items: [(时间戳, 路径)]，按时间排序后按间隔切场。返回 [[路径...], ...]
+- `main()` L57
+
 ### `rawread.py`
 
 - `iter_packets()` L27 — 逐条产出 (时间戳, 负载)。文件坏了就停在坏的地方，不抛异常。
-- `pid_of()` L41 — 包 ID 在 header 的**偏移 6**（0 起）。
-- `main()` L51
+- `pid_of()` L59 — 包 ID 在 header 的**偏移 6**（0 起）。
+- `main()` L69
 
 ### `replay.py`
 

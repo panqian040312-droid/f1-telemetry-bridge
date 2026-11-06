@@ -27,6 +27,8 @@ import os
 import statistics
 import sys
 
+import atomicio
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TRACE_DIR = os.path.join(HERE, "trace")
 PITS_FILE = os.path.join(HERE, "pits.json")
@@ -186,12 +188,9 @@ def main():
     old = data.get(tid)
     gate = old if isinstance(old, int) else (old or {}).get("gate")
     data[tid] = {"entry": round(enter), "gate": gate}
-    tmp = PITS_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, PITS_FILE)
+    # 走 atomicio（改进表 P2-10）：这里以前自己抄了一份 .tmp + fsync + replace，
+    # 现在统一到一处 —— 临时名带 pid、被占用会自动重试
+    atomicio.write_json_atomic(PITS_FILE, data, indent=1)
     print("已写入 pits.json：赛道 %s → entry %.0f 米（gate 保留 %s）"
           % (tid, enter, gate))
     return 0

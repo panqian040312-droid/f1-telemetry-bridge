@@ -42,7 +42,9 @@ class RawDump:
         self.dropped = 0         # broken 之后被丢掉的包数
         if enabled:
             os.makedirs(directory, exist_ok=True)
-            self._open()
+            # 不在这里 _open（改进表 P2-7）：以前一启动就建文件，
+            # 结果 raw/ 里一堆 0 字节的空文件（实测 8 个里 5 个是空的）。
+            # 现在第一包来了才建，没数据就不留垃圾。
 
     # ---------------------------------------------------------------- 内部
     def _fail(self, exc):
@@ -69,7 +71,15 @@ class RawDump:
 
     def _open(self):
         stamp = time.strftime("%Y%m%d_%H%M%S")
-        self.path = os.path.join(self.dir, "raw_%s_%02d.bin" % (stamp, self.files))
+        # 🔴 文件名带 pid（改进表 P2-7）：以前是「启动时刻 + 序号」，同一秒重启
+        #    就落到同一个名字上，`open(..., "wb")` 直接截断上一份。
+        #    序号也逐次试到不冲突为止，双保险。
+        while True:
+            name = "raw_%s_%05d_%02d.bin" % (stamp, os.getpid(), self.files)
+            self.path = os.path.join(self.dir, name)
+            if not os.path.exists(self.path):
+                break
+            self.files += 1
         # 1 MB 缓冲：350 KB/s 的写入量，每秒 flush 一次就够，不会卡住 60Hz 的收包
         try:
             self.f = open(self.path, "wb", buffering=1024 * 1024)
@@ -97,8 +107,11 @@ class RawDump:
         """写一个原始包。任何异常都不该影响收包线程 —— 但也不许静默。"""
         if not self.enabled:
             return
-        if self.broken or self.f is None:
+        if self.broken:
             self.dropped += 1    # 已经报过一次了，之后只累加，不再刷屏
+            return
+        if self.f is None and not self._open():
+            self.dropped += 1    # 第一包才建文件（见 __init__ 的注释）
             return
         try:
             ts = time.time() if t is None else t

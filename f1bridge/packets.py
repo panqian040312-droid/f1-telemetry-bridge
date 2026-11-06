@@ -21,7 +21,16 @@ PACKET_NAMES = {
     13: "MotionEx", 14: "TimeTrial", 15: "LapPositions",
 }
 
-# 官方规格里每个包声明的字节数，用来校验解析前提
+# 官方规格里每个包声明的字节数，用来校验解析前提。
+#
+# ⚠️ 两套口径，别混（改进表 P2-4）：
+#    这张表是**官方声明值**，实测真包和它对得上（1285 / 1352 / 1133 …）。
+#    而 struct 结构体加起来的长度是**另一回事**：实测差 2 / 4 / 3 字节，
+#    因为包尾有规格没写、也没解析的填充字节（pid2 尾 `0000ffff`、
+#    pid5 尾 `0000d041` 小端 float = 26.0、pid6 尾 20 种随帧变化）。
+#    所以：**判断"这个包能不能按现在的步长解析"用这张表**（sizeOk）；
+#    想知道"结构体本身多长"用结构体的 .size。两者不该互相比对。
+#    规格原文里 grep 1285 / 1352 / 1133 是零命中 —— 这几个数来自实测，不是抄文档。
 KNOWN_SIZES = {
     0: 1349, 1: 753, 2: 1285, 3: 45, 4: 1284, 5: 1133, 6: 1352,
     7: 1239, 8: 1042, 9: 954, 10: 1041, 11: 1460, 12: 231,
@@ -351,7 +360,13 @@ def parse_car_status(data, player_idx):
         "enginePowerIceW": round(v[17], 1),
         "enginePowerMgukW": round(v[18], 1),
         "ersStoreJoules": round(v[19], 1),
-        "ersStorePercent": round(v[19] / 4000000.0 * 100, 1) if v[19] > 0 else 0.0,
+        # 🔴 2026-11-06（改进表 P2-1）：电池容量按 4 MJ 写死，而且**没有上限**——
+        #    实测出现过 >4 MJ 的帧，算出来就是 120%，这个数还被 coach 拿去出建议。
+        #    单帧只有一个焦耳值，反推不出真实容量（不知道满电是多少），所以：
+        #    夹到 [0,100]，并标一个 assumed 让下游知道"这是按 4 MJ 估的"。
+        "ersStorePercent": (round(min(100.0, max(0.0, v[19] / 4000000.0 * 100)), 1)
+                            if v[19] > 0 else 0.0),
+        "ersCapAssumed": True,          # True = 百分比是按 4 MJ 假设算的，不是实测容量
         "ersDeployMode": _enum(ERS_MODE, v[20]),
         "ersHarvestedThisLapMgukJ": round(v[21], 1),
         "ersHarvestedThisLapMguhJ": round(v[22], 1),
@@ -904,6 +919,11 @@ def parse_packet(data):
         # 顺手把整张表也解析一份：做 undercut/overcut 要看对手的状态
         if pid == 2:
             out["gridLap"] = parse_grid_lap(data)
+            # 🔴 2026-11-06（改进表 P2-2）：以前只返回 list，调用方拿不到"少了几台"。
+            #    包短了 / 回放里只有 21 车时，gridLap 悄悄少一条，谁也不报错。
+            #    这里把实际解析出来的台数一并给出，由 bridge 决定要不要告警。
+            out["gridCount"] = len(out["gridLap"])
+            out["gridExpected"] = GRID_MAX
         elif pid == 6:
             # 全场 22 台车的速度/油门/刹车/挡位/DRS。
             # 以前只解析玩家那一行，回放里"看所有车"的价值就接不上。

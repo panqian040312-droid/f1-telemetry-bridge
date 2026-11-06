@@ -24,17 +24,35 @@ NAMES = {0: "Motion", 1: "Session", 2: "LapData", 3: "Event", 4: "Participants",
          13: "MotionEx", 14: "TimeTrial", 15: "LapPositions"}
 
 
-def iter_packets(path):
-    """逐条产出 (时间戳, 负载)。文件坏了就停在坏的地方，不抛异常。"""
+def iter_packets(path, stats=None):
+    """逐条产出 (时间戳, 负载)。文件坏了就停在坏的地方，不抛异常。
+
+    stats（可选）：传一个 dict 进来，函数会往里填
+        records          —— 读成功的条数
+        truncated_bytes  —— 尾部没读成的字节数（0 表示文件完整）
+
+    🔴 2026-11-06（改进表 P2-9）：以前尾部半条包是静默 return 的，
+       文件被 taskkill 截断时你根本不知道少了多少条。现在可以要一份账，
+       由调用方决定要不要提示。
+    """
+    if stats is not None:
+        stats["records"] = 0
+        stats["truncated_bytes"] = 0
     with open(path, "rb") as f:
         while True:
             head = f.read(HDR.size)
             if len(head) < HDR.size:
+                if head and stats is not None:
+                    stats["truncated_bytes"] = len(head)      # 连包头都不完整
                 return
             t, n = HDR.unpack(head)
             body = f.read(n)
             if len(body) < n:
+                if stats is not None:
+                    stats["truncated_bytes"] = len(head) + len(body)
                 return
+            if stats is not None:
+                stats["records"] += 1
             yield t, body
 
 
@@ -76,8 +94,9 @@ def main():
 
     stat = {}
     t0 = t1 = None
+    _st = {}                      # iter_packets 往里填 records / truncated_bytes
     try:
-        for t, body in iter_packets(path):
+        for t, body in iter_packets(path, _st):
             p = pid_of(body)
             s = stat.setdefault(p, {"n": 0, "bytes": 0})
             s["n"] += 1
@@ -108,6 +127,12 @@ def main():
         print("%-14s %8d %10.2f MB（%.1f 分钟）"
               % ("合计", sum(v["n"] for v in stat.values()), total / 1048576.0,
                  ((t1 - t0) / 60.0) if (t0 and t1) else 0))
+
+    # 改进表 P2-9：尾部被截断要说出来。以前是静默丢掉，出事后不知道少了多少
+    if _st.get("truncated_bytes"):
+        print("\n⚠ 文件尾部有 %d 字节不完整（最后一条包被截断，多半是 taskkill 时正在写），"
+              "已忽略。前面 %d 条都是完整的。"
+              % (_st["truncated_bytes"], _st.get("records", 0)))
     return 0
 
 

@@ -38,6 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 # 让 packets.py / analysis.py 能被找到，不受"从哪个目录启动"影响
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import atomicio
 import coach
 import driving
 import mode
@@ -110,16 +111,17 @@ except Exception:
 
 
 def save_pits():
-    """原子写：先写 .tmp 再整体替换。中途被关掉也只丢这一次学习，不会留下半个 JSON。"""
-    tmp = PITS_FILE + ".tmp"
+    """原子写：走 atomicio（临时名带 pid/线程，被占用会自动重试）。
+
+    以前这里自己抄了一份「写 .tmp → fsync → os.replace」，和 pitentry.py、
+    racenet.py 各一份（改进表 P2-10）。三份逻辑一样、都没重试，
+    而 Windows 上杀软/索引器占用目标文件是常态（WinError 32）。
+    现在只留 atomicio 一处。
+    """
     try:
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(PIT_ENTRY, f, ensure_ascii=False, indent=1)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, PITS_FILE)
+        atomicio.write_json_atomic(PITS_FILE, PIT_ENTRY, indent=1)
     except OSError:
-        pass
+        pass          # 学习结果丢了不致命，下一圈还会再写
 
 
 def pit_approach(st):
@@ -1036,6 +1038,12 @@ def _update_live(parsed):
     # 整张表（22 台车）：undercut/overcut 要用，别当垃圾扔了
     if parsed.get("gridLap"):
         LIVE["gridLap"] = parsed["gridLap"]
+        # 改进表 P2-2：以前少了几台没人报。现在 parse_grid_lap 会给出实际台数
+        _got = parsed.get("gridCount")
+        _want = parsed.get("gridExpected")
+        if _got is not None and _want and _got < _want:
+            warn("全场圈数据只解析出 %d 台（应为 %d 台）—— 要么包短了，"
+                 "要么这场的车本来就少于 %d 台" % (_got, _want, _want))
 
 
 # ---------------------------------------------------------------- 丢帧计数

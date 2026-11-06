@@ -380,18 +380,25 @@
  },
  "atomicio.py": {
   "doc": "跨进程状态文件的原子写。",
-  "lines": 53,
+  "lines": 90,
   "funcs": [
    {
+    "name": "_tmp_name",
+    "line": 27,
+    "args": 1,
+    "doc": "临时文件名带进程号和线程号，避免跨进程 / 跨线程踩同一个临时文件。",
+    "private": true
+   },
+   {
     "name": "write_text_atomic",
-    "line": 17,
-    "args": 3,
+    "line": 32,
+    "args": 4,
     "doc": "原子写文本。失败时抛异常，旧文件保持不变。",
     "private": false
    },
    {
     "name": "write_json_atomic",
-    "line": 27,
+    "line": 64,
     "args": 3,
     "doc": "原子写 JSON（ensure_ascii=False，中文不转义）。",
     "private": false
@@ -455,214 +462,214 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 1811,
+  "lines": 1819,
   "funcs": [
    {
     "name": "_store_tables",
-    "line": 67,
+    "line": 68,
     "args": 1,
     "doc": "把\"整张表\"类的数据塞进 LIVE：对手的胎、每圈名次、赛车手名、调校、成绩单。",
     "private": true
    },
    {
     "name": "save_pits",
-    "line": 112,
+    "line": 113,
     "args": 0,
-    "doc": "原子写：先写 .tmp 再整体替换。中途被关掉也只丢这一次学习，不会留下半个 JSON。",
+    "doc": "原子写：走 atomicio（临时名带 pid/线程，被占用会自动重试）。",
     "private": false
    },
    {
     "name": "pit_approach",
-    "line": 125,
+    "line": 127,
     "args": 1,
     "doc": "离进站口还有多少米。不知道进站口在哪就返回 None（当成\"还远\"）。",
     "private": false
    },
    {
     "name": "_add_incident",
-    "line": 151,
+    "line": 153,
     "args": 5,
     "doc": "",
     "private": true
    },
    {
     "name": "_track_incidents",
-    "line": 161,
+    "line": 163,
     "args": 0,
     "doc": "按 60Hz 的车遥测包算一次：这一帧有没有锁死 / 打滑 / 压草",
     "private": true
    },
    {
     "name": "recent_incidents",
-    "line": 193,
+    "line": 195,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_warn_file",
-    "line": 225,
+    "line": 227,
     "args": 1,
     "doc": "把告警追加进 logs/warnings.log，同时打到标准输出。",
     "private": true
    },
    {
     "name": "warn",
-    "line": 248,
+    "line": 250,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "_radio_log",
-    "line": 318,
+    "line": 320,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "voice_loop",
-    "line": 322,
+    "line": 324,
     "args": 0,
     "doc": "规则播报：只在事件发生时报，不刷屏。",
     "private": false
    },
    {
     "name": "rivals_snapshot",
-    "line": 681,
+    "line": 683,
     "args": 0,
     "doc": "全场每台车现在的胎：配方 + 这套跑了多少圈。",
     "private": false
    },
    {
     "name": "current_for_analysis",
-    "line": 720,
+    "line": 722,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_raw_put",
-    "line": 927,
+    "line": 929,
     "args": 1,
     "doc": "原始包入队。收包线程只做这一件事，真正的写盘在 _raw_writer 里。",
     "private": true
    },
    {
     "name": "_garage_sync",
-    "line": 947,
+    "line": 949,
     "args": 1,
     "doc": "把新完成的圈写进车库数据库（长期保存，按赛道归档）",
     "private": true
    },
    {
     "name": "_on_penalty",
-    "line": 973,
+    "line": 975,
     "args": 1,
     "doc": "罚单落库。**全场都记**，不靠 parsed[\"player\"] 过滤 ——",
     "private": true
    },
    {
     "name": "_reject_packet",
-    "line": 994,
+    "line": 996,
     "args": 4,
     "doc": "一包不该进当前状态时的统一出口：只计数、只告警，一个字段都不写。",
     "private": true
    },
    {
     "name": "_update_live",
-    "line": 1027,
+    "line": 1029,
     "args": 1,
     "doc": "把这一包的实时字段并进 LIVE —— 策略判据读的就是它。",
     "private": true
    },
    {
     "name": "_reset_lost",
-    "line": 1061,
+    "line": 1069,
     "args": 0,
     "doc": "场次变了 / 倒带之后重新学步长。倒带会让帧号倒退，旧基准必须作废。",
     "private": true
    },
    {
     "name": "_track_lost",
-    "line": 1066,
+    "line": 1074,
     "args": 3,
     "doc": "按帧号差判断这一包之前丢了几条。返回新丢的条数，0 = 没丢。",
     "private": true
    },
    {
     "name": "on_packet",
-    "line": 1115,
+    "line": 1123,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "snapshot",
-    "line": 1232,
+    "line": 1240,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "run_http",
-    "line": 1371,
-    "args": 1,
-    "doc": "",
-    "private": false
-   },
-   {
-    "name": "dump_loop",
     "line": 1379,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
+    "name": "dump_loop",
+    "line": 1387,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
     "name": "game_udp_settings",
-    "line": 1407,
+    "line": 1415,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 1440,
+    "line": 1448,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 1452,
+    "line": 1460,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 1461,
+    "line": 1469,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 1500,
+    "line": 1508,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 1779,
+    "line": 1787,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 1791,
+    "line": 1799,
     "args": 0,
     "doc": "",
     "private": true
@@ -671,22 +678,23 @@
   "classes": [
    {
     "name": "Voice",
-    "line": 262,
+    "line": 264,
     "methods": 3
    },
    {
     "name": "Recorder",
-    "line": 736,
+    "line": 738,
     "methods": 6
    },
    {
     "name": "Handler",
-    "line": 1318,
+    "line": 1326,
     "methods": 3
    }
   ],
   "imports": [
    "analysis",
+   "atomicio",
    "coach",
    "driving",
    "garage",
@@ -1431,7 +1439,7 @@
  },
  "drive.py": {
   "doc": "逐帧跑法分析：锁死、跑出赛道、逐圈速度对比",
-  "lines": 352,
+  "lines": 357,
   "funcs": [
    {
     "name": "fmt_t",
@@ -1477,28 +1485,28 @@
    },
    {
     "name": "offroad_surfaces",
-    "line": 144,
+    "line": 148,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "spinning_wheels",
-    "line": 149,
+    "line": 153,
     "args": 2,
     "doc": "驱动轮打滑：没在刹车、轮子转得比车速快很多。",
     "private": false
    },
    {
     "name": "report",
-    "line": 178,
+    "line": 183,
     "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 308,
+    "line": 313,
     "args": 0,
     "doc": "",
     "private": false
@@ -1578,7 +1586,7 @@
  },
  "garage.py": {
   "doc": "车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步",
-  "lines": 404,
+  "lines": 435,
   "funcs": [
    {
     "name": "track_name",
@@ -1596,21 +1604,21 @@
    },
    {
     "name": "list_tracks",
-    "line": 309,
+    "line": 340,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "track_report",
-    "line": 324,
+    "line": 355,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 372,
+    "line": 403,
     "args": 0,
     "doc": "",
     "private": false
@@ -1619,8 +1627,8 @@
   "classes": [
    {
     "name": "Garage",
-    "line": 55,
-    "methods": 7
+    "line": 101,
+    "methods": 8
    }
   ],
   "imports": [],
@@ -2178,179 +2186,179 @@
  },
  "packets.py": {
   "doc": "F1 25 UDP 包结构定义与解析",
-  "lines": 966,
+  "lines": 986,
   "funcs": [
    {
     "name": "_enum",
-    "line": 116,
+    "line": 125,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "ms_to_time",
-    "line": 122,
+    "line": 131,
     "args": 1,
     "doc": "毫秒 -> 可读圈速；0 或无效返回 None",
     "private": false
    },
    {
     "name": "sector_to_ms",
-    "line": 131,
+    "line": 140,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_header",
-    "line": 139,
+    "line": 148,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_session",
-    "line": 151,
+    "line": 160,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_lap_data",
-    "line": 261,
+    "line": 270,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_telemetry",
-    "line": 302,
+    "line": 311,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_status",
-    "line": 325,
+    "line": 334,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_damage",
-    "line": 362,
+    "line": 377,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_event",
-    "line": 385,
+    "line": 400,
     "args": 2,
     "doc": "事件包（id=3）：只看两种。",
     "private": false
    },
    {
     "name": "parse_session_history",
-    "line": 452,
+    "line": 467,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_grid_lap",
-    "line": 508,
+    "line": 523,
     "args": 1,
     "doc": "22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。",
     "private": false
    },
    {
     "name": "parse_grid_telemetry",
-    "line": 533,
+    "line": 548,
     "args": 1,
     "doc": "22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。",
     "private": false
    },
    {
     "name": "parse_grid_status",
-    "line": 558,
+    "line": 573,
     "args": 1,
     "doc": "22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。",
     "private": false
    },
    {
     "name": "parse_grid_damage",
-    "line": 573,
+    "line": 588,
     "args": 1,
     "doc": "22 台车的磨损（四轮取最差）。",
     "private": false
    },
    {
     "name": "_setup_plausible",
-    "line": 617,
+    "line": 632,
     "args": 1,
     "doc": "一条调校数据像不像真的。文档算出来是 1129 字节、实测 1133，",
     "private": true
    },
    {
     "name": "parse_car_setups",
-    "line": 634,
+    "line": 649,
     "args": 1,
     "doc": "调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。",
     "private": false
    },
    {
     "name": "parse_final_classification",
-    "line": 686,
+    "line": 701,
     "args": 1,
     "doc": "成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。",
     "private": false
    },
    {
     "name": "parse_tyre_sets",
-    "line": 716,
+    "line": 731,
     "args": 1,
     "doc": "TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。",
     "private": false
    },
    {
     "name": "parse_motion",
-    "line": 750,
+    "line": 765,
     "args": 2,
     "doc": "Motion（包 0）：玩家车的横向/纵向 g 值与姿态。",
     "private": false
    },
    {
     "name": "parse_grid_motion",
-    "line": 773,
+    "line": 788,
     "args": 1,
     "doc": "22 台车的世界坐标 —— 判\"并排、贴身、谁把谁挤出线\"只能靠它。",
     "private": false
    },
    {
     "name": "parse_participants",
-    "line": 796,
+    "line": 811,
     "args": 1,
     "doc": "Participants（包 4）：22 台车是谁。",
     "private": false
    },
    {
     "name": "parse_lap_positions",
-    "line": 826,
+    "line": 841,
     "args": 1,
     "doc": "LapPositions（包 15）：每一圈、每一台车的名次。",
     "private": false
    },
    {
     "name": "parse_motion_ex",
-    "line": 850,
+    "line": 865,
     "args": 1,
     "doc": "Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。",
     "private": false
    },
    {
     "name": "parse_packet",
-    "line": 889,
+    "line": 904,
     "args": 1,
     "doc": "解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。",
     "private": false
@@ -2481,60 +2489,62 @@
  },
  "pitentry.py": {
   "doc": "算\"真正开始进站\"的那个点：从哪一米起你脱离了正常行车线。",
-  "lines": 202,
+  "lines": 201,
   "funcs": [
    {
     "name": "load_laps",
-    "line": 36,
+    "line": 38,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "to_line",
-    "line": 60,
+    "line": 62,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dev_profile",
-    "line": 68,
+    "line": 70,
     "args": 2,
     "doc": "逐点算跟参考线的距离，返回 [(距离, 偏离)]（按赛道距离升序）。",
     "private": false
    },
    {
     "name": "onset",
-    "line": 81,
+    "line": 83,
     "args": 4,
     "doc": "从后往前找脱离点：连续 need 个点都超过阈值的第一处。",
     "private": false
    },
    {
     "name": "all_laps",
-    "line": 96,
+    "line": 98,
     "args": 1,
     "doc": "把多个录制里的圈全捞出来（进站圈和参考圈往往不在同一个文件里）。",
     "private": false
    },
    {
     "name": "median_line",
-    "line": 107,
+    "line": 109,
     "args": 1,
     "doc": "多圈取中位数 → 一条\"正常赛车线\"。单圈当参考容易被那一圈自己的毛病带偏。",
     "private": false
    },
    {
     "name": "main",
-    "line": 117,
+    "line": 119,
     "args": 0,
     "doc": "",
     "private": false
    }
   ],
   "classes": [],
-  "imports": [],
+  "imports": [
+   "atomicio"
+  ],
   "routes": [],
   "is_http": false,
   "files": [
@@ -2752,284 +2762,286 @@
  },
  "racenet.py": {
   "doc": "Racenet 取数：赛道几何、EA 标准行车线、任意一圈的真实走线。",
-  "lines": 982,
+  "lines": 980,
   "funcs": [
    {
     "name": "norm_track",
-    "line": 75,
+    "line": 77,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "load_token",
-    "line": 84,
+    "line": 86,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "api_get",
-    "line": 99,
+    "line": 101,
     "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "grab_token_from_browser",
-    "line": 114,
+    "line": 116,
     "args": 1,
     "doc": "从已登录的 Racenet 页面里把 access_token 抠出来（它在 SignalR 的 URL 参数里）。",
     "private": false
    },
    {
     "name": "dir_of",
-    "line": 135,
+    "line": 137,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "save_json",
-    "line": 141,
+    "line": 143,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "gates_of",
-    "line": 152,
+    "line": 150,
     "args": 1,
     "doc": "取出主赛道（不含维修区）的门，按 id 排序。",
     "private": false
    },
    {
     "name": "gate_offsets",
-    "line": 168,
+    "line": 166,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "ea_line",
-    "line": 173,
+    "line": 171,
     "args": 1,
     "doc": "EA 标准行车线 = 门的位置连起来。",
     "private": false
    },
    {
     "name": "track_edges",
-    "line": 178,
+    "line": 176,
     "args": 1,
     "doc": "左右赛道边缘（用门的位置 + 法线 + 左右限制推出来）。",
     "private": false
    },
    {
     "name": "corners_of",
-    "line": 193,
+    "line": 191,
     "args": 2,
     "doc": "弯角：起点门 + 终点门。接口没给弯名，按顺序编号 T1..Tn。",
     "private": false
    },
    {
     "name": "brake_gate_ids",
-    "line": 217,
+    "line": 215,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "lap_points",
-    "line": 224,
+    "line": 222,
     "args": 1,
     "doc": "把 ghost 的并行数组拼成逐点记录。",
     "private": false
    },
    {
     "name": "_at",
-    "line": 245,
+    "line": 243,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "lap_meta",
-    "line": 249,
+    "line": 247,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "my_ssid",
-    "line": 261,
+    "line": 259,
     "args": 1,
     "doc": "自己的 ssid 与显示名（/api/F125Stats/player 不给 ssid，要从身份接口取）。",
     "private": false
    },
    {
     "name": "my_times",
-    "line": 275,
+    "line": 273,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dist_to_polyline",
-    "line": 285,
+    "line": 283,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "nearest_gate",
-    "line": 301,
+    "line": 299,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "deviation_report",
-    "line": 311,
+    "line": 309,
     "args": 3,
     "doc": "逐弯给出「这一圈离 EA 标准线最远偏了多少米，偏在哪一侧」。",
     "private": false
    },
    {
     "name": "track_metres",
-    "line": 344,
+    "line": 342,
     "args": 1,
     "doc": "每个门对应的沿赛道距离（米）。门是沿赛道顺序排的，累加相邻直线距离即可。",
     "private": false
    },
    {
     "name": "lateral_offsets",
-    "line": 359,
+    "line": 357,
     "args": 3,
     "doc": "把一串 (x, z) 投影到赛道，返回 [(门的 id, 沿赛道米数, 横向偏移)]。",
     "private": false
    },
    {
     "name": "_nearest_idx",
-    "line": 382,
+    "line": 380,
     "args": 2,
     "doc": "pt / poly 都是 (x, z) 元组。",
     "private": true
    },
    {
     "name": "corner_times",
-    "line": 392,
+    "line": 390,
     "args": 3,
     "doc": "每个弯用掉多少秒（按弯起止门对应的采样点时刻相减）。",
     "private": false
    },
    {
     "name": "speed_color",
-    "line": 422,
+    "line": 420,
     "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "poly_d",
-    "line": 432,
+    "line": 430,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "lateral_profile",
-    "line": 439,
+    "line": 437,
     "args": 2,
     "doc": "每个采样点相对 EA 标准线的横向偏移（米，左正右负）+ 沿赛道的进度 0~1。",
     "private": false
    },
    {
     "name": "build_chart",
-    "line": 470,
+    "line": 468,
     "args": 5,
     "doc": "横向偏移曲线：横轴赛道进度，纵轴离标准线左右偏多少米。",
     "private": false
    },
    {
     "name": "build_svg",
-    "line": 523,
+    "line": 521,
     "args": 4,
     "doc": "赛道 + EA 标准线（虚线）+ 若干条实跑线。",
     "private": false
    },
    {
     "name": "_dev_rows_html",
-    "line": 597,
+    "line": 595,
     "args": 1,
     "doc": "离标准线最远的弯：数字 + 一根长度成比例的横条。",
     "private": true
    },
    {
     "name": "_corner_table",
-    "line": 608,
+    "line": 606,
     "args": 3,
     "doc": "逐弯耗时表，返回 (表头, 行)。只有一圈时只列用时。",
     "private": true
    },
    {
     "name": "_lap_rows_html",
-    "line": 632,
+    "line": 630,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_legend_html",
-    "line": 644,
+    "line": 642,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "render",
-    "line": 751,
+    "line": 749,
     "args": 6,
     "doc": "laps: [{\"ssid\",\"ghost\",\"meta\",\"label\",\"color\",\"heat\"}]，按圈速排好序。",
     "private": false
    },
    {
     "name": "_fetch_spline",
-    "line": 794,
+    "line": 792,
     "args": 3,
     "doc": "取赛道几何，落盘，打印一行摘要。返回 (spline, 赛道名)。",
     "private": true
    },
    {
     "name": "_fetch_leaderboard",
-    "line": 813,
+    "line": 811,
     "args": 5,
     "doc": "",
     "private": true
    },
    {
     "name": "_fetch_laps",
-    "line": 827,
+    "line": 825,
     "args": 7,
     "doc": "按 want=[(ssid, 强制标签)] 逐个取 ghost。",
     "private": true
    },
    {
     "name": "_style_laps",
-    "line": 850,
+    "line": 848,
     "args": 1,
     "doc": "自己的圈排最前；配色；只有一圈时用速度着色。",
     "private": true
    },
    {
     "name": "main",
-    "line": 861,
+    "line": 859,
     "args": 0,
     "doc": "",
     "private": false
    }
   ],
   "classes": [],
-  "imports": [],
+  "imports": [
+   "atomicio"
+  ],
   "routes": [
    "/api/identity/secured"
   ],
@@ -3211,7 +3223,7 @@
  },
  "rawdump.py": {
   "doc": "原始 UDP 包存档：把收到的每一帧原样写盘，供开发期回溯。",
-  "lines": 165,
+  "lines": 178,
   "funcs": [],
   "classes": [
    {
@@ -3230,27 +3242,64 @@
   "udp": {},
   "has_main": true
  },
+ "rawprune.py": {
+  "doc": "原始包存档的清理：按「最近 N 场 + M 天」给出可删清单。",
+  "lines": 151,
+  "funcs": [
+   {
+    "name": "_stamp_from_name",
+    "line": 32,
+    "args": 1,
+    "doc": "raw_20261025_151531_12345_00.bin -> (时间戳, 序号)。取不到就返回 None。",
+    "private": true
+   },
+   {
+    "name": "group_sessions",
+    "line": 44,
+    "args": 1,
+    "doc": "items: [(时间戳, 路径)]，按时间排序后按间隔切场。返回 [[路径...], ...]",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 57,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "② 已经进过 garage.db"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
  "rawread.py": {
   "doc": "读原始包存档（raw_*.bin），把里面的包还原出来。",
-  "lines": 115,
+  "lines": 140,
   "funcs": [
    {
     "name": "iter_packets",
     "line": 27,
-    "args": 1,
+    "args": 2,
     "doc": "逐条产出 (时间戳, 负载)。文件坏了就停在坏的地方，不抛异常。",
     "private": false
    },
    {
     "name": "pid_of",
-    "line": 41,
+    "line": 59,
     "args": 1,
     "doc": "包 ID 在 header 的**偏移 6**（0 起）。",
     "private": false
    },
    {
     "name": "main",
-    "line": 51,
+    "line": 69,
     "args": 0,
     "doc": "",
     "private": false

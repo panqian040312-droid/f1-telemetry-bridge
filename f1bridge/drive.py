@@ -127,9 +127,13 @@ def locking_wheels(f, cfg):
     """这一帧有没有轮子锁死。返回 [(轮子, 轮速/车速, 滑移率), ...]"""
     if (f.get("brk") or 0) < cfg["brake_min"]:
         return []
-    spd = (f.get("spd") or 0) / 3.6                 # km/h -> m/s
-    if spd * 3.6 < cfg["min_speed"]:
+    # 单位写明（改进表 P2-3）：阈值 min_speed 是 km/h，而轮速比要用 m/s。
+    # 以前写成 `spd = kmh/3.6` 紧跟着 `spd*3.6 < 阈值` —— 同一个变量两套单位，
+    # 今天算得对，但谁日后补一句 `if spd < cfg["min_speed"]` 就静默错 3.6 倍。
+    spd_kmh = f.get("spd") or 0
+    if spd_kmh < cfg["min_speed"]:
         return []
+    spd = spd_kmh / 3.6                             # 往下算轮速比要用 m/s
     ws, sr = f.get("ws") or [0] * 4, f.get("sr") or [0] * 4
     bad = []
     for i in range(4):
@@ -158,9 +162,10 @@ def spinning_wheels(f, cfg):
     """
     if (f.get("brk") or 0) > cfg["spin_brake_max"]:
         return []
-    spd = (f.get("spd") or 0) / 3.6
-    if spd * 3.6 < cfg["spin_min_speed"]:
+    spd_kmh = f.get("spd") or 0
+    if spd_kmh < cfg["spin_min_speed"]:              # 阈值是 km/h，直接比
         return []
+    spd = spd_kmh / 3.6                              # 往下算轮速比要用 m/s
     ws = f.get("ws") or [0] * 4
     out = []
     # 只看后轮（0=左后 1=右后）：F1 是后驱，只有后轮会被油门打转。

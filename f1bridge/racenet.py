@@ -34,6 +34,8 @@ import os
 import pathlib
 import sys
 import urllib.error
+
+import atomicio
 import urllib.request
 from datetime import datetime
 
@@ -139,12 +141,8 @@ def dir_of(tid: str) -> pathlib.Path:
 
 
 def save_json(path: pathlib.Path, data) -> None:
-    tmp = str(path) + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
+    # 走 atomicio（改进表 P2-10）：临时名带 pid、被占用自动重试，不再自己抄一份
+    atomicio.write_json_atomic(str(path), data, indent=None)
 
 
 # ---------------------------------------------------------------- 赛道几何
