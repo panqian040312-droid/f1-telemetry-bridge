@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-11-07 16:52　文件 55 个　函数 499 个
+生成时间：2026-11-18 20:14　文件 56 个　函数 502 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -54,6 +54,7 @@
 | `selftest.py` | 95 | 冒烟测试：把每一种包的解析都跑一遍，确保不会炸 | packets | — |
 | `session_view.py` | 946 | session_view —— 场次复盘：把 bridge.py 录的逐帧遥测做成能回放、能看走线的一页。 | — | — |
 | `set-port.py` | 165 | 改 F1 25 的 UDP 遥测端口（直接改游戏的配置文件，不用在游戏里一格格按） | — | — |
+| `setup-hooks.py` | 76 | 把 tools/pre-commit 装进 .git/hooks/pre-commit。 | — | — |
 | `speech.py` | 300 | 喇叭的唯一出口：所有 TTS 都从这里走，所以能被"掐断"。 | tts_edge | bridge.py, radio.py, voice.py |
 | `sup.py` | 484 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | — | healthcheck.py, panel.py |
 | `telemetry_view.py` | 241 | telemetry_view —— 生成「单圈逐帧分析」网页（仿 Racenet Detailed Analysis）。 | — | — |
@@ -727,6 +728,11 @@
 - `show()` L69
 - `set_port()` L91
 - `main()` L144
+
+### `setup-hooks.py`
+
+- `repo_root()` L27 — 仓库根目录。不在 git 仓库里就返回 None。
+- `main()` L39
 
 ### `speech.py`
 

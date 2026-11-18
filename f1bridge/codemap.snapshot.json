@@ -860,6 +860,16 @@
   "files": [],
   "lines": 165
  },
+ "setup-hooks.py": {
+  "funcs": [
+   "_read",
+   "main",
+   "repo_root"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 76
+ },
  "speech.py": {
   "funcs": [
    "_log_spoken",

@@ -1,0 +1,55 @@
+#!/bin/sh
+# 提交前扫一遍暂存区，防止密钥被带进版本库。
+#
+# 为什么还要这一层：.gitignore 只能挡「已知的文件名」。
+# 密钥一旦被复制成别的名字（临时配置.json、test.txt、备份.py），它就挡不住了。
+# 这一层不看文件名、看内容，是最后一道闸。
+#
+# 装法：跑一次 `python setup-hooks.py`（.git/ 里的东西不进版本库，换电脑要重装）。
+#
+# 误报怎么办：确认没问题就 `git commit --no-verify` 跳过这一次。
+
+RED=$(printf '\033[31m')
+YEL=$(printf '\033[33m')
+OFF=$(printf '\033[0m')
+
+bad=0
+
+# ---- 1. 文件名：私钥 / 证书，直接拦
+names=$(git diff --cached --name-only --diff-filter=ACM 2>/dev/null)
+if [ -n "$names" ]; then
+    hit_names=$(printf '%s\n' "$names" | \
+        grep -iE '(^|/)(id_rsa|id_ed25519|id_ecdsa)(\.|$)|\.(pem|ppk|p12|pfx|jks)$')
+    if [ -n "$hit_names" ]; then
+        printf '%s✗ 这些是私钥 / 证书文件，不该进版本库：%s\n' "$RED" "$OFF"
+        printf '%s\n' "$hit_names" | sed 's/^/    /'
+        bad=1
+    fi
+fi
+
+# ---- 2. 内容：高置信度的密钥特征
+#   腾讯云 SecretId（AKID + 32 位）、AWS Access Key、PEM 私钥头、GitHub token，
+#   以及「键名 + 20 位以上字母数字」这种赋值写法。
+#   故意不匹配光秃秃的 secret_key 这个词 —— 代码里到处是变量名，那样会天天误报。
+PAT='AKID[0-9A-Za-z]{13,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{40,}|(secret_?key|apikey|api_?key)[^0-9A-Za-z]{0,5}[:=][^0-9A-Za-z]{0,5}[0-9A-Za-z]{20,}'
+
+hits=$(git grep --cached -I -n -E "$PAT" -- . 2>/dev/null)
+if [ -n "$hits" ]; then
+    printf '%s✗ 暂存区里疑似有真实密钥：%s\n' "$RED" "$OFF"
+    printf '%s\n' "$hits" | head -15 | sed 's/^/    /'
+    n=$(printf '%s\n' "$hits" | wc -l | tr -d ' ')
+    if [ "$n" -gt 15 ]; then
+        echo "    …共 $n 处"
+    fi
+    bad=1
+fi
+
+if [ "$bad" -eq 1 ]; then
+    echo ""
+    printf '%s提交已拦下，什么都没推出去。%s\n' "$YEL" "$OFF"
+    echo "  · 确实是密钥：从文件里删掉，改用环境变量或 asr.json（已在 .gitignore 里）"
+    echo "  · 确认是误报：git commit --no-verify"
+    exit 1
+fi
+
+exit 0

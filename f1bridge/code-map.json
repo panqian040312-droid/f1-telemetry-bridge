@@ -3836,6 +3836,41 @@
   "udp": {},
   "has_main": true
  },
+ "setup-hooks.py": {
+  "doc": "把 tools/pre-commit 装进 .git/hooks/pre-commit。",
+  "lines": 76,
+  "funcs": [
+   {
+    "name": "_read",
+    "line": 22,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "repo_root",
+    "line": 27,
+    "args": 0,
+    "doc": "仓库根目录。不在 git 仓库里就返回 None。",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 39,
+    "args": 1,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
  "speech.py": {
   "doc": "喇叭的唯一出口：所有 TTS 都从这里走，所以能被\"掐断\"。",
   "lines": 300,
