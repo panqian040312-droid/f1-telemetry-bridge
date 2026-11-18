@@ -121,6 +121,7 @@
  "bridge.py": {
   "funcs": [
    "_add_incident",
+   "_broadcast_file",
    "_garage_sync",
    "_hold_window",
    "_msgbox",
@@ -164,7 +165,29 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 1819
+  "lines": 1886
+ },
+ "broadcast_audit.py": {
+  "funcs": [
+   "_esc",
+   "_lag_table",
+   "_list_table",
+   "_page",
+   "_ran_metres",
+   "_selftest",
+   "analyse",
+   "load_broadcast",
+   "load_spoken",
+   "main",
+   "norm",
+   "pair",
+   "render"
+  ],
+  "routes": [],
+  "files": [
+   "spoken.txt"
+  ],
+  "lines": 420
  },
  "chat.py": {
   "funcs": [
@@ -201,10 +224,11 @@
   "files": [
    "F1控制台.cmd",
    "pits.json",
+   "run/session_type.txt",
    "地图文件名，默认 索引.md",
    "索引.md"
   ],
-  "lines": 170
+  "lines": 173
  },
  "coach.py": {
   "funcs": [
@@ -464,7 +488,7 @@
    "spoken.txt",
    "tokens.txt"
   ],
-  "lines": 960
+  "lines": 973
  },
  "mic_check.py": {
   "funcs": [
@@ -496,18 +520,22 @@
   "funcs": [
    "allows",
    "describe",
+   "effective",
    "get",
    "is_quali",
    "muted",
+   "session_override",
    "set",
+   "set_session_override",
    "threshold"
   ],
   "routes": [],
   "files": [
    "mute.flag",
+   "session_type.txt",
    "speech_mode.txt"
   ],
-  "lines": 128
+  "lines": 193
  },
  "packets.py": {
   "funcs": [
@@ -560,7 +588,7 @@
    "show.flag",
    "test-button.cmd"
   ],
-  "lines": 807
+  "lines": 871
  },
  "pitentry.py": {
   "funcs": [
@@ -852,7 +880,7 @@
    "sapi_%d.wav",
    "spoken.txt"
   ],
-  "lines": 287
+  "lines": 300
  },
  "sup.py": {
   "funcs": [

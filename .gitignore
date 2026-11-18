@@ -30,6 +30,8 @@ f1bridge/.venv/
 # ----- 运行时产物 -----
 f1bridge/run/
 f1bridge/logs/
+# 播报审计的报告：每次双击都会重新生成，内容取决于当次比赛数据
+f1bridge/播报审计.html
 f1bridge/map.zip
 f1bridge/*.pid
 f1bridge/_loopback.wav

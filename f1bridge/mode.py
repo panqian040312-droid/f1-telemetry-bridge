@@ -21,6 +21,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RUNDIR = os.path.join(HERE, "run")
 MODE_FILE = os.path.join(RUNDIR, "speech_mode.txt")
 LEGACY_MUTE = os.path.join(RUNDIR, "mute.flag")
+# 手动指定的赛段（自动识别不出来时的兜底）。内容是数字或 auto。
+# 放 run/ 是因为它和 speech_mode.txt 一样是跨进程临时状态，不是用户数据。
+SESSION_FILE = os.path.join(RUNDIR, "session_type.txt")
 
 AUTO, ON, OFF = "auto", "on", "off"
 # 官方 Session type（规格附录）：1-4 练习 / 5-9 排位 / 10-14 冲刺排位 / 15-17 正赛 / 18 计时赛
@@ -83,24 +86,82 @@ def muted(session_type_id=None):
     return threshold(session_type_id) > P_CHAT
 
 
+# ---------------------------------------------------------------- 手动赛段兜底
+#
+# 为什么需要它：
+#   threshold() 的"只播正赛"和 bridge.fire() 的"发车三圈静音"，两处判据都靠
+#   sessionTypeId。这个字段只在包 1（Session）里，刚进赛道还没收到 Session 包
+#   的那几秒它是 None —— 于是两道闸门同时失效：练习赛能开口，前三圈也能开口。
+#
+#   与其在赛段未知时一律闭嘴（那样连安全车都不说，代价太大），
+#   不如让车手自己说"我现在是正赛" —— 他现在就在车里，比任何判据都清楚。
+#
+# 优先级：**自动优先，手动只兜底**。自动读得到就用自动的，手动值不参与判断，
+# 所以忘了取消也不会盖掉真实赛段（练习赛照样闭嘴）。
+
+def session_override():
+    """手动指定的赛段 id；没设或设成 auto 就返回 None。非法值当没设。"""
+    try:
+        with open(SESSION_FILE, encoding="utf-8") as f:
+            v = f.read().strip()
+        if not v or v == "auto":
+            return None
+        n = int(v)
+        return n if 1 <= n <= 18 else None       # 官方 Session type 就 1-18
+    except (OSError, ValueError):
+        return None
+
+
+def set_session_override(session_type_id):
+    """手动指定赛段；传 None 表示交回自动识别。"""
+    try:
+        os.makedirs(RUNDIR, exist_ok=True)
+        atomicio.write_text_atomic(
+            SESSION_FILE, "auto" if session_type_id is None else str(int(session_type_id)))
+        print("[播报模式] 赛段 %s" % ("交回自动" if session_type_id is None
+                                     else str(session_type_id)))
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def effective(session_type_id=None):
+    """这一刻按哪个赛段判断，以及这个值是哪儿来的。
+
+    返回 (赛段 id 或 None, 来源)，来源是 "auto" / "manual" / "unknown"。
+    控制台靠第二个值显示"现在是自动读到的还是你在手动兜底"——
+    这行字很重要，它等于告诉车手"播报闸门现在到底有没有在工作"。
+    """
+    if session_type_id is not None:
+        return session_type_id, "auto"
+    m = session_override()
+    if m is not None:
+        return m, "manual"
+    return None, "unknown"
+
+
 def threshold(session_type_id=None):
     """这一刻放行到哪一档（低于这个档位的不说）。"""
+    # 先定"按哪个赛段算"：自动读得到就用自动的，读不到才看手动指定的。
+    # 为什么要这层兜底见 effective() 的说明 —— 赛段读不到的瞬间，
+    # 下面这道"只播正赛"和 fire() 的"前三圈静音"都不生效。
+    sid, _src = effective(session_type_id)
     # **只有正赛说**。练习、排位、冲刺排位、计时赛全部静音，这一判断优先于任何模式。
     # 用户 2026-10-21 两次明确：
     #   "排位赛彻底闭嘴，游戏里排位赛根本不可能出现这种情况，只收集数据。"
     #   "练习赛也不说，只有正赛说，我练习赛有问题会直接问你因为我可以切出来，这套系统是为正赛准备的。"
     # 数据照收（遥测、圈速、胎况全照常落库），只是不开口。
     # 官方 Session type：15 Race / 16 Race 2 / 17 Race 3（冲刺赛也走这三个），18 是计时赛。
-    if session_type_id is not None and session_type_id not in (15, 16, 17):
+    if sid is not None and sid not in (15, 16, 17):
         return P_SILENT
     m = get()
     if m == OFF:
         return P_TACTIC          # 手动静音：别闲聊，但进站/安全车照说
     if m == ON:
         return P_CHAT            # 全开
-    if session_type_id in PRACTICE:
+    if sid in PRACTICE:
         return P_TACTIC
-    if session_type_id in RACE:
+    if sid in RACE:
         # 正赛默认也只说战术（进站/油/胎）和关键（安全车/红旗/雨），
         # 不再全开。2026-10-20 用户跑完 28 圈："这玩意平时也太吵了，从头吵到尾"——
         # 位置、圈速点评、前车策略这些 P0 闲聊默认闭嘴，想听就把模式切 on。
@@ -114,15 +175,19 @@ def allows(priority, session_type_id=None):
 
 
 def describe(session_type_id=None):
-    """给人看的一句话（面板上用）。"""
-    m = get()
+    """给人看的一句话（面板上用）。
+
+    按 threshold() **实际**放行到哪一档说，不再按模式猜。原来的文案写着
+    "只播战术以上（排位赛默认）"，可实际逻辑是非正赛一律 P_SILENT 一条不说 ——
+    文案和实现早就对不上了，面板上那句话等于在误导。
+    """
+    _sid, src = effective(session_type_id)
     t = threshold(session_type_id)
-    if m == OFF:
-        return "静音（安全车/红旗/天气仍会播）"
-    if m == ON:
-        return "全部播报"
+    tail = "（手动指定赛段）" if src == "manual" else ""
+    if t >= P_SILENT:
+        return "不说话，只收数据%s" % tail
     if t == P_KEY:
-        return "只播关键（排位赛默认）"
+        return "只播关键：安全车 / 红旗 / 天气%s" % tail
     if t == P_TACTIC:
-        return "只播战术以上"
-    return "正常播报"
+        return "只播战术以上：进站 / 轮胎 / 油%s" % tail
+    return "全部播报%s" % tail

@@ -131,11 +131,24 @@ def _log_spoken(text):
 
     用户 2026-10-25："他到底说了啥呀？"—— 车里听不清、又分不清是播报还是回答，
     事后总要有个地方能核对。run/spoken.txt 每行一条，带时间。
+
+    格式（2026-11-07 起改成三段）：
+        <epoch 秒，两位小数>  <HH:MM:SS>  <文本>
+
+    为什么要加 epoch：原来只有 HH:MM:SS，既没有日期也没有小数，
+    而桥那边的播报留痕（logs/broadcast.jsonl）记的是 epoch 秒。
+    两边对不上账，就永远算不出"这句话从算出来到念出来隔了几秒"。
+    可这个滞后必须能算 —— 电台队列普通消息最多等 10 秒，两句之间还要空 6 秒，
+    一条排在队尾的圈速点评可能半分钟后才出声，那时车已经跑出半圈了。
+    配对逻辑在 broadcast_audit.py。
+
+    兼容：旧行是两段，listen.py 的 is_self_echo() 两种都认（见那里的解析）。
     """
     try:
         os.makedirs(RUNDIR, exist_ok=True)
         with open(SPOKEN_LOG, "a", encoding="utf-8") as f:
-            f.write("%s  %s\n" % (time.strftime("%H:%M:%S"), text))
+            f.write("%.2f  %s  %s\n"
+                    % (time.time(), time.strftime("%H:%M:%S"), text))
     except OSError:
         pass
 

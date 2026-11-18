@@ -27,6 +27,9 @@ from pathlib import Path
 IGNORE_FILES = {
     "pits.json": "运行时由桥自动生成，不入库",
     "F1控制台.cmd": "放在桌面/别处的一键入口，不随项目走",
+    # 手动赛段兜底的状态文件。run/ 整个被 gitignore，新机器克隆下来没有这个文件，
+    # 而 mode.session_override() 读不到就当"自动"，行为本来就是对的，所以只是文档引用。
+    "run/session_type.txt": "运行时生成（默认 auto），run/ 不入库",
 }
 
 EXCLUDE_DIRS = {".venv", "venv", "__pycache__", ".git", "backup",

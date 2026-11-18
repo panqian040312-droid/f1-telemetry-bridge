@@ -259,6 +259,35 @@ def warn(msg):
         _warn_file(msg)
 
 
+# ---------------------------------------------------------------- 播报留痕
+#
+# 一句话从"算出来"到"念出来"中间隔着电台队列：普通消息最多等 10 秒，
+# 两句之间还要空 6 秒，排队上限 6 条 —— 排到队尾的圈速点评可能半分钟后才出声。
+# 那时候车已经跑出小半圈，"你在 T14 前该进站"这种话就变成废话了。
+#
+# 原来 STATE["spoken"] 只记 t 和 text，两个问题都答不了：
+#   ① 这句话是在第几圈、哪个位置算出来的？（不知道位置就没法判断过没过期）
+#   ② 它到底出声了没有？（标签只有一个 muted，念没念出来看不出）
+#
+# 现在每句都落一行到 logs/broadcast.jsonl，和 run/spoken.txt 对账，
+# 对账逻辑在 broadcast_audit.py。落盘用行缓冲 —— Windows 上 taskkill /F
+# 收不到任何信号，攒着写就会整场丢光。
+_BROADCAST_FH = [None]
+
+
+def _broadcast_file(rec):
+    """一句话一行 JSON 追加到 logs/broadcast.jsonl。写不出去就吞掉。"""
+    try:
+        if _BROADCAST_FH[0] is None:
+            d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+            os.makedirs(d, exist_ok=True)
+            _BROADCAST_FH[0] = open(os.path.join(d, "broadcast.jsonl"), "a",
+                                    encoding="utf-8", buffering=1)
+        _BROADCAST_FH[0].write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except Exception:
+        pass                              # 记账失败绝不能影响播报本身
+
+
 # ---------------------------------------------------------------- 语音播报
 
 class Voice:
@@ -345,6 +374,43 @@ def voice_loop():
     PIT_KEYS = {"tyre_health", "tyre_cliff", "pit_call", "grip_loss",
                 "rain_on", "rain_off", "wear"}
 
+    # /state 里播报记录留多少条。原来是只 append 不删，一场正赛下来
+    # 内存里能攒上千条（/state 出口只取末 10 条，剩下全是白占）。
+    SPOKEN_MAX = 500
+
+    def _rec(text, muted=False, why=None, prio=0, key=None, urgent=False):
+        """拼一条播报留痕。字段见上面 logs/broadcast.jsonl 那段说明。
+
+        urgent 要单独记：电台对紧急消息只等 4 秒、对普通消息等 10 秒，
+        两种的"晚了"标准差着三倍，审计时不分开就是一笔糊涂账。
+        spd 记车速，是为了把滞后秒数换算成"车又跑了多少米"——
+        8 秒在 300 kph 下是 660 米，一句弯前提示已经彻底作废。
+        """
+        lapd = LIVE.get("lapData") or {}
+        tel = LIVE.get("carTelemetry") or {}
+        # sid 记的是"有效赛段"（自动优先，读不到时用手动兜底），
+        # sid_src 记这个值是自动读到的还是手动指定的 —— 审计时要能分清。
+        sid, sid_src = mode.effective(CUR_SID[0])
+        r = {"t": round(time.time(), 2), "text": text,
+             "lap": lapd.get("currentLapNum"),
+             "dist": round(lapd.get("lapDistanceM") or 0.0, 1),
+             "spd": round(tel.get("speedKph") or 0.0, 1),
+             "sid": sid, "sid_src": sid_src, "prio": prio, "key": key,
+             "urgent": True if urgent else False}
+        if muted:
+            r["muted"] = True
+        if why:
+            r["why"] = why
+        return r
+
+    def _keep(rec):
+        """收进 /state（环形，留末 SPOKEN_MAX 条）并落盘。"""
+        with LOCK:
+            STATE["spoken"].append(rec)
+            if len(STATE["spoken"]) > SPOKEN_MAX:
+                del STATE["spoken"][:len(STATE["spoken"]) - SPOKEN_MAX]
+        _broadcast_file(rec)          # 写盘放在锁外，别占着锁等磁盘
+
     def fire(key, cooldown, text, urgent=False, cut=False, prio=0):
         now = time.time()
         if key in PIT_KEYS:
@@ -356,14 +422,17 @@ def voice_loop():
         # 正赛前 3 圈一条都不说。发车那几圈本来就乱，冷胎、冷刹车是必然的
         # （用户 2026-10-21："刚发车就说我的刹车冷，我没开暖胎圈可不是冷吗"）。
         # 拦在最前面，连冷却都不消耗。
-        if CUR_SID[0] in mode.RACE:
+        #
+        # 用 effective() 而不是直接看 CUR_SID[0]：刚进赛道还没收到 Session 包那几秒
+        # CUR_SID[0] 是 None，`None in mode.RACE` 为假，这道闸门就静默失效了。
+        # 控制台可以手动指定赛段，把这段空白补上。
+        if mode.effective(CUR_SID[0])[0] in mode.RACE:
             _ln = (LIVE.get("lapData") or {}).get("currentLapNum") or 0
             if 0 < _ln <= 3:
                 # 只是不说，算出来的东西照样留痕：/state 里能看到"这条算到过但没说"。
                 # 用户 2026-10-21："不播的东西也要算，计算不能停止。"
-                with LOCK:
-                    STATE["spoken"].append({"t": round(now, 1), "text": text,
-                                            "muted": True, "why": "发车前 3 圈"})
+                _keep(_rec(text, muted=True, why="发车前 3 圈",
+                           prio=prio, key=key, urgent=urgent))
                 return
         if now - cool.get(key, 0) < cooldown:
             return
@@ -371,11 +440,9 @@ def voice_loop():
         # 该不该说：按优先级放行。P2 关键（安全车/红旗/天气）永远说，
         # P1 战术（进站/轮胎/油）静音也说，P0 闲聊静音就闭嘴。
         if not mode.allows(prio, CUR_SID[0]):
-            with LOCK:
-                STATE["spoken"].append({"t": round(now, 1), "text": text, "muted": True})
+            _keep(_rec(text, muted=True, prio=prio, key=key, urgent=urgent))
             return
-        with LOCK:
-            STATE["spoken"].append({"t": round(now, 1), "text": text})
+        _keep(_rec(text, prio=prio, key=key, urgent=urgent))
         if RADIO is not None:
             # 排队等直道。urgent 的（安全车/雨/进站）只要没在重刹就说。
             # cut：不等当前那句说完（只有"安全车＋快到进站口"会用到）

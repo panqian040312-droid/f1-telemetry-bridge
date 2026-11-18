@@ -462,7 +462,7 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 1819,
+  "lines": 1886,
   "funcs": [
    {
     "name": "_store_tables",
@@ -521,155 +521,162 @@
     "private": false
    },
    {
+    "name": "_broadcast_file",
+    "line": 278,
+    "args": 1,
+    "doc": "一句话一行 JSON 追加到 logs/broadcast.jsonl。写不出去就吞掉。",
+    "private": true
+   },
+   {
     "name": "_radio_log",
-    "line": 320,
+    "line": 349,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "voice_loop",
-    "line": 324,
+    "line": 353,
     "args": 0,
     "doc": "规则播报：只在事件发生时报，不刷屏。",
     "private": false
    },
    {
     "name": "rivals_snapshot",
-    "line": 683,
+    "line": 750,
     "args": 0,
     "doc": "全场每台车现在的胎：配方 + 这套跑了多少圈。",
     "private": false
    },
    {
     "name": "current_for_analysis",
-    "line": 722,
+    "line": 789,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_raw_put",
-    "line": 929,
+    "line": 996,
     "args": 1,
     "doc": "原始包入队。收包线程只做这一件事，真正的写盘在 _raw_writer 里。",
     "private": true
    },
    {
     "name": "_garage_sync",
-    "line": 949,
+    "line": 1016,
     "args": 1,
     "doc": "把新完成的圈写进车库数据库（长期保存，按赛道归档）",
     "private": true
    },
    {
     "name": "_on_penalty",
-    "line": 975,
+    "line": 1042,
     "args": 1,
     "doc": "罚单落库。**全场都记**，不靠 parsed[\"player\"] 过滤 ——",
     "private": true
    },
    {
     "name": "_reject_packet",
-    "line": 996,
+    "line": 1063,
     "args": 4,
     "doc": "一包不该进当前状态时的统一出口：只计数、只告警，一个字段都不写。",
     "private": true
    },
    {
     "name": "_update_live",
-    "line": 1029,
+    "line": 1096,
     "args": 1,
     "doc": "把这一包的实时字段并进 LIVE —— 策略判据读的就是它。",
     "private": true
    },
    {
     "name": "_reset_lost",
-    "line": 1069,
+    "line": 1136,
     "args": 0,
     "doc": "场次变了 / 倒带之后重新学步长。倒带会让帧号倒退，旧基准必须作废。",
     "private": true
    },
    {
     "name": "_track_lost",
-    "line": 1074,
+    "line": 1141,
     "args": 3,
     "doc": "按帧号差判断这一包之前丢了几条。返回新丢的条数，0 = 没丢。",
     "private": true
    },
    {
     "name": "on_packet",
-    "line": 1123,
+    "line": 1190,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "snapshot",
-    "line": 1240,
+    "line": 1307,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "run_http",
-    "line": 1379,
+    "line": 1446,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dump_loop",
-    "line": 1387,
+    "line": 1454,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "game_udp_settings",
-    "line": 1415,
+    "line": 1482,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 1448,
+    "line": 1515,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 1460,
+    "line": 1527,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 1469,
+    "line": 1536,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 1508,
+    "line": 1575,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 1787,
+    "line": 1854,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 1799,
+    "line": 1866,
     "args": 0,
     "doc": "",
     "private": true
@@ -678,17 +685,17 @@
   "classes": [
    {
     "name": "Voice",
-    "line": 264,
+    "line": 293,
     "methods": 3
    },
    {
     "name": "Recorder",
-    "line": 738,
+    "line": 805,
     "methods": 6
    },
    {
     "name": "Handler",
-    "line": 1326,
+    "line": 1393,
     "methods": 3
    }
   ],
@@ -724,6 +731,113 @@
   "udp": {
    "PENALTY_TYPES": {}
   },
+  "has_main": true
+ },
+ "broadcast_audit.py": {
+  "doc": "播报审计：这句话从\"算出来\"到\"念出来\"隔了多久，车又跑了多远。",
+  "lines": 420,
+  "funcs": [
+   {
+    "name": "norm",
+    "line": 59,
+    "args": 1,
+    "doc": "归一化：只留中英文和数字。播报文本是 TTS 直接念的，不做改写，",
+    "private": false
+   },
+   {
+    "name": "load_broadcast",
+    "line": 66,
+    "args": 1,
+    "doc": "读 bridge 记的\"算出来\"那本账。坏行跳过，不中断。",
+    "private": false
+   },
+   {
+    "name": "load_spoken",
+    "line": 87,
+    "args": 1,
+    "doc": "读语音记的\"念出来\"那本账。",
+    "private": false
+   },
+   {
+    "name": "pair",
+    "line": 112,
+    "args": 2,
+    "doc": "把\"要说的\"和\"真说了的\"对上。返回 (对上的, 没对上的)。",
+    "private": false
+   },
+   {
+    "name": "_ran_metres",
+    "line": 144,
+    "args": 1,
+    "doc": "滞后这段时间车又跑了多少米。spd 是 km/h，滞后是秒。",
+    "private": true
+   },
+   {
+    "name": "analyse",
+    "line": 150,
+    "args": 4,
+    "doc": "出四类结论。返回一个 dict，渲染和自检都吃它。",
+    "private": false
+   },
+   {
+    "name": "_esc",
+    "line": 216,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_lag_table",
+    "line": 220,
+    "args": 2,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_list_table",
+    "line": 240,
+    "args": 2,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "render",
+    "line": 255,
+    "args": 1,
+    "doc": "出 HTML 全文。",
+    "private": false
+   },
+   {
+    "name": "_page",
+    "line": 333,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_selftest",
+    "line": 346,
+    "args": 0,
+    "doc": "造一组假账，验证配对和四类判定都对。",
+    "private": true
+   },
+   {
+    "name": "main",
+    "line": 396,
+    "args": 1,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "spoken.txt"
+  ],
+  "tables": [],
+  "udp": {},
   "has_main": true
  },
  "chat.py": {
@@ -806,32 +920,32 @@
  },
  "check-index.py": {
   "doc": "索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。",
-  "lines": 170,
+  "lines": 173,
   "funcs": [
    {
     "name": "load_code",
-    "line": 43,
+    "line": 46,
     "args": 1,
     "doc": "返回（所有 py 拼起来的文本, {文件名: 源码}）。",
     "private": false
    },
    {
     "name": "resolve_file",
-    "line": 51,
+    "line": 54,
     "args": 2,
     "doc": "按名字在项目里找文件：先根目录，再递归（跳过第三方/产物目录）。",
     "private": false
    },
    {
     "name": "is_placeholder",
-    "line": 63,
+    "line": 66,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 67,
+    "line": 70,
     "args": 1,
     "doc": "",
     "private": false
@@ -844,6 +958,7 @@
   "files": [
    "F1控制台.cmd",
    "pits.json",
+   "run/session_type.txt",
    "地图文件名，默认 索引.md",
    "索引.md"
   ],
@@ -1845,7 +1960,7 @@
  },
  "listen.py": {
   "doc": "Whisper 语音前端：听得准，答案交给 voice.py 的本地规则",
-  "lines": 960,
+  "lines": 973,
   "funcs": [
    {
     "name": "gateway_alive",
@@ -1905,91 +2020,91 @@
    },
    {
     "name": "fix_asr",
-    "line": 319,
+    "line": 332,
     "args": 1,
     "doc": "把识别结果里常见的同音错字纠正掉。返回 (新文本, 是否改过)。",
     "private": false
    },
    {
     "name": "conv_id_now",
-    "line": 328,
+    "line": 341,
     "args": 1,
     "doc": "当前该用哪个会话 id。",
     "private": false
    },
    {
     "name": "ask_gateway",
-    "line": 352,
+    "line": 365,
     "args": 6,
     "doc": "把问题交给网关，顺着 SSE 等回答，返回纯文本（失败返回 None）",
     "private": false
    },
    {
     "name": "_publish_heard",
-    "line": 443,
+    "line": 456,
     "args": 1,
     "doc": "把识别结果写给面板看。",
     "private": true
    },
    {
     "name": "pick_engine",
-    "line": 521,
+    "line": 534,
     "args": 2,
     "doc": "auto：配了云端密钥就用云端，否则本地 SenseVoice，再退 Whisper",
     "private": false
    },
    {
     "name": "import_deps",
-    "line": 542,
+    "line": 555,
     "args": 0,
     "doc": "麦克风 + 数组是硬依赖；识别引擎按需在 Engine 里自己导入",
     "private": false
    },
    {
     "name": "list_devices",
-    "line": 554,
+    "line": 567,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "mic_test",
-    "line": 564,
+    "line": 577,
     "args": 4,
     "doc": "",
     "private": false
    },
    {
     "name": "normalize",
-    "line": 590,
+    "line": 603,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "fix_homophones",
-    "line": 606,
+    "line": 619,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "find_wake",
-    "line": 612,
+    "line": 625,
     "args": 2,
     "doc": "返回 (是否唤醒, 去掉唤醒词后的问题)",
     "private": false
    },
    {
     "name": "beep",
-    "line": 628,
+    "line": 641,
     "args": 2,
     "doc": "按键确认音。你盯着赛道，不看屏幕，靠这一声知道\"它听见我按了\"。",
     "private": false
    },
    {
     "name": "main",
-    "line": 701,
+    "line": 714,
     "args": 0,
     "doc": "",
     "private": false
@@ -1998,12 +2113,12 @@
   "classes": [
    {
     "name": "Engine",
-    "line": 469,
+    "line": 482,
     "methods": 3
    },
    {
     "name": "Turn",
-    "line": 640,
+    "line": 653,
     "methods": 2
    }
   ],
@@ -2118,53 +2233,74 @@
  },
  "mode.py": {
   "doc": "播报模式：什么时候该闭嘴。",
-  "lines": 128,
+  "lines": 193,
   "funcs": [
    {
     "name": "get",
-    "line": 48,
+    "line": 51,
     "args": 0,
     "doc": "当前模式。",
     "private": false
    },
    {
     "name": "set",
-    "line": 62,
+    "line": 65,
     "args": 1,
     "doc": "切模式，并清掉旧标记文件（两种表示方式不并存）。",
     "private": false
    },
    {
     "name": "is_quali",
-    "line": 77,
+    "line": 80,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "muted",
-    "line": 81,
+    "line": 84,
     "args": 1,
     "doc": "这一刻是不是\"全静音\"。保留给旧调用方；新代码用 allows()。",
     "private": false
    },
    {
+    "name": "session_override",
+    "line": 102,
+    "args": 0,
+    "doc": "手动指定的赛段 id；没设或设成 auto 就返回 None。非法值当没设。",
+    "private": false
+   },
+   {
+    "name": "set_session_override",
+    "line": 115,
+    "args": 1,
+    "doc": "手动指定赛段；传 None 表示交回自动识别。",
+    "private": false
+   },
+   {
+    "name": "effective",
+    "line": 128,
+    "args": 1,
+    "doc": "这一刻按哪个赛段判断，以及这个值是哪儿来的。",
+    "private": false
+   },
+   {
     "name": "threshold",
-    "line": 86,
+    "line": 143,
     "args": 1,
     "doc": "这一刻放行到哪一档（低于这个档位的不说）。",
     "private": false
    },
    {
     "name": "allows",
-    "line": 111,
+    "line": 172,
     "args": 2,
     "doc": "这条播报现在能不能说。priority 见上面的 P_KEY / P_TACTIC / P_CHAT。",
     "private": false
    },
    {
     "name": "describe",
-    "line": 116,
+    "line": 177,
     "args": 1,
     "doc": "给人看的一句话（面板上用）。",
     "private": false
@@ -2178,6 +2314,7 @@
   "is_http": false,
   "files": [
    "mute.flag",
+   "session_type.txt",
    "speech_mode.txt"
   ],
   "tables": [],
@@ -2413,7 +2550,7 @@
  },
  "panel.py": {
   "doc": "F1 25 控制台 —— 一个窗口管三样东西。",
-  "lines": 807,
+  "lines": 871,
   "funcs": [
    {
     "name": "newest_log",
@@ -2452,7 +2589,7 @@
    },
    {
     "name": "main",
-    "line": 732,
+    "line": 796,
     "args": 0,
     "doc": "",
     "private": false
@@ -2462,7 +2599,7 @@
    {
     "name": "Panel",
     "line": 104,
-    "methods": 28
+    "methods": 31
    }
   ],
   "imports": [
@@ -3701,7 +3838,7 @@
  },
  "speech.py": {
   "doc": "喇叭的唯一出口：所有 TTS 都从这里走，所以能被\"掐断\"。",
-  "lines": 287,
+  "lines": 300,
   "funcs": [
    {
     "name": "speak",
@@ -3733,49 +3870,49 @@
    },
    {
     "name": "_synth_with_deadline",
-    "line": 143,
+    "line": 156,
     "args": 2,
     "doc": "合成一句，最多等 deadline 秒。超时不杀线程 —— 它合成完会进缓存，下次白捡。",
     "private": true
    },
    {
     "name": "sapi_say",
-    "line": 163,
+    "line": 176,
     "args": 2,
     "doc": "系统语音退路：先落 WAV，把响度提上来，再播（顺便可被 cut() 掐断）。",
     "private": false
    },
    {
     "name": "say_text",
-    "line": 191,
+    "line": 204,
     "args": 3,
     "doc": "念一句话。返回跟 speak() 一样的 (returncode, out, err)。",
     "private": false
    },
    {
     "name": "prewarm",
-    "line": 225,
+    "line": 238,
     "args": 0,
     "doc": "启动时预热一次神经语音。",
     "private": false
    },
    {
     "name": "request_cut",
-    "line": 242,
+    "line": 255,
     "args": 0,
     "doc": "跨进程打断：本进程立刻停，同时写信号让对面也停。",
     "private": false
    },
    {
     "name": "watch",
-    "line": 253,
+    "line": 266,
     "args": 1,
     "doc": "起后台线程盯 cut.flag。",
     "private": false
    },
    {
     "name": "clear_flag",
-    "line": 282,
+    "line": 295,
     "args": 0,
     "doc": "程序启动时清掉上次残留的信号，免得第一句话被误掐。",
     "private": false

@@ -288,19 +288,32 @@ def is_self_echo(text, window=20.0, ratio=0.45):
         cand = []
         with open(SPOKEN_LOG, "r", encoding="utf-8") as f:
             for line in f.readlines()[-40:]:
-                parts = line.rstrip("\n").split("  ", 1)
-                if len(parts) != 2:
+                # 两种格式都要认：
+                #   <epoch 秒>  <HH:MM:SS>  <文本>   ← 2026-11-07 起，speech._log_spoken 写的
+                #   <HH:MM:SS>  <文本>              ← 旧行，还留在同一个文件里没删
+                # 只认旧格式的话，升级之后回声检测会全部失配 ——
+                # 后果是自问自答：播报被麦克风收回去，当成他的提问再问一遍 AI。
+                parts = line.rstrip("\n").split("  ", 2)
+                if len(parts) == 3:
+                    try:
+                        t = float(parts[0])
+                    except ValueError:
+                        continue
+                    body = parts[2]
+                elif len(parts) == 2:
+                    try:
+                        hh, mm, ss = [int(x) for x in parts[0].split(":")]
+                    except ValueError:
+                        continue
+                    t = day_start + hh * 3600 + mm * 60 + ss
+                    body = parts[1]
+                else:
                     continue
-                try:
-                    hh, mm, ss = [int(x) for x in parts[0].split(":")]
-                except ValueError:
-                    continue
-                t = day_start + hh * 3600 + mm * 60 + ss
                 age = now - t
                 if age < 0:
                     age += 86400          # 跨零点
                 if 0 <= age <= window:
-                    cand.append(parts[1].strip())
+                    cand.append(body.strip())
         for c in cand:
             cf = "".join(ch for ch in c if ch.isalnum() or "\u4e00" <= ch <= "\u9fff")
             if len(cf) < 6:

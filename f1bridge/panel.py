@@ -282,6 +282,26 @@ class Panel:
         self._btn(bar, "选说话键", lambda: self.run_cmd("pick-button.cmd"))
         self._btn(bar, "测试按键", lambda: self.run_cmd("test-button.cmd"))
 
+        # ---- 赛段兜底：自动识别不出来时手动指定
+        #
+        # 判断"该不该播报"全靠 sessionTypeId，而它只在 Session 包里。
+        # 刚进赛道还没收到那个包的那几秒它是空的，两道闸门（只播正赛 /
+        # 发车三圈静音）同时失效。与其一律闭嘴（代价是安全车也不说），
+        # 不如让车里的人自己指定 —— 自动读得到时手动值不参与判断，
+        # 所以忘了切回来也不会盖掉真实赛段（练习赛照样闭嘴）。
+        seg = tk.Frame(self.root, bg=UI_BG)
+        seg.pack(fill="x", padx=14, pady=(8, 2))
+        tk.Label(seg, text="赛段", font=("Microsoft YaHei UI", 9),
+                 bg=UI_BG, fg=GREY).pack(side="left", padx=(0, 10))
+        self.seg_btns = {}
+        for text, sid in (("自动", None), ("练习", 3), ("排位", 6), ("正赛", 15)):
+            b = self._btn(seg, text, lambda s=sid: self.on_pick_session(s))
+            self.seg_btns[sid] = b
+        self.lbl_seg = tk.Label(seg, text="", font=("Microsoft YaHei UI", 9),
+                                bg=UI_BG, fg=GREY, anchor="w")
+        self.lbl_seg.pack(side="left", padx=(8, 0))
+        self._refresh_seg_buttons()
+
         # ---- 实时数据
         tele = tk.Frame(self.root, bg=CARD, highlightthickness=1,
                         highlightbackground="#e5e7eb")
@@ -415,6 +435,7 @@ class Panel:
                 mode.describe(self._session_type_id())),
             fg=AMBER if mode.muted(self._session_type_id()) else GREY)
         self._refresh_mute_btn()
+        self._refresh_seg_hint()          # 赛段来源会随"收到 Session 包"变化，得跟着刷
         self.root.after(700, self._tick)
 
     def _set(self, key, ok, text):
@@ -699,6 +720,49 @@ class Panel:
         fg = "#111827" if cur == mode.AUTO else "white"
         try:
             self.btn_mute.configure(text=text, bg=bg, fg=fg)
+        except Exception:
+            pass
+
+    # ---- 赛段：自动 / 练习 / 排位 / 正赛（只在自动读不到时起作用）
+    def on_pick_session(self, sid):
+        if not mode.set_session_override(sid):
+            messagebox.showwarning("改不了", "run 目录写不进去，赛段没存下来。")
+            return
+        self.push_log("赛段：%s" % (
+            "交回自动识别" if sid is None
+            else {3: "练习赛", 6: "排位赛", 15: "正赛"}.get(sid, str(sid))))
+        self._refresh_seg_buttons()
+
+    def _refresh_seg_buttons(self):
+        """高亮当前手动选的那档。"""
+        cur = mode.session_override()
+        for sid, b in self.seg_btns.items():
+            on = (sid == cur)
+            b.configure(bg="#2563eb" if on else "#e5e7eb",
+                        fg="white" if on else "#111827",
+                        activebackground="#1d4ed8" if on else "#d1d5db")
+        self._refresh_seg_hint()
+
+    def _refresh_seg_hint(self):
+        """旁边那行字：现在按哪个赛段判断、这个值打哪来的。
+
+        这行是控制台上最该看的信息 —— 它等于直接回答
+        "播报闸门现在到底有没有在工作"。自动读不到又没手动指定时是红的。
+        """
+        eff, src = mode.effective(self._session_type_id())
+        names = {1: "练习", 2: "练习", 3: "练习", 4: "练习",
+                 5: "排位", 6: "排位", 7: "排位", 8: "排位", 9: "排位",
+                 10: "冲刺排位", 11: "冲刺排位", 12: "冲刺排位",
+                 13: "冲刺排位", 14: "冲刺排位",
+                 15: "正赛", 16: "正赛", 17: "正赛", 18: "计时赛"}
+        if src == "auto":
+            txt, fg = "自动读到：%s" % names.get(eff, eff), GREEN
+        elif src == "manual":
+            txt, fg = "自动读不到，按你指定的：%s" % names.get(eff, eff), AMBER
+        else:
+            txt, fg = "自动读不到，也没指定 → 播报闸门不生效", RED
+        try:
+            self.lbl_seg.configure(text=txt, fg=fg)
         except Exception:
             pass
 
