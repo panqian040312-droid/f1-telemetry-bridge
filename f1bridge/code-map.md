@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-11-18 20:14　文件 56 个　函数 502 个
+生成时间：2026-12-09 21:07　文件 57 个　函数 511 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -11,6 +11,7 @@
 |---|---|---|---|---|
 | `aec_probe.py` | 371 | 回声消除可行性探针 —— 先量数据，再决定要不要工程化。 | — | aec_test.py, mic_check.py |
 | `aec_test.py` | 577 | 回声消除测试台（网页版）—— 点一下按钮，结果直接看。 | aec_probe, listen | — |
+| `ai_direct.py` | 294 | AI 直连网关：替掉 codebuddy CLI 的 serve，直接用访问密钥调模型。 | — | — |
 | `analysis.py` | 835 | 把桥收到的实时数据累积成"圈次日志"，并算出策略结论。 | — | bridge.py, replay.py |
 | `asr_cloud.py` | 199 | 腾讯云「一句话识别」—— 云端 ASR。 | — | listen.py |
 | `asr_test.py` | 348 | 语音测试台（网页版）：按住空格说话，立刻看到它听成了什么。 | listen | — |
@@ -56,7 +57,7 @@
 | `set-port.py` | 165 | 改 F1 25 的 UDP 遥测端口（直接改游戏的配置文件，不用在游戏里一格格按） | — | — |
 | `setup-hooks.py` | 76 | 把 tools/pre-commit 装进 .git/hooks/pre-commit。 | — | — |
 | `speech.py` | 300 | 喇叭的唯一出口：所有 TTS 都从这里走，所以能被"掐断"。 | tts_edge | bridge.py, radio.py, voice.py |
-| `sup.py` | 484 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | — | healthcheck.py, panel.py |
+| `sup.py` | 535 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | — | healthcheck.py, panel.py |
 | `telemetry_view.py` | 241 | telemetry_view —— 生成「单圈逐帧分析」网页（仿 Racenet Detailed Analysis）。 | — | — |
 | `trace.py` | 416 | trace —— 需求 / 代码 / 官方规格 三层双向索引（可倒查）。 | packets | — |
 | `tray.py` | 297 | 系统托盘图标（纯 ctypes 调 Win32，不依赖 pystray / pywin32） | — | bridge.py, panel.py |
@@ -75,6 +76,7 @@
 | `/api/start` | `aec_test.py` |
 | `/api/state` | `aec_test.py` |
 | `/audio/` | `aec_test.py` |
+| `/api/v1/runs` | `ai_direct.py` |
 | `/ask` | `asr_test.py` |
 | `/index.html` | `asr_test.py` |
 | `/recognize` | `asr_test.py` |
@@ -121,6 +123,8 @@
 | `mic_aec.wav` | `aec_test.py` |
 | `mic_raw.wav` | `aec_test.py` |
 | `ref.wav` | `aec_test.py` |
+| `apikey.txt` | `ai_direct.py` |
+| `✗ 缺失，去填 apikey.txt` | `ai_direct.py` |
 | `asr.json` | `asr_cloud.py` |
 | `state.json` | `atomicio.py` |
 | `aligned.json` | `brakemap.py` |
@@ -288,6 +292,14 @@
 - `asr_both()` L145 — 对「原始」和「消回声后」各识别一遍，用来对比 AEC 到底帮了还是拖了。
 - `process()` L173
 - `main()` L549
+
+### `ai_direct.py`
+
+- `log()` L62
+- `read_key()` L66
+- `ask_model()` L80 — 调一次模型，流式累积，返回完整文本。失败抛异常。
+- `selftest()` L247
+- `main()` L265
 
 ### `analysis.py`
 
@@ -748,23 +760,23 @@
 
 ### `sup.py`
 
-- `log()` L93
-- `status()` L98 — 写一行进度给 start-all.cmd 看
-- `port_open()` L107
-- `alive()` L115 — CHILDREN 里这个子进程还活着吗。
-- `wait_port()` L125
-- `daemonize_stdio()` L134 — 后台模式：把自己的输出改到日志文件，并且**真的把句柄换掉**。
-- `pid_alive()` L154 — Windows 上绝对不能用 os.kill(pid, 0) —— 那个会真的把进程杀掉，
-- `find_first()` L177
-- `open_log()` L184 — 返回打开的文件对象（不是路径！spawn 要拿它当 stdout）
-- `spawn()` L193 — 起一个没有窗口的子进程。
-- `start_gateway()` L223
-- `start_bridge()` L257
-- `start_replaycap()` L271 — 22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。
-- `read_ptt_button()` L286 — ptt.txt 里存着"说话键"是方向盘第几号按钮（wheel.py --pick 写的）。
-- `start_voice()` L301
-- `stop_all()` L340
-- `main()` L380
+- `log()` L120
+- `status()` L125 — 写一行进度给 start-all.cmd 看
+- `port_open()` L134
+- `alive()` L142 — CHILDREN 里这个子进程还活着吗。
+- `wait_port()` L152
+- `daemonize_stdio()` L161 — 后台模式：把自己的输出改到日志文件，并且**真的把句柄换掉**。
+- `pid_alive()` L181 — Windows 上绝对不能用 os.kill(pid, 0) —— 那个会真的把进程杀掉，
+- `find_first()` L204
+- `open_log()` L211 — 返回打开的文件对象（不是路径！spawn 要拿它当 stdout）
+- `spawn()` L220 — 起一个没有窗口的子进程。
+- `start_gateway()` L263
+- `start_bridge()` L308
+- `start_replaycap()` L322 — 22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。
+- `read_ptt_button()` L337 — ptt.txt 里存着"说话键"是方向盘第几号按钮（wheel.py --pick 写的）。
+- `start_voice()` L352
+- `stop_all()` L391
+- `main()` L431
 
 ### `telemetry_view.py`
 

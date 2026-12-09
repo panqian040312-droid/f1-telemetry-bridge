@@ -49,6 +49,25 @@
   ],
   "lines": 577
  },
+ "ai_direct.py": {
+  "funcs": [
+   "_gc",
+   "_worker",
+   "ask_model",
+   "log",
+   "main",
+   "read_key",
+   "selftest"
+  ],
+  "routes": [
+   "/api/v1/runs"
+  ],
+  "files": [
+   "apikey.txt",
+   "✗ 缺失，去填 apikey.txt"
+  ],
+  "lines": 294
+ },
  "analysis.py": {
   "funcs": [
    "_fmt",
@@ -895,6 +914,8 @@
  "sup.py": {
   "funcs": [
    "_gw_roots",
+   "_node_candidates",
+   "_read_api_key",
    "alive",
    "daemonize_stdio",
    "find_first",
@@ -924,7 +945,7 @@
    "停止        双击 stop-all.cmd",
    "收到 stop.flag"
   ],
-  "lines": 484
+  "lines": 535
  },
  "telemetry_view.py": {
   "funcs": [

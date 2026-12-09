@@ -63,6 +63,8 @@ _frames/
 
 # ----- 工作区元数据 -----
 .workbuddy/
+# CodeBuddy CLI 的本地模型配置（含本机路径与密钥占位，只在本机生效）
+.codebuddy/
 .DS_Store
 Thumbs.db
 

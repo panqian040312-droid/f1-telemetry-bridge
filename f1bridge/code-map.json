@@ -198,6 +198,80 @@
   "udp": {},
   "has_main": true
  },
+ "ai_direct.py": {
+  "doc": "AI 直连网关：替掉 codebuddy CLI 的 serve，直接用访问密钥调模型。",
+  "lines": 294,
+  "funcs": [
+   {
+    "name": "log",
+    "line": 62,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "read_key",
+    "line": 66,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "ask_model",
+    "line": 80,
+    "args": 2,
+    "doc": "调一次模型，流式累积，返回完整文本。失败抛异常。",
+    "private": false
+   },
+   {
+    "name": "_worker",
+    "line": 119,
+    "args": 2,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_gc",
+    "line": 146,
+    "args": 0,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "selftest",
+    "line": 247,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 265,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [
+   {
+    "name": "Handler",
+    "line": 153,
+    "methods": 6
+   }
+  ],
+  "imports": [],
+  "routes": [
+   "/api/v1/runs"
+  ],
+  "is_http": true,
+  "files": [
+   "apikey.txt",
+   "✗ 缺失，去填 apikey.txt"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
  "analysis.py": {
   "doc": "把桥收到的实时数据累积成\"圈次日志\"，并算出策略结论。",
   "lines": 835,
@@ -3970,7 +4044,7 @@
  },
  "sup.py": {
   "doc": "后台总管：把三个服务全丢到后台，一个窗口都不留。",
-  "lines": 484,
+  "lines": 535,
   "funcs": [
    {
     "name": "_gw_roots",
@@ -3980,120 +4054,134 @@
     "private": true
    },
    {
+    "name": "_node_candidates",
+    "line": 77,
+    "args": 0,
+    "doc": "node.exe 的候选清单，按可信度排序。",
+    "private": true
+   },
+   {
     "name": "log",
-    "line": 93,
+    "line": 120,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "status",
-    "line": 98,
+    "line": 125,
     "args": 1,
     "doc": "写一行进度给 start-all.cmd 看",
     "private": false
    },
    {
     "name": "port_open",
-    "line": 107,
+    "line": 134,
     "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "alive",
-    "line": 115,
+    "line": 142,
     "args": 1,
     "doc": "CHILDREN 里这个子进程还活着吗。",
     "private": false
    },
    {
     "name": "wait_port",
-    "line": 125,
+    "line": 152,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "daemonize_stdio",
-    "line": 134,
+    "line": 161,
     "args": 1,
     "doc": "后台模式：把自己的输出改到日志文件，并且**真的把句柄换掉**。",
     "private": false
    },
    {
     "name": "pid_alive",
-    "line": 154,
+    "line": 181,
     "args": 1,
     "doc": "Windows 上绝对不能用 os.kill(pid, 0) —— 那个会真的把进程杀掉，",
     "private": false
    },
    {
     "name": "find_first",
-    "line": 177,
+    "line": 204,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "open_log",
-    "line": 184,
+    "line": 211,
     "args": 1,
     "doc": "返回打开的文件对象（不是路径！spawn 要拿它当 stdout）",
     "private": false
    },
    {
     "name": "spawn",
-    "line": 193,
+    "line": 220,
     "args": 4,
     "doc": "起一个没有窗口的子进程。",
     "private": false
    },
    {
+    "name": "_read_api_key",
+    "line": 250,
+    "args": 0,
+    "doc": "",
+    "private": true
+   },
+   {
     "name": "start_gateway",
-    "line": 223,
+    "line": 263,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "start_bridge",
-    "line": 257,
+    "line": 308,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "start_replaycap",
-    "line": 271,
+    "line": 322,
     "args": 0,
     "doc": "22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。",
     "private": false
    },
    {
     "name": "read_ptt_button",
-    "line": 286,
+    "line": 337,
     "args": 0,
     "doc": "ptt.txt 里存着\"说话键\"是方向盘第几号按钮（wheel.py --pick 写的）。",
     "private": false
    },
    {
     "name": "start_voice",
-    "line": 301,
+    "line": 352,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "stop_all",
-    "line": 340,
+    "line": 391,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 380,
+    "line": 431,
     "args": 0,
     "doc": "",
     "private": false

@@ -74,13 +74,40 @@ GW_ENTRY_CANDIDATES = [p for p in
                        [os.getenv("F1_CODEBUDDY_JS", "")]
                        + [os.path.join(r, GW_ENTRY_REL) for r in _gw_roots()]
                        if p]
-NODE_CANDIDATES = [p for p in [
-    shutil.which("node") or "",
-    os.path.expandvars(r"%LOCALAPPDATA%\Programs\nodejs\node.exe"),
-    os.path.expandvars(r"%PROGRAMFILES%\nodejs\node.exe"),
-    os.path.expandvars(r"%USERPROFILE%\.workbuddy\binaries\node\versions\22.22.2-6\node.exe"),
-    os.path.expandvars(r"%USERPROFILE%\.workbuddy\binaries\node\versions\24.19.0\node.exe"),
-] if p]
+def _node_candidates():
+    """node.exe 的候选清单，按可信度排序。
+
+    🔴 2026-12-09 修：原来这里写死了 versions\\22.22.2-6 和 24.19.0 两个目录。
+        换机器后 WorkBuddy 把版本目录改成了 22.23.4-6，独立安装的 Node 在
+        E:\\Programs\\Node.js —— 两处都对不上，于是面板一键启动只报一句
+        「[网关] 找不到 node.exe，跳过」，AI 网关永远起不来（而手点
+        start-serve-f1.cmd 能起来，因为那份脚本写的是 E:\\Programs\\Node.js）。
+
+    现在改成扫目录：WorkBuddy 自带的按版本目录名倒序列出（升级后不用改代码），
+    再并列扫各盘 Programs\\Node.js（两台机器盘符不同，见 memory 的两机并列规则）。
+    """
+    cands = [shutil.which("node") or ""]
+
+    vers = os.path.expandvars(r"%USERPROFILE%\.workbuddy\binaries\node\versions")
+    try:
+        names = sorted(os.listdir(vers), reverse=True)
+    except OSError:
+        names = []
+    for n in names:
+        cands.append(os.path.join(vers, n, "node.exe"))
+
+    for drive in ("C", "D", "E"):
+        cands.append(os.path.join(drive + ":\\", "Programs", "Node.js", "node.exe"))
+
+    cands += [
+        os.path.expandvars(r"%LOCALAPPDATA%\Programs\nodejs\node.exe"),
+        os.path.expandvars(r"%PROGRAMFILES%\nodejs\node.exe"),
+        os.path.expandvars(r"%ProgramFiles(x86)%\nodejs\node.exe"),
+    ]
+    return [p for p in cands if p]
+
+
+NODE_CANDIDATES = _node_candidates()
 
 INHERIT = False        # --console 时把子进程输出接到控制台
 CHILDREN = {}          # name -> Popen
@@ -220,10 +247,45 @@ def spawn(name, cmd, env=None, cwd=None):
 
 # ---------------------------------------------------------------- 三个服务
 
+def _read_api_key():
+    keyfile = os.path.join(HERE, "apikey.txt")
+    if os.path.exists(keyfile):
+        try:
+            with open(keyfile, encoding="utf-8-sig") as f:
+                for line in f:
+                    if line.strip():
+                        return line.strip()
+        except OSError:
+            pass
+    return ""
+
+
 def start_gateway():
     if port_open(GW_PORT):
         log("[网关] :%d 已经在跑，跳过" % GW_PORT)
         return True
+
+    key = _read_api_key()
+
+    # 🔴 2026-12-09 起默认走直连（ai_direct.py），不再靠 CLI 的 serve。
+    # 原因：这个版本的 CLI 只认账号登录态，不认后台签发的访问密钥（ck_ 开头），
+    # 不管怎么配 CODEBUDDY_API_KEY + CODEBUDDY_INTERNET_ENVIRONMENT=internal，
+    # 一律回 "Authentication required. Please use /login"。而同一个密钥直接打
+    # copilot 的 /v2/chat/completions（X-Api-Key 头）是通的，实测 0.6 秒出字。
+    # ai_direct 的接口和 CLI serve 完全一致，语音 / 面板 / chat.py 都不用改。
+    direct = os.path.join(HERE, "ai_direct.py")
+    if key and os.path.exists(direct):
+        if spawn("gateway", [sys.executable, "-u", direct,
+                             "--port", str(GW_PORT)]) is not None:
+            return True
+        log("[网关] 直连网关没起来，退回 CLI 方案")
+
+    if not key:
+        log("[网关] apikey.txt 是空的，跳过（AI 问答不可用）")
+        return False
+
+    # 兜底：CLI 方案。只有以后在 CLI 里 /login 登录过、或者官方修了密钥认证
+    # 才用得上，正常情况走不到这里。
     entry = find_first(GW_ENTRY_CANDIDATES)
     if not entry:
         log("[网关] 找不到 codebuddy 入口，跳过（AI 问答不可用，本地规则照常）")
@@ -233,20 +295,9 @@ def start_gateway():
         log("[网关] 找不到 node.exe，跳过")
         return False
 
-    keyfile = os.path.join(HERE, "apikey.txt")
-    key = ""
-    if os.path.exists(keyfile):
-        with open(keyfile, encoding="utf-8-sig") as f:
-            for line in f:
-                if line.strip():
-                    key = line.strip()
-                    break
-    if not key:
-        log("[网关] apikey.txt 是空的，跳过（AI 问答不可用）")
-        return False
-
     env = dict(os.environ)
     env["CODEBUDDY_API_KEY"] = key
+    env["CODEBUDDY_INTERNET_ENVIRONMENT"] = os.getenv("F1_INTERNET_ENV", "internal")
     env["CODEBUDDY_GATEWAY_PASSWORD"] = GW_PASSWORD
     cmd = [node, entry, "--serve", "--port", str(GW_PORT),
            "--session-id", GW_SESSION, "--model", GW_MODEL,
