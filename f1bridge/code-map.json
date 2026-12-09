@@ -4044,7 +4044,7 @@
  },
  "sup.py": {
   "doc": "后台总管：把三个服务全丢到后台，一个窗口都不留。",
-  "lines": 535,
+  "lines": 541,
   "funcs": [
    {
     "name": "_gw_roots",
@@ -4153,35 +4153,35 @@
    },
    {
     "name": "start_replaycap",
-    "line": 322,
+    "line": 328,
     "args": 0,
     "doc": "22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。",
     "private": false
    },
    {
     "name": "read_ptt_button",
-    "line": 337,
+    "line": 343,
     "args": 0,
     "doc": "ptt.txt 里存着\"说话键\"是方向盘第几号按钮（wheel.py --pick 写的）。",
     "private": false
    },
    {
     "name": "start_voice",
-    "line": 352,
+    "line": 358,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "stop_all",
-    "line": 391,
+    "line": 397,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 431,
+    "line": 437,
     "args": 0,
     "doc": "",
     "private": false

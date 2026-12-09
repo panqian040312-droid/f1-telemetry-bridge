@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-09 21:07　文件 57 个　函数 511 个
+生成时间：2026-12-09 22:22　文件 57 个　函数 511 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -57,7 +57,7 @@
 | `set-port.py` | 165 | 改 F1 25 的 UDP 遥测端口（直接改游戏的配置文件，不用在游戏里一格格按） | — | — |
 | `setup-hooks.py` | 76 | 把 tools/pre-commit 装进 .git/hooks/pre-commit。 | — | — |
 | `speech.py` | 300 | 喇叭的唯一出口：所有 TTS 都从这里走，所以能被"掐断"。 | tts_edge | bridge.py, radio.py, voice.py |
-| `sup.py` | 535 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | — | healthcheck.py, panel.py |
+| `sup.py` | 541 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | — | healthcheck.py, panel.py |
 | `telemetry_view.py` | 241 | telemetry_view —— 生成「单圈逐帧分析」网页（仿 Racenet Detailed Analysis）。 | — | — |
 | `trace.py` | 416 | trace —— 需求 / 代码 / 官方规格 三层双向索引（可倒查）。 | packets | — |
 | `tray.py` | 297 | 系统托盘图标（纯 ctypes 调 Win32，不依赖 pystray / pywin32） | — | bridge.py, panel.py |
@@ -772,11 +772,11 @@
 - `spawn()` L220 — 起一个没有窗口的子进程。
 - `start_gateway()` L263
 - `start_bridge()` L308
-- `start_replaycap()` L322 — 22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。
-- `read_ptt_button()` L337 — ptt.txt 里存着"说话键"是方向盘第几号按钮（wheel.py --pick 写的）。
-- `start_voice()` L352
-- `stop_all()` L391
-- `main()` L431
+- `start_replaycap()` L328 — 22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。
+- `read_ptt_button()` L343 — ptt.txt 里存着"说话键"是方向盘第几号按钮（wheel.py --pick 写的）。
+- `start_voice()` L358
+- `stop_all()` L397
+- `main()` L437
 
 ### `telemetry_view.py`
 

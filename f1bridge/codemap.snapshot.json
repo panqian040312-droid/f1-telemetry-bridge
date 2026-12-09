@@ -945,7 +945,7 @@
    "停止        双击 stop-all.cmd",
    "收到 stop.flag"
   ],
-  "lines": 535
+  "lines": 541
  },
  "telemetry_view.py": {
   "funcs": [

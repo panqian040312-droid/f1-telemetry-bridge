@@ -311,12 +311,18 @@ def start_bridge():
         return True
     # 不再加 --tray：界面已经由 panel.py 统一管，多一个托盘图标只是干扰。
     # 输出由 spawn() 重定向到 logs/bridge_*.log。
-    # 一次转发两份：22027 给 MOZA（方向盘力反馈），20778 给 22 车格录制。
-    # 注意 --forward 是 action="append"，写了就不再用默认的 22027，所以两个都要显式列出。
+    # 🔴 2026-12-09 改：MOZA 目前放在前置（游戏 → 22028 MOZA → 转发 20777 → 桥）。
+    # 桥就只负责收 20777、再转一份 20778 给车格录制；千万不能再往 MOZA 的端口转发，
+    # 否则 MOZA→桥→MOZA 绕成环，转速灯会抖、CPU 也白烧。
+    # 想回到「桥在前」（游戏 → 20777 桥 → 转发 MOZA），设环境变量 F1_MOZA_PORT=22028，
+    # 桥会自动多一档转发，游戏端口也要改回 20777。
+    fwd = ["--forward", "127.0.0.1:%d" % GRID_PORT]
+    moza = os.getenv("F1_MOZA_PORT", "").strip()
+    if moza.isdigit():
+        fwd = ["--forward", "127.0.0.1:" + moza] + fwd
+        log("[桥] 另外往 MOZA 转发一份 → 127.0.0.1:%s" % moza)
     return spawn("bridge", [sys.executable, os.path.join(HERE, "bridge.py"),
-                            "--voice", "--record",
-                            "--forward", "127.0.0.1:22027",
-                            "--forward", "127.0.0.1:%d" % GRID_PORT]) is not None
+                            "--voice", "--record"] + fwd) is not None
 
 
 def start_replaycap():
