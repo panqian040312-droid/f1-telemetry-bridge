@@ -1,4 +1,50 @@
 {
+ "_tmp_ers.py": {
+  "doc": "临时：从 raw 包重建每圈的 ERS 电量曲线。",
+  "lines": 103,
+  "funcs": [
+   {
+    "name": "main",
+    "line": 19,
+    "args": 1,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [
+   "packets"
+  ],
+  "routes": [],
+  "is_http": false,
+  "files": [],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "_tmp_lap_from_raw.py": {
+  "doc": "临时：从 raw 原始包里按游戏给的 lastLapTimeMs 重建圈速。",
+  "lines": 70,
+  "funcs": [
+   {
+    "name": "main",
+    "line": 18,
+    "args": 1,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [
+   "packets"
+  ],
+  "routes": [],
+  "is_http": false,
+  "files": [],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
  "aec_probe.py": {
   "doc": "回声消除可行性探针 —— 先量数据，再决定要不要工程化。",
   "lines": 371,
@@ -1775,39 +1821,39 @@
  },
  "garage.py": {
   "doc": "车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步",
-  "lines": 435,
+  "lines": 462,
   "funcs": [
    {
     "name": "track_name",
-    "line": 43,
+    "line": 70,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "fmt",
-    "line": 49,
+    "line": 76,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "list_tracks",
-    "line": 340,
+    "line": 367,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "track_report",
-    "line": 355,
+    "line": 382,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 403,
+    "line": 430,
     "args": 0,
     "doc": "",
     "private": false
@@ -1816,7 +1862,7 @@
   "classes": [
    {
     "name": "Garage",
-    "line": 101,
+    "line": 128,
     "methods": 8
    }
   ],

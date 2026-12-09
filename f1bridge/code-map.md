@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-09 22:22　文件 57 个　函数 511 个
+生成时间：2026-12-09 23:59　文件 59 个　函数 513 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -9,6 +9,8 @@
 
 | 文件 | 行数 | 职责（模块 docstring 首行） | 依赖谁 | 被谁依赖 |
 |---|---|---|---|---|
+| `_tmp_ers.py` | 103 | 临时：从 raw 包重建每圈的 ERS 电量曲线。 | packets | — |
+| `_tmp_lap_from_raw.py` | 70 | 临时：从 raw 原始包里按游戏给的 lastLapTimeMs 重建圈速。 | packets | — |
 | `aec_probe.py` | 371 | 回声消除可行性探针 —— 先量数据，再决定要不要工程化。 | — | aec_test.py, mic_check.py |
 | `aec_test.py` | 577 | 回声消除测试台（网页版）—— 点一下按钮，结果直接看。 | aec_probe, listen | — |
 | `ai_direct.py` | 294 | AI 直连网关：替掉 codebuddy CLI 的 serve，直接用访问密钥调模型。 | — | — |
@@ -30,14 +32,14 @@
 | `drive.py` | 357 | 逐帧跑法分析：锁死、跑出赛道、逐圈速度对比 | — | — |
 | `driving.py` | 82 | 一圈的驾驶操作账本：用来回答"这圈为什么慢"。 | — | bridge.py |
 | `fitpage.py` | 137 | fitpage —— 给已生成好的 HTML 注入「适应屏幕 / 实际大小」两档。 | — | — |
-| `garage.py` | 435 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, replay.py |
+| `garage.py` | 462 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, replay.py |
 | `healthcheck.py` | 283 | 启动自检：三条链到底通没通。 | sup, wheel | panel.py, voice.py |
 | `incident.py` | 207 | 异常行为分析：把撞车、冲出去、异常停车这些事件单独拎出来看 | — | — |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
 | `listen.py` | 973 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
-| `packets.py` | 986 | F1 25 UDP 包结构定义与解析 | — | bridge.py, replaycap.py, replayprobe.py, selftest.py, trace.py |
+| `packets.py` | 986 | F1 25 UDP 包结构定义与解析 | — | _tmp_ers.py, _tmp_lap_from_raw.py, bridge.py, replaycap.py, replayprobe.py, selftest.py, trace.py |
 | `panel.py` | 871 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
 | `pitentry.py` | 201 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
 | `practice.py` | 717 | 练习赛三组长距离 → 比赛策略 | atomicio | — |
@@ -267,6 +269,14 @@
 
 ## 六、函数索引
 
+### `_tmp_ers.py`
+
+- `main()` L19
+
+### `_tmp_lap_from_raw.py`
+
+- `main()` L18
+
 ### `aec_probe.py`
 
 - `pick_devices()` L64 — 返回 (loopback 采集对象, 麦克风对象)。找不到就抛异常说清楚。
@@ -468,11 +478,11 @@
 
 ### `garage.py`
 
-- `track_name()` L43
-- `fmt()` L49
-- `list_tracks()` L340
-- `track_report()` L355
-- `main()` L403
+- `track_name()` L70
+- `fmt()` L76
+- `list_tracks()` L367
+- `track_report()` L382
+- `main()` L430
 
 ### `healthcheck.py`
 
