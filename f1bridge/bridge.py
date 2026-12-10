@@ -1579,6 +1579,9 @@ def main():
     ap.add_argument("--forward", action="append", default=None,
                     help="转发目标 ip:port，可重复。默认 127.0.0.1:22027（本机 MOZA Pit House 的 F1 25 端口）")
     ap.add_argument("--no-forward", action="store_true")
+    ap.add_argument("--broadcast", action="store_true",
+                    help="广播模式：游戏 broadcast=true 时用。开 SO_REUSEADDR 让多个程序"
+                         "（桥 + MOZA）共享同一端口各自收包，不再串联转发")
     ap.add_argument("--http", type=int, default=8765)
     ap.add_argument("--voice", action="store_true", help="开启语音播报（Windows 自带语音）")
     ap.add_argument("--no-radio-gate", action="store_true",
@@ -1675,7 +1678,17 @@ def main():
         print("  ⚠ 车库打不开，本次不保存历史：%s" % str(e)[:100])
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    # 故意不设 SO_REUSEADDR：端口被占用时直接报错，而不是悄悄抢别人的数据
+    # 故意不设 SO_REUSEADDR：端口被占用时直接报错，而不是悄悄抢别人的数据。
+    # 🔴 2026-12-10（broadcast-mode 分支）：例外是「游戏 UDP 广播」模式 ——
+    #    MOZA 和桥要同时绑 20777 各自收包，Windows 下必须先开 SO_REUSEADDR，
+    #    否则第二个绑定直接失败。广播包分发给所有绑定者，两边都能收到；
+    #    单播模式下共享会抢包，所以只由 --broadcast 显式打开。
+    if getattr(args, "broadcast", False):
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            print("  广播模式        SO_REUSEADDR 已开（与 MOZA 共享监听端口）")
+        except OSError as e:
+            warn("设 SO_REUSEADDR 失败：%s" % e)
     # 🔴 2026-11-06（改进表 P1-4）：接收缓冲。Windows 默认约 64 KB，全包 260 KB/s
     #    只够 250 ms —— 主线程一卡（写盘、SQLite commit）内核就溢出丢包。
     #    实测 S28 那场丢了 0.36%（1800 / 501103 条），5 个每帧包同步丢，
@@ -1768,6 +1781,29 @@ def main():
 
     stop = threading.Event()
 
+    # 解析队列（2026-12-10）：收包线程只做"转发 + 入队"，解析交给独立线程。
+    # 用户要求："解析可以慢，关键先保证数据链路畅通无阻。"
+    # 队列满时丢解析（记数），转发一条不丢 —— 以前解析和转发同线程，
+    # 解析慢会拖住下一轮 recvfrom，60 Hz 下积压成丢包。
+    PARSE_Q = queue.Queue(maxsize=20000)   # 20000 包 ≈ 22 MB，约 60 秒积压
+
+    def parse_loop():
+        while not stop.is_set():
+            try:
+                data = PARSE_Q.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            if data is None:
+                break
+            try:
+                on_packet(data)
+            except Exception as e:
+                with LOCK:
+                    STATE["packetErrors"] = STATE.get("packetErrors", 0) + 1
+                    nerr = STATE["packetErrors"]
+                if nerr <= 5:
+                    warn("处理包出错（已跳过，继续收）：%s" % str(e)[:120])
+
     def recv_loop():
         while not stop.is_set():
             try:
@@ -1781,15 +1817,12 @@ def main():
                         STATE["forwarded"] += 1
                 except OSError as e:
                     warn("转发到 %s:%d 失败: %s" % (t[0], t[1], e))
-            # 单个包解析出错不能让它把整条收包线程搞死（2026-10-18 踩过一次）
+            # 解析入队即返回，不阻塞下一轮收包；队列满了丢解析保转发
             try:
-                on_packet(data)
-            except Exception as e:
+                PARSE_Q.put_nowait(data)
+            except queue.Full:
                 with LOCK:
-                    STATE["packetErrors"] = STATE.get("packetErrors", 0) + 1
-                    nerr = STATE["packetErrors"]
-                if nerr <= 5:
-                    warn("处理包出错（已跳过，继续收）：%s" % str(e)[:120])
+                    STATE["parseDropped"] = STATE.get("parseDropped", 0) + 1
 
     def cleanup():
         stop.set()
@@ -1827,6 +1860,7 @@ def main():
             pass
 
     if args.tray:
+        threading.Thread(target=parse_loop, daemon=True).start()
         threading.Thread(target=recv_loop, daemon=True).start()
         try:
             run_tray(args)
@@ -1843,6 +1877,7 @@ def main():
         return 0
 
     try:
+        threading.Thread(target=parse_loop, daemon=True).start()
         recv_loop()
     except KeyboardInterrupt:
         print("\n已停止。")
