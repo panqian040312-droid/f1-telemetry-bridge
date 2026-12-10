@@ -317,12 +317,20 @@ def start_bridge():
     # 想回到「桥在前」（游戏 → 20777 桥 → 转发 MOZA），设环境变量 F1_MOZA_PORT=22028，
     # 桥会自动多一档转发，游戏端口也要改回 20777。
     fwd = ["--forward", "127.0.0.1:%d" % GRID_PORT]
-    moza = os.getenv("F1_MOZA_PORT", "").strip()
-    if moza.isdigit():
-        fwd = ["--forward", "127.0.0.1:" + moza] + fwd
-        log("[桥] 另外往 MOZA 转发一份 → 127.0.0.1:%s" % moza)
+    extra = []
+    # 🔴 2026-12-10（broadcast-mode 分支）：广播优先。
+    #    游戏 broadcast=true 时，MOZA 和桥各自绑 20777 收广播，桥不用转发给 MOZA；
+    #    设 F1_BROADCAST=1 启用。这时绝不能再往 MOZA 转发 —— 否则它收到两份包。
+    if os.getenv("F1_BROADCAST", "").strip().lower() in ("1", "true", "yes", "on"):
+        extra.append("--broadcast")
+        log("[桥] 广播模式：与 MOZA 共享 20777，不再额外转发给 MOZA")
+    else:
+        moza = os.getenv("F1_MOZA_PORT", "").strip()
+        if moza.isdigit():
+            fwd = ["--forward", "127.0.0.1:" + moza] + fwd
+            log("[桥] 另外往 MOZA 转发一份 → 127.0.0.1:%s" % moza)
     return spawn("bridge", [sys.executable, os.path.join(HERE, "bridge.py"),
-                            "--voice", "--record"] + fwd) is not None
+                            "--voice", "--record"] + extra + fwd) is not None
 
 
 def start_replaycap():
