@@ -1803,6 +1803,11 @@ def main():
                     nerr = STATE["packetErrors"]
                 if nerr <= 5:
                     warn("处理包出错（已跳过，继续收）：%s" % str(e)[:120])
+            # 🔴 2026-12-10：主动让出 GIL。解析线程和收包线程共享同一把 GIL，
+            #    连续解析会让收包线程拿不到 CPU，实测造成 184 次 0.05–1.2 秒的断流
+            #    （广播模式下收到 60 Hz，但平均只有 15.5 Hz）。每次让 0.5 ms，
+            #    对解析毫无影响（它本来就"可以慢"），但收包能立刻回来。
+            time.sleep(0.0005)
 
     def recv_loop():
         while not stop.is_set():
