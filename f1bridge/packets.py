@@ -49,7 +49,12 @@ CAR_TELEM = struct.Struct("<HfffBbHBBH4H4B4BH4f4B")
 LAP_DATA = struct.Struct("<IIHBHBHBHB3f15BHHBfB")
 
 # 单车 CarStatusData 55 字节
-CAR_STATUS = struct.Struct("<5B3f2HBHB3Bb3fB3fB")
+# 🔴 2026-12-10（ERS 交接单）：原来写成 "<5B3f2HBHB3Bb3fB3fB"，
+#    m_drsAllowed 和 m_drsActivationDistance 的类型是**反的**（官方是 uint8 再 uint16）。
+#    两者加起来都是 3 字节，所以总长和后面所有字段的偏移碰巧没变，ERS 三个量一直读得对；
+#    但 drsAllowed 被当成 uint16 读 = drsAllowed + 高字节<<8，DRS 距离非零时它就恒为 True。
+#    下面按官方规格（references/规格纯文本-可搜索.txt:1495 起）逐字段对齐。
+CAR_STATUS = struct.Struct("<5B3f2HBBH3Bb3fB3fB")
 
 # 单车 CarDamageData 46 字节
 CAR_DAMAGE = struct.Struct("<4f4B4B4B18B")
@@ -368,6 +373,8 @@ def parse_car_status(data, player_idx):
                             if v[19] > 0 else 0.0),
         "ersCapAssumed": True,          # True = 百分比是按 4 MJ 假设算的，不是实测容量
         "ersDeployMode": _enum(ERS_MODE, v[20]),
+        # 原始 id 也留着：ers.py 的快照要按 id 比较模式，按字符串比会在改名后崩
+        "ersDeployModeId": v[20],
         "ersHarvestedThisLapMgukJ": round(v[21], 1),
         "ersHarvestedThisLapMguhJ": round(v[22], 1),
         "ersDeployedThisLapJ": round(v[23], 1),

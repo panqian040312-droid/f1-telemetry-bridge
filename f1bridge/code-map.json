@@ -1,50 +1,4 @@
 {
- "_tmp_ers.py": {
-  "doc": "临时：从 raw 包重建每圈的 ERS 电量曲线。",
-  "lines": 103,
-  "funcs": [
-   {
-    "name": "main",
-    "line": 19,
-    "args": 1,
-    "doc": "",
-    "private": false
-   }
-  ],
-  "classes": [],
-  "imports": [
-   "packets"
-  ],
-  "routes": [],
-  "is_http": false,
-  "files": [],
-  "tables": [],
-  "udp": {},
-  "has_main": true
- },
- "_tmp_lap_from_raw.py": {
-  "doc": "临时：从 raw 原始包里按游戏给的 lastLapTimeMs 重建圈速。",
-  "lines": 70,
-  "funcs": [
-   {
-    "name": "main",
-    "line": 18,
-    "args": 1,
-    "doc": "",
-    "private": false
-   }
-  ],
-  "classes": [],
-  "imports": [
-   "packets"
-  ],
-  "routes": [],
-  "is_http": false,
-  "files": [],
-  "tables": [],
-  "udp": {},
-  "has_main": true
- },
  "aec_probe.py": {
   "doc": "回声消除可行性探针 —— 先量数据，再决定要不要工程化。",
   "lines": 371,
@@ -320,7 +274,7 @@
  },
  "analysis.py": {
   "doc": "把桥收到的实时数据累积成\"圈次日志\"，并算出策略结论。",
-  "lines": 835,
+  "lines": 851,
   "funcs": [
    {
     "name": "_fmt",
@@ -535,6 +489,131 @@
   "udp": {},
   "has_main": true
  },
+ "autofit.py": {
+  "doc": "自动对齐：把官方 gates 中心线贴到卫星图的路网上，网格搜索最优经纬度+缩放。",
+  "lines": 129,
+  "funcs": [
+   {
+    "name": "build_base",
+    "line": 26,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "build_dist",
+    "line": 45,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "load_gates",
+    "line": 57,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "project",
+    "line": 63,
+    "args": 7,
+    "doc": "游戏坐标 → 瓦片像素坐标。",
+    "private": false
+   },
+   {
+    "name": "score",
+    "line": 79,
+    "args": 5,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "search",
+    "line": 86,
+    "args": 4,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 113,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "align_31.json",
+   "spline_31.json"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "autofit2.py": {
+  "doc": "用 OSM 路网做配准：把官方 gates 拟合到道路网络上。",
+  "lines": 130,
+  "funcs": [
+   {
+    "name": "deg2px",
+    "line": 28,
+    "args": 2,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "build_road_mask",
+    "line": 35,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "load_gates",
+    "line": 55,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "project",
+    "line": 68,
+    "args": 8,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "score",
+    "line": 85,
+    "args": 3,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 92,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "align_31.json",
+   "spline_31.json"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
  "brakemap.py": {
   "doc": "把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。",
   "lines": 207,
@@ -582,7 +661,7 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 1886,
+  "lines": 1974,
   "funcs": [
    {
     "name": "_store_tables",
@@ -676,127 +755,134 @@
     "private": false
    },
    {
+    "name": "lap_log",
+    "line": 808,
+    "args": 2,
+    "doc": "每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。",
+    "private": false
+   },
+   {
     "name": "_raw_put",
-    "line": 996,
+    "line": 1032,
     "args": 1,
     "doc": "原始包入队。收包线程只做这一件事，真正的写盘在 _raw_writer 里。",
     "private": true
    },
    {
     "name": "_garage_sync",
-    "line": 1016,
+    "line": 1052,
     "args": 1,
     "doc": "把新完成的圈写进车库数据库（长期保存，按赛道归档）",
     "private": true
    },
    {
     "name": "_on_penalty",
-    "line": 1042,
+    "line": 1078,
     "args": 1,
     "doc": "罚单落库。**全场都记**，不靠 parsed[\"player\"] 过滤 ——",
     "private": true
    },
    {
     "name": "_reject_packet",
-    "line": 1063,
+    "line": 1099,
     "args": 4,
     "doc": "一包不该进当前状态时的统一出口：只计数、只告警，一个字段都不写。",
     "private": true
    },
    {
     "name": "_update_live",
-    "line": 1096,
+    "line": 1132,
     "args": 1,
     "doc": "把这一包的实时字段并进 LIVE —— 策略判据读的就是它。",
     "private": true
    },
    {
     "name": "_reset_lost",
-    "line": 1136,
+    "line": 1172,
     "args": 0,
     "doc": "场次变了 / 倒带之后重新学步长。倒带会让帧号倒退，旧基准必须作废。",
     "private": true
    },
    {
     "name": "_track_lost",
-    "line": 1141,
+    "line": 1177,
     "args": 3,
     "doc": "按帧号差判断这一包之前丢了几条。返回新丢的条数，0 = 没丢。",
     "private": true
    },
    {
     "name": "on_packet",
-    "line": 1190,
+    "line": 1226,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "snapshot",
-    "line": 1307,
+    "line": 1343,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "run_http",
-    "line": 1446,
+    "line": 1482,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dump_loop",
-    "line": 1454,
+    "line": 1490,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "game_udp_settings",
-    "line": 1482,
+    "line": 1518,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 1515,
+    "line": 1551,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 1527,
+    "line": 1563,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 1536,
+    "line": 1572,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 1575,
+    "line": 1611,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 1854,
+    "line": 1942,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 1866,
+    "line": 1954,
     "args": 0,
     "doc": "",
     "private": true
@@ -810,12 +896,12 @@
    },
    {
     "name": "Recorder",
-    "line": 805,
+    "line": 838,
     "methods": 6
    },
    {
     "name": "Handler",
-    "line": 1393,
+    "line": 1429,
     "methods": 3
    }
   ],
@@ -844,6 +930,7 @@
   "is_http": true,
   "files": [
    "garage.db",
+   "laps.txt",
    "pits.json",
    "warnings.log"
   ],
@@ -956,6 +1043,57 @@
   "files": [
    "spoken.txt"
   ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "calc.py": {
+  "doc": "让模型\"临场算\"——但它只出算式，数字由本地精确求值。",
+  "lines": 205,
+  "funcs": [
+   {
+    "name": "safe_eval",
+    "line": 64,
+    "args": 1,
+    "doc": "只认数字和四则/幂/括号/白名单函数。非法一律抛 ValueError。",
+    "private": false
+   },
+   {
+    "name": "parse_json",
+    "line": 97,
+    "args": 1,
+    "doc": "模型偶尔包 ```json，偶尔前后带废话，尽量捞出来。",
+    "private": false
+   },
+   {
+    "name": "solve",
+    "line": 111,
+    "args": 2,
+    "doc": "问模型 → 拿算式 → 本地算。返回 dict，永不抛异常。",
+    "private": false
+   },
+   {
+    "name": "check",
+    "line": 139,
+    "args": 0,
+    "doc": "求值器自检：不碰网络、不花 token。用实测里模型算错的那几道当靶子。",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 176,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [
+   "ai_direct"
+  ],
+  "routes": [],
+  "is_http": false,
+  "files": [],
   "tables": [],
   "udp": {},
   "has_main": true
@@ -1326,130 +1464,137 @@
  },
  "codemap.py": {
   "doc": "codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。",
-  "lines": 535,
+  "lines": 643,
   "funcs": [
    {
     "name": "_docline",
-    "line": 40,
+    "line": 79,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_strings",
-    "line": 45,
+    "line": 84,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_local_imports",
-    "line": 50,
+    "line": 89,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "_udp_tables",
-    "line": 65,
+    "line": 104,
     "args": 1,
     "doc": "抓形如 KNOWN_SIZES / PACKET_NAMES 的「整数键 → 整数」常量表。",
     "private": true
    },
    {
     "name": "_is_http",
-    "line": 83,
+    "line": 122,
     "args": 1,
     "doc": "结构判断：有继承自 *RequestHandler 的类，或有 self.path 访问。",
     "private": true
    },
    {
     "name": "scan_module",
-    "line": 98,
+    "line": 137,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "scan",
-    "line": 142,
+    "line": 181,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "write_maps",
-    "line": 154,
+    "line": 193,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
+    "name": "write_inventory",
+    "line": 285,
+    "args": 2,
+    "doc": "生成 脚本索引.md：按人维护的分组，把文件/行数/职责/跑法列成表。",
+    "private": false
+   },
+   {
     "name": "snapshot_of",
-    "line": 246,
+    "line": 349,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "load_snapshot",
-    "line": 255,
+    "line": 358,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "diff",
-    "line": 265,
+    "line": 368,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "impact",
-    "line": 281,
+    "line": 384,
     "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "check",
-    "line": 331,
+    "line": 434,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "record",
-    "line": 389,
+    "line": 492,
     "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "selftest",
-    "line": 427,
+    "line": 531,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_reachable",
-    "line": 472,
+    "line": 576,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_find_cycles",
-    "line": 485,
+    "line": 589,
     "args": 1,
     "doc": "import 图里的环。名字统一用不带 .py 的模块名。",
     "private": true
    },
    {
     "name": "main",
-    "line": 498,
+    "line": 602,
     "args": 1,
     "doc": "",
     "private": false
@@ -1476,7 +1621,8 @@
    "txt",
    "wav",
    "变更记录.md",
-   "索引.md"
+   "索引.md",
+   "脚本索引.md"
   ],
   "tables": [],
   "udp": {},
@@ -1776,6 +1922,115 @@
   "tables": [],
   "udp": {},
   "has_main": false
+ },
+ "ers.py": {
+  "doc": "ERS 口径与能量账的**唯一实现**。所有工具都从这里取数，不要再各自 unpack 包 7。",
+  "lines": 402,
+  "funcs": [
+   {
+    "name": "snapshot_from_raw",
+    "line": 76,
+    "args": 2,
+    "doc": "从一条完整的包 7 负载里取 ERS 快照。返回 (字段元组) 或 None。",
+    "private": false
+   },
+   {
+    "name": "snapshot_from_parsed",
+    "line": 92,
+    "args": 1,
+    "doc": "从 packets.parse_car_status() 的 dict 里取同一份快照（在线链路用这个）。",
+    "private": false
+   },
+   {
+    "name": "percent",
+    "line": 103,
+    "args": 1,
+    "doc": "电量百分比。分母是实测容量 4 MJ，不是假设值。",
+    "private": false
+   },
+   {
+    "name": "read_raw",
+    "line": 232,
+    "args": 2,
+    "doc": "读 raw 存档（可传多份，按先后拼成一整场），返回 (Book, 圈号查表)。",
+    "private": false
+   },
+   {
+    "name": "rows",
+    "line": 278,
+    "args": 3,
+    "doc": "把 Book 里的段转成给人看的行（字典列表）。",
+    "private": false
+   },
+   {
+    "name": "self_check",
+    "line": 309,
+    "args": 0,
+    "doc": "不碰存档、不碰网络的自检。改 packets.py / 本文件的偏移表之后必须跑。",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 346,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [
+   {
+    "name": "Book",
+    "line": 110,
+    "methods": 7
+   }
+  ],
+  "imports": [
+   "packets",
+   "rawread"
+  ],
+  "routes": [],
+  "is_http": false,
+  "files": [],
+  "tables": [],
+  "udp": {
+   "ERS_MODE": {}
+  },
+  "has_main": true
+ },
+ "ers_map.py": {
+  "doc": "把拉斯维加斯一圈的遥测轨迹画成赛道图，标出 ERS 该放/该收的区段。",
+  "lines": 150,
+  "funcs": [
+   {
+    "name": "pick_lap",
+    "line": 29,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "col_for",
+    "line": 57,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "build",
+    "line": 70,
+    "args": 1,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [],
+  "tables": [],
+  "udp": {},
+  "has_main": true
  },
  "fitpage.py": {
   "doc": "fitpage —— 给已生成好的 HTML 注入「适应屏幕 / 实际大小」两档。",
@@ -2267,6 +2522,193 @@
   "udp": {},
   "has_main": true
  },
+ "lv_clean.py": {
+  "doc": "拉斯维加斯赛道纯几何图（不依赖卫星底图）。",
+  "lines": 182,
+  "funcs": [
+   {
+    "name": "load_main_gates",
+    "line": 15,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "load_lap",
+    "line": 29,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 61,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "spline_31.json"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "lv_gates.py": {
+  "doc": "拉斯维加斯赛道图 —— 官方 gates 中心线 + 遥测速度着色 + 卫星底图。",
+  "lines": 226,
+  "funcs": [
+   {
+    "name": "deg2px",
+    "line": 33,
+    "args": 2,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "game2px",
+    "line": 43,
+    "args": 4,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "load_gates",
+    "line": 54,
+    "args": 0,
+    "doc": "赛道中心线（由左右边界取中点算出），不是车手的行车线。",
+    "private": false
+   },
+   {
+    "name": "load_lap",
+    "line": 73,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 109,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "align_31.json",
+   "gates_centerline.json"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "lv_lap_html.py": {
+  "doc": "拉斯维加斯圈速复盘 HTML：卫星瓦片 + 遥测轨迹叠加（照 brake-map.html 的做法）。",
+  "lines": 186,
+  "funcs": [
+   {
+    "name": "deg2px",
+    "line": 25,
+    "args": 2,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "load_lap",
+    "line": 32,
+    "args": 2,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 67,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "lv_sat.py": {
+  "doc": "把遥测轨迹叠到拉斯维加斯卫星底图上。",
+  "lines": 144,
+  "funcs": [
+   {
+    "name": "deg2px",
+    "line": 28,
+    "args": 2,
+    "doc": "经纬度 → 底图像素坐标（Web Mercator）。",
+    "private": false
+   },
+   {
+    "name": "pick_lap",
+    "line": 36,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "build",
+    "line": 65,
+    "args": 1,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "lv_shape.py": {
+  "doc": "拉斯维加斯赛道形状图（无底图，坐标来自遥测，形状精确）+ 分段速度着色。",
+  "lines": 127,
+  "funcs": [
+   {
+    "name": "load",
+    "line": 11,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 41,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
  "mic_check.py": {
   "doc": "麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。",
   "lines": 691,
@@ -2443,179 +2885,179 @@
  },
  "packets.py": {
   "doc": "F1 25 UDP 包结构定义与解析",
-  "lines": 986,
+  "lines": 993,
   "funcs": [
    {
     "name": "_enum",
-    "line": 125,
+    "line": 130,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "ms_to_time",
-    "line": 131,
+    "line": 136,
     "args": 1,
     "doc": "毫秒 -> 可读圈速；0 或无效返回 None",
     "private": false
    },
    {
     "name": "sector_to_ms",
-    "line": 140,
+    "line": 145,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_header",
-    "line": 148,
+    "line": 153,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_session",
-    "line": 160,
+    "line": 165,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_lap_data",
-    "line": 270,
+    "line": 275,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_telemetry",
-    "line": 311,
+    "line": 316,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_status",
-    "line": 334,
+    "line": 339,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_damage",
-    "line": 377,
+    "line": 384,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_event",
-    "line": 400,
+    "line": 407,
     "args": 2,
     "doc": "事件包（id=3）：只看两种。",
     "private": false
    },
    {
     "name": "parse_session_history",
-    "line": 467,
+    "line": 474,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_grid_lap",
-    "line": 523,
+    "line": 530,
     "args": 1,
     "doc": "22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。",
     "private": false
    },
    {
     "name": "parse_grid_telemetry",
-    "line": 548,
+    "line": 555,
     "args": 1,
     "doc": "22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。",
     "private": false
    },
    {
     "name": "parse_grid_status",
-    "line": 573,
+    "line": 580,
     "args": 1,
     "doc": "22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。",
     "private": false
    },
    {
     "name": "parse_grid_damage",
-    "line": 588,
+    "line": 595,
     "args": 1,
     "doc": "22 台车的磨损（四轮取最差）。",
     "private": false
    },
    {
     "name": "_setup_plausible",
-    "line": 632,
+    "line": 639,
     "args": 1,
     "doc": "一条调校数据像不像真的。文档算出来是 1129 字节、实测 1133，",
     "private": true
    },
    {
     "name": "parse_car_setups",
-    "line": 649,
+    "line": 656,
     "args": 1,
     "doc": "调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。",
     "private": false
    },
    {
     "name": "parse_final_classification",
-    "line": 701,
+    "line": 708,
     "args": 1,
     "doc": "成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。",
     "private": false
    },
    {
     "name": "parse_tyre_sets",
-    "line": 731,
+    "line": 738,
     "args": 1,
     "doc": "TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。",
     "private": false
    },
    {
     "name": "parse_motion",
-    "line": 765,
+    "line": 772,
     "args": 2,
     "doc": "Motion（包 0）：玩家车的横向/纵向 g 值与姿态。",
     "private": false
    },
    {
     "name": "parse_grid_motion",
-    "line": 788,
+    "line": 795,
     "args": 1,
     "doc": "22 台车的世界坐标 —— 判\"并排、贴身、谁把谁挤出线\"只能靠它。",
     "private": false
    },
    {
     "name": "parse_participants",
-    "line": 811,
+    "line": 818,
     "args": 1,
     "doc": "Participants（包 4）：22 台车是谁。",
     "private": false
    },
    {
     "name": "parse_lap_positions",
-    "line": 841,
+    "line": 848,
     "args": 1,
     "doc": "LapPositions（包 15）：每一圈、每一台车的名次。",
     "private": false
    },
    {
     "name": "parse_motion_ex",
-    "line": 865,
+    "line": 872,
     "args": 1,
     "doc": "Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。",
     "private": false
    },
    {
     "name": "parse_packet",
-    "line": 904,
+    "line": 911,
     "args": 1,
     "doc": "解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。",
     "private": false
@@ -2935,6 +3377,50 @@
   "udp": {},
   "has_main": true
  },
+ "prefetch_tracks.py": {
+  "doc": "一次性把所有赛道的卫星瓦片下到本地，以后谁都不用再联网。",
+  "lines": 122,
+  "funcs": [
+   {
+    "name": "deg2num",
+    "line": 56,
+    "args": 3,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "fetch",
+    "line": 63,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "do_track",
+    "line": 69,
+    "args": 4,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 108,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "meta.json"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
  "quali.py": {
   "doc": "排位赛分析：三节排位跑完，告诉你时间丢在哪一段、哪一圈。",
   "lines": 232,
@@ -3019,7 +3505,7 @@
  },
  "racenet.py": {
   "doc": "Racenet 取数：赛道几何、EA 标准行车线、任意一圈的真实走线。",
-  "lines": 980,
+  "lines": 1025,
   "funcs": [
    {
     "name": "norm_track",
@@ -3043,253 +3529,260 @@
     "private": false
    },
    {
-    "name": "grab_token_from_browser",
+    "name": "_grab_token_via_ws",
     "line": 116,
+    "args": 1,
+    "doc": "不依赖 playwright 的取令牌方式：直连 CDP（websocket-client）。",
+    "private": true
+   },
+   {
+    "name": "grab_token_from_browser",
+    "line": 158,
     "args": 1,
     "doc": "从已登录的 Racenet 页面里把 access_token 抠出来（它在 SignalR 的 URL 参数里）。",
     "private": false
    },
    {
     "name": "dir_of",
-    "line": 137,
+    "line": 182,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "save_json",
-    "line": 143,
+    "line": 188,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "gates_of",
-    "line": 150,
+    "line": 195,
     "args": 1,
     "doc": "取出主赛道（不含维修区）的门，按 id 排序。",
     "private": false
    },
    {
     "name": "gate_offsets",
-    "line": 166,
+    "line": 211,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "ea_line",
-    "line": 171,
+    "line": 216,
     "args": 1,
     "doc": "EA 标准行车线 = 门的位置连起来。",
     "private": false
    },
    {
     "name": "track_edges",
-    "line": 176,
+    "line": 221,
     "args": 1,
     "doc": "左右赛道边缘（用门的位置 + 法线 + 左右限制推出来）。",
     "private": false
    },
    {
     "name": "corners_of",
-    "line": 191,
+    "line": 236,
     "args": 2,
     "doc": "弯角：起点门 + 终点门。接口没给弯名，按顺序编号 T1..Tn。",
     "private": false
    },
    {
     "name": "brake_gate_ids",
-    "line": 215,
+    "line": 260,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "lap_points",
-    "line": 222,
+    "line": 267,
     "args": 1,
     "doc": "把 ghost 的并行数组拼成逐点记录。",
     "private": false
    },
    {
     "name": "_at",
-    "line": 243,
+    "line": 288,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "lap_meta",
-    "line": 247,
+    "line": 292,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "my_ssid",
-    "line": 259,
+    "line": 304,
     "args": 1,
     "doc": "自己的 ssid 与显示名（/api/F125Stats/player 不给 ssid，要从身份接口取）。",
     "private": false
    },
    {
     "name": "my_times",
-    "line": 273,
+    "line": 318,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dist_to_polyline",
-    "line": 283,
+    "line": 328,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "nearest_gate",
-    "line": 299,
+    "line": 344,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "deviation_report",
-    "line": 309,
+    "line": 354,
     "args": 3,
     "doc": "逐弯给出「这一圈离 EA 标准线最远偏了多少米，偏在哪一侧」。",
     "private": false
    },
    {
     "name": "track_metres",
-    "line": 342,
+    "line": 387,
     "args": 1,
     "doc": "每个门对应的沿赛道距离（米）。门是沿赛道顺序排的，累加相邻直线距离即可。",
     "private": false
    },
    {
     "name": "lateral_offsets",
-    "line": 357,
+    "line": 402,
     "args": 3,
     "doc": "把一串 (x, z) 投影到赛道，返回 [(门的 id, 沿赛道米数, 横向偏移)]。",
     "private": false
    },
    {
     "name": "_nearest_idx",
-    "line": 380,
+    "line": 425,
     "args": 2,
     "doc": "pt / poly 都是 (x, z) 元组。",
     "private": true
    },
    {
     "name": "corner_times",
-    "line": 390,
+    "line": 435,
     "args": 3,
     "doc": "每个弯用掉多少秒（按弯起止门对应的采样点时刻相减）。",
     "private": false
    },
    {
     "name": "speed_color",
-    "line": 420,
+    "line": 465,
     "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "poly_d",
-    "line": 430,
+    "line": 475,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "lateral_profile",
-    "line": 437,
+    "line": 482,
     "args": 2,
     "doc": "每个采样点相对 EA 标准线的横向偏移（米，左正右负）+ 沿赛道的进度 0~1。",
     "private": false
    },
    {
     "name": "build_chart",
-    "line": 468,
+    "line": 513,
     "args": 5,
     "doc": "横向偏移曲线：横轴赛道进度，纵轴离标准线左右偏多少米。",
     "private": false
    },
    {
     "name": "build_svg",
-    "line": 521,
+    "line": 566,
     "args": 4,
     "doc": "赛道 + EA 标准线（虚线）+ 若干条实跑线。",
     "private": false
    },
    {
     "name": "_dev_rows_html",
-    "line": 595,
+    "line": 640,
     "args": 1,
     "doc": "离标准线最远的弯：数字 + 一根长度成比例的横条。",
     "private": true
    },
    {
     "name": "_corner_table",
-    "line": 606,
+    "line": 651,
     "args": 3,
     "doc": "逐弯耗时表，返回 (表头, 行)。只有一圈时只列用时。",
     "private": true
    },
    {
     "name": "_lap_rows_html",
-    "line": 630,
+    "line": 675,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_legend_html",
-    "line": 642,
+    "line": 687,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "render",
-    "line": 749,
+    "line": 794,
     "args": 6,
     "doc": "laps: [{\"ssid\",\"ghost\",\"meta\",\"label\",\"color\",\"heat\"}]，按圈速排好序。",
     "private": false
    },
    {
     "name": "_fetch_spline",
-    "line": 792,
+    "line": 837,
     "args": 3,
     "doc": "取赛道几何，落盘，打印一行摘要。返回 (spline, 赛道名)。",
     "private": true
    },
    {
     "name": "_fetch_leaderboard",
-    "line": 811,
+    "line": 856,
     "args": 5,
     "doc": "",
     "private": true
    },
    {
     "name": "_fetch_laps",
-    "line": 825,
+    "line": 870,
     "args": 7,
     "doc": "按 want=[(ssid, 强制标签)] 逐个取 ghost。",
     "private": true
    },
    {
     "name": "_style_laps",
-    "line": 848,
+    "line": 893,
     "args": 1,
     "doc": "自己的圈排最前；配色；只有一圈时用速度着色。",
     "private": true
    },
    {
     "name": "main",
-    "line": 859,
+    "line": 904,
     "args": 0,
     "doc": "",
     "private": false
@@ -3895,7 +4388,7 @@
  },
  "set-port.py": {
   "doc": "改 F1 25 的 UDP 遥测端口（直接改游戏的配置文件，不用在游戏里一格格按）",
-  "lines": 165,
+  "lines": 250,
   "funcs": [
    {
     "name": "find_config",
@@ -3940,8 +4433,22 @@
     "private": false
    },
    {
-    "name": "main",
+    "name": "set_broadcast",
     "line": 144,
+    "args": 2,
+    "doc": "把游戏 XML 里的 <udp broadcast=\"true/false\"> 改掉。",
+    "private": false
+   },
+   {
+    "name": "set_telemetry",
+    "line": 187,
+    "args": 2,
+    "doc": "改 <udp yourTelemetry=\"restricted|public\">。",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 221,
     "args": 0,
     "doc": "",
     "private": false
@@ -4090,144 +4597,158 @@
  },
  "sup.py": {
   "doc": "后台总管：把三个服务全丢到后台，一个窗口都不留。",
-  "lines": 541,
+  "lines": 611,
   "funcs": [
    {
     "name": "_gw_roots",
-    "line": 56,
+    "line": 57,
     "args": 0,
     "doc": "",
     "private": true
    },
    {
     "name": "_node_candidates",
-    "line": 77,
+    "line": 78,
     "args": 0,
     "doc": "node.exe 的候选清单，按可信度排序。",
     "private": true
    },
    {
     "name": "log",
-    "line": 120,
+    "line": 121,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "status",
-    "line": 125,
+    "line": 126,
     "args": 1,
     "doc": "写一行进度给 start-all.cmd 看",
     "private": false
    },
    {
     "name": "port_open",
-    "line": 134,
+    "line": 135,
     "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "alive",
-    "line": 142,
+    "line": 143,
     "args": 1,
     "doc": "CHILDREN 里这个子进程还活着吗。",
     "private": false
    },
    {
     "name": "wait_port",
-    "line": 152,
+    "line": 153,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "daemonize_stdio",
-    "line": 161,
+    "line": 162,
     "args": 1,
     "doc": "后台模式：把自己的输出改到日志文件，并且**真的把句柄换掉**。",
     "private": false
    },
    {
     "name": "pid_alive",
-    "line": 181,
+    "line": 182,
     "args": 1,
     "doc": "Windows 上绝对不能用 os.kill(pid, 0) —— 那个会真的把进程杀掉，",
     "private": false
    },
    {
     "name": "find_first",
-    "line": 204,
+    "line": 205,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "open_log",
-    "line": 211,
+    "line": 212,
     "args": 1,
     "doc": "返回打开的文件对象（不是路径！spawn 要拿它当 stdout）",
     "private": false
    },
    {
     "name": "spawn",
-    "line": 220,
+    "line": 221,
     "args": 4,
     "doc": "起一个没有窗口的子进程。",
     "private": false
    },
    {
     "name": "_read_api_key",
-    "line": 250,
+    "line": 251,
     "args": 0,
     "doc": "",
     "private": true
    },
    {
     "name": "start_gateway",
-    "line": 263,
+    "line": 264,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
+    "name": "game_udp_port",
+    "line": 309,
+    "args": 0,
+    "doc": "读游戏 XML 里的 <udp port=\"...\">，读不到返回 None。",
+    "private": false
+   },
+   {
+    "name": "game_udp_broadcast",
+    "line": 333,
+    "args": 0,
+    "doc": "游戏 XML 里 <udp broadcast=\"true\"> 吗？读不到当 False。",
+    "private": false
+   },
+   {
     "name": "start_bridge",
-    "line": 308,
+    "line": 352,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "start_replaycap",
-    "line": 328,
+    "line": 398,
     "args": 0,
     "doc": "22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。",
     "private": false
    },
    {
     "name": "read_ptt_button",
-    "line": 343,
+    "line": 413,
     "args": 0,
     "doc": "ptt.txt 里存着\"说话键\"是方向盘第几号按钮（wheel.py --pick 写的）。",
     "private": false
    },
    {
     "name": "start_voice",
-    "line": 358,
+    "line": 428,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "stop_all",
-    "line": 397,
+    "line": 467,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 437,
+    "line": 507,
     "args": 0,
     "doc": "",
     "private": false
@@ -4681,6 +5202,21 @@
    "udp-coverage.md",
    "规格纯文本-可搜索.txt"
   ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "verify_ers.py": {
+  "doc": "兼容入口。**口径与实现全部收在 `ers.py`**，这里只做转发，不再重复解析。",
+  "lines": 14,
+  "funcs": [],
+  "classes": [],
+  "imports": [
+   "ers"
+  ],
+  "routes": [],
+  "is_http": false,
+  "files": [],
   "tables": [],
   "udp": {},
   "has_main": true

@@ -113,10 +113,55 @@ def api_get(path: str, token: str, timeout: int = 30):
         return 0, f"{type(e).__name__}: {e}"
 
 
+def _grab_token_via_ws(port: int) -> str:
+    """不依赖 playwright 的取令牌方式：直连 CDP（websocket-client）。
+
+    2026-12-10 加：本机没装 playwright，--from-browser 直接 ModuleNotFoundError。
+    其实只要连上 CDP、让页面刷新一次、再从 performance 资源里正则抠 access_token 就行。
+    注意：Chrome 会拒绝带 Origin 的 WebSocket，必须 suppress_origin=True。
+    """
+    import re as _re
+    import time as _time
+    import json as _json
+    import urllib.request as _req
+    import websocket as _ws
+
+    pages = _json.load(_req.urlopen("http://127.0.0.1:%d/json/list" % port, timeout=5))
+    page = next((p for p in pages if "racenet" in (p.get("url") or "").lower()), None)
+    if not page:
+        raise SystemExit("比特浏览器里没有 Racenet 页面，先打开 racenet.com 并登录")
+    conn = _ws.create_connection(page["webSocketDebuggerUrl"], timeout=30, suppress_origin=True)
+    conn.send(_json.dumps({"id": 1, "method": "Page.reload", "params": {"ignoreCache": True}}))
+    _time.sleep(12)                       # 等 SignalR 重连，令牌才会出现在资源 URL 里
+    expr = ("JSON.stringify([...new Set(performance.getEntriesByType('resource')"
+            ".map(e=>e.name))])")
+    conn.send(_json.dumps({"id": 2, "method": "Runtime.evaluate",
+                           "params": {"expression": expr, "returnByValue": True}}))
+    tok = None
+    while True:
+        msg = _json.loads(conn.recv())
+        if msg.get("id") != 2:
+            continue
+        for u in _json.loads(msg["result"]["result"]["value"]):
+            m = _re.search(r"[?&]access_token=([A-Za-z0-9_\-\.]+)", u)
+            if m:
+                tok = m.group(1)
+        break
+    conn.close()
+    if not tok:
+        raise SystemExit("页面里没找到 access_token，确认 Racenet 是登录状态")
+    TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+    TOKEN_FILE.write_text(tok, encoding="utf-8")
+    return tok
+
+
 def grab_token_from_browser(port: int) -> str:
     """从已登录的 Racenet 页面里把 access_token 抠出来（它在 SignalR 的 URL 参数里）。"""
     import re
-    from playwright.sync_api import sync_playwright
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return _grab_token_via_ws(port)
     with sync_playwright() as p:
         b = p.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
         for ctx in b.contexts:

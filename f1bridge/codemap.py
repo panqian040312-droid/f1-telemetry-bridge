@@ -9,10 +9,11 @@
   python codemap.py --impact coach       查影响面：谁用了它、改了要连带看哪里
   python codemap.py --record "说明"      把本次改动写进 变更记录.md，并更新快照
   python codemap.py --check              体检：语法、循环依赖、没人用的文件、快照是否落后
+  python codemap.py --inventory          生成 脚本索引.md：按用途分组的人眼索引
   python codemap.py --selftest           自检（不碰真实项目）
 
 只读代码，不改任何 .py。唯一会写的文件：code-map.json / code-map.md /
-变更记录.md / codemap.snapshot.json。
+脚本索引.md / 变更记录.md / codemap.snapshot.json。
 """
 from __future__ import annotations
 
@@ -30,10 +31,48 @@ CODE_EXT = (".json", ".txt", ".db", ".flag", ".pid", ".lock", ".wav", ".log", ".
 SQL_RE = re.compile(r"\b(?:CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?|INSERT\s+INTO|UPDATE|FROM)\s+([A-Za-z_]\w*)", re.I)
 # 路由只认「全小写的路径段」，把 /c、/FI 这类误判挡掉
 ROUTE_RE = re.compile(r"^/[a-z][a-z0-9_\-/%.]*$")
+INDEX_MD = "脚本索引.md"
 MAP_JSON = "code-map.json"
 MAP_MD = "code-map.md"
 SNAPSHOT = "codemap.snapshot.json"
 CHANGELOG = "变更记录.md"
+
+
+# 脚本索引的分组。**只在这里维护分组**，表格内容全部由源码读出来。
+# 新文件不加进来就会掉到「未分类」——那是有意的：漏一个立刻看得见。
+CATEGORIES: list[tuple[str, list[str]]] = [
+    ("一、常驻进程（比赛时在跑）", [
+        "bridge.py", "listen.py", "voice.py", "sup.py", "panel.py", "tray.py",
+        "healthcheck.py", "speech.py", "radio.py", "tts_edge.py", "ttslock.py",
+        "mode.py", "wheel.py", "ai_direct.py", "asr_cloud.py",
+    ]),
+    ("二、解析与领域（被常驻进程 import）", [
+        "packets.py", "analysis.py", "coach.py", "context.py", "garage.py",
+        "driving.py", "ers.py", "calc.py", "atomicio.py",
+    ]),
+    ("三、赛后分析 / 复盘工具（人工跑）", [
+        "session_view.py", "telemetry_view.py", "practice.py", "quali.py",
+        "corners.py", "drive.py", "incident.py", "pitentry.py", "racingline.py",
+        "brakemap.py", "ers_map.py", "broadcast_audit.py", "udpcover.py", "trace.py",
+        "replay.py", "replaycap.py", "fitpage.py",
+    ]),
+    ("四、赛道图 / 卫星配准（拉斯维加斯那套）", [
+        "lv_gates.py", "lv_clean.py", "lv_shape.py", "lv_sat.py", "lv_lap_html.py",
+        "autofit.py", "autofit2.py", "prefetch_tracks.py",
+    ]),
+    ("五、数据源与存档", [
+        "racenet.py", "racenet_all.py", "rawdump.py", "rawread.py", "rawprune.py",
+    ]),
+    ("六、项目治理（改完代码要跑的）", [
+        "codemap.py", "lint.py", "check-index.py", "selftest.py", "verify_ers.py",
+        "setup-hooks.py",
+    ]),
+    ("七、开发期测试台 / 探针（跑得少，但留着能复现）", [
+        "aec_probe.py", "aec_test.py", "asr_test.py", "mic_check.py",
+        "replayprobe.py", "chat.py", "desktop_icon.py", "set-port.py",
+        "check-apikey.py",
+    ]),
+]
 
 
 # ---------------------------------------------------------------- 扫描
@@ -243,6 +282,70 @@ def write_maps(root: Path, modules: dict[str, dict]) -> None:
     (root / MAP_MD).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def write_inventory(root: Path, modules: dict[str, dict]) -> None:
+    """生成 脚本索引.md：按人维护的分组，把文件/行数/职责/跑法列成表。
+
+    和其它地图的分工：code-map.md 回答"谁依赖谁"（全量、不分组的机器视图），
+    这份回答"我要找的那件事在哪个文件、怎么跑"（分组的人眼视图）。
+    """
+    used_by: dict[str, list[str]] = {n: [] for n in modules}
+    for name, mod in modules.items():
+        for dep in mod.get("imports", []):
+            if dep + ".py" in used_by:
+                used_by[dep + ".py"].append(name)
+
+    def usage(name: str) -> str:
+        """从模块 docstring 里抠「python xxx.py ...」这类用法；抠不到就标服务/被 import。"""
+        try:
+            src = (root / name).read_text(encoding="utf-8")
+        except OSError:
+            return "—"
+        m = re.search(r"(?:^|\n)\s*python\s+" + re.escape(name) + r"[^\n]*", src)
+        if m:
+            # docstring 里常在命令后接一串说明，用两个以上空格隔开；只留命令本身
+            cmd = re.split(r"\s{2,}", m.group(0).strip())[0]
+            return "`" + re.sub(r"\s{2,}", " ", cmd).strip() + "`"
+        if "__main__" not in src:
+            return "被 import（无命令行）"
+        return "`python %s`（参数不明）" % name
+
+    grouped: dict[str, list[str]] = {}
+    for title, names in CATEGORIES:
+        grouped[title] = [n for n in names if n in modules]
+    covered = {n for names in grouped.values() for n in names}
+    rest = [n for n in modules if n not in covered]
+
+    lines = ["# 脚本索引（自动生成，别手改）", "",
+             "生成时间：%s　文件 %d 个" % (datetime.now().strftime("%Y-%m-%d %H:%M"), len(modules)),
+             "",
+             "> 分组在 `codemap.py` 的 `CATEGORIES` 里维护，表格内容从源码读出来。",
+             "> 新文件不分组就会掉进「未分类」——那是有意的。",
+             "> 依赖关系看 `code-map.md`；为什么这么改看 `索引.md`。", ""]
+
+    for title in list(grouped) + (["八、未分类（新文件或漏登记）"] if rest else []):
+        names = grouped.get(title, rest) if title.startswith("八") else grouped[title]
+        if not names:
+            continue
+        lines += ["## " + title, "",
+                  "| 文件 | 行数 | 职责（docstring 首行） | 跑法 | 被谁 import |",
+                  "|---|---|---|---|---|"]
+        for n in sorted(names):
+            mod = modules[n]
+            if "error" in mod:
+                lines.append("| `%s` | — | **解析失败** | — | — |" % n)
+                continue
+            lines.append("| `%s` | %d | %s | %s | %s |"
+                         % (n, mod["lines"], mod["doc"] or "（没写 docstring）",
+                            usage(n), ", ".join(used_by[n]) or "—"))
+        lines.append("")
+
+    (root / INDEX_MD).write_text("\n".join(lines), encoding="utf-8")
+    print("已生成 %s：%d 个文件，%d 组%s"
+          % (INDEX_MD, sum(len(v) for v in grouped.values()) + len(rest),
+             len([g for g in grouped.values() if g]),
+             ("，%d 个未分类" % len(rest)) if rest else ""))
+
+
 def snapshot_of(modules: dict[str, dict]) -> dict:
     return {name: {
         "funcs": sorted(f["name"] for f in mod.get("funcs", [])),
@@ -416,7 +519,8 @@ def record(root: Path, modules: dict[str, dict], note: str) -> int:
     path.write_text(old.rstrip() + "\n\n" + "\n".join(block), encoding="utf-8")
     (root / SNAPSHOT).write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
     write_maps(root, modules)
-    print(f"已记录到 {CHANGELOG}，并刷新 {MAP_MD} / {SNAPSHOT}")
+    write_inventory(root, modules)
+    print(f"已记录到 {CHANGELOG}，并刷新 {MAP_MD} / {SNAPSHOT} / {INDEX_MD}")
     for line in block:
         if line.startswith("- "):
             print("  " + line)
@@ -501,6 +605,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--impact", metavar="名字", help="查某个文件/函数的影响面")
     ap.add_argument("--record", metavar="说明", help="记录本次改动并更新快照")
     ap.add_argument("--check", action="store_true", help="体检")
+    ap.add_argument("--inventory", action="store_true", help="生成 脚本索引.md（分组的人眼索引）")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args(argv)
 
@@ -519,6 +624,9 @@ def main(argv: list[str] | None = None) -> int:
         return record(root, modules, args.record)
     if args.check:
         return check(root, modules)
+    if args.inventory:
+        write_inventory(root, modules)
+        return 0
 
     write_maps(root, modules)
     (root / SNAPSHOT).write_text(json.dumps(snapshot_of(modules), ensure_ascii=False, indent=1),

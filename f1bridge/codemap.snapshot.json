@@ -1,20 +1,4 @@
 {
- "_tmp_ers.py": {
-  "funcs": [
-   "main"
-  ],
-  "routes": [],
-  "files": [],
-  "lines": 103
- },
- "_tmp_lap_from_raw.py": {
-  "funcs": [
-   "main"
-  ],
-  "routes": [],
-  "files": [],
-  "lines": 70
- },
  "aec_probe.py": {
   "funcs": [
    "capture",
@@ -91,7 +75,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 835
+  "lines": 851
  },
  "asr_cloud.py": {
   "funcs": [
@@ -139,6 +123,39 @@
   ],
   "lines": 90
  },
+ "autofit.py": {
+  "funcs": [
+   "build_base",
+   "build_dist",
+   "load_gates",
+   "main",
+   "project",
+   "score",
+   "search"
+  ],
+  "routes": [],
+  "files": [
+   "align_31.json",
+   "spline_31.json"
+  ],
+  "lines": 129
+ },
+ "autofit2.py": {
+  "funcs": [
+   "build_road_mask",
+   "deg2px",
+   "load_gates",
+   "main",
+   "project",
+   "score"
+  ],
+  "routes": [],
+  "files": [
+   "align_31.json",
+   "spline_31.json"
+  ],
+  "lines": 130
+ },
  "brakemap.py": {
   "funcs": [
    "build",
@@ -175,6 +192,7 @@
    "dump_loop",
    "game_running",
    "game_udp_settings",
+   "lap_log",
    "main",
    "on_packet",
    "pit_approach",
@@ -197,10 +215,11 @@
   ],
   "files": [
    "garage.db",
+   "laps.txt",
    "pits.json",
    "warnings.log"
   ],
-  "lines": 1886
+  "lines": 1974
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -223,6 +242,18 @@
    "spoken.txt"
   ],
   "lines": 420
+ },
+ "calc.py": {
+  "funcs": [
+   "check",
+   "main",
+   "parse_json",
+   "safe_eval",
+   "solve"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 205
  },
  "chat.py": {
   "funcs": [
@@ -323,6 +354,7 @@
    "scan_module",
    "selftest",
    "snapshot_of",
+   "write_inventory",
    "write_maps"
   ],
   "routes": [
@@ -343,9 +375,10 @@
    "txt",
    "wav",
    "变更记录.md",
-   "索引.md"
+   "索引.md",
+   "脚本索引.md"
   ],
-  "lines": 535
+  "lines": 643
  },
  "context.py": {
   "funcs": [
@@ -415,6 +448,30 @@
   "routes": [],
   "files": [],
   "lines": 82
+ },
+ "ers.py": {
+  "funcs": [
+   "main",
+   "percent",
+   "read_raw",
+   "rows",
+   "self_check",
+   "snapshot_from_parsed",
+   "snapshot_from_raw"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 402
+ },
+ "ers_map.py": {
+  "funcs": [
+   "build",
+   "col_for",
+   "pick_lap"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 150
  },
  "fitpage.py": {
   "funcs": [
@@ -525,6 +582,62 @@
   ],
   "lines": 973
  },
+ "lv_clean.py": {
+  "funcs": [
+   "load_lap",
+   "load_main_gates",
+   "main"
+  ],
+  "routes": [],
+  "files": [
+   "spline_31.json"
+  ],
+  "lines": 182
+ },
+ "lv_gates.py": {
+  "funcs": [
+   "deg2px",
+   "game2px",
+   "load_gates",
+   "load_lap",
+   "main"
+  ],
+  "routes": [],
+  "files": [
+   "align_31.json",
+   "gates_centerline.json"
+  ],
+  "lines": 226
+ },
+ "lv_lap_html.py": {
+  "funcs": [
+   "deg2px",
+   "load_lap",
+   "main"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 186
+ },
+ "lv_sat.py": {
+  "funcs": [
+   "build",
+   "deg2px",
+   "pick_lap"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 144
+ },
+ "lv_shape.py": {
+  "funcs": [
+   "load",
+   "main"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 127
+ },
  "mic_check.py": {
   "funcs": [
    "do_asr",
@@ -602,7 +715,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 986
+  "lines": 993
  },
  "panel.py": {
   "funcs": [
@@ -666,6 +779,19 @@
   "files": [],
   "lines": 717
  },
+ "prefetch_tracks.py": {
+  "funcs": [
+   "deg2num",
+   "do_track",
+   "fetch",
+   "main"
+  ],
+  "routes": [],
+  "files": [
+   "meta.json"
+  ],
+  "lines": 122
+ },
  "quali.py": {
   "funcs": [
    "best_sectors",
@@ -692,6 +818,7 @@
    "_fetch_laps",
    "_fetch_leaderboard",
    "_fetch_spline",
+   "_grab_token_via_ws",
    "_lap_rows_html",
    "_legend_html",
    "_nearest_idx",
@@ -734,7 +861,7 @@
    "leaderboard.json",
    "spline.json"
   ],
-  "lines": 980
+  "lines": 1025
  },
  "racenet_all.py": {
   "funcs": [
@@ -888,12 +1015,14 @@
    "game_running",
    "main",
    "read_udp_tag",
+   "set_broadcast",
    "set_port",
+   "set_telemetry",
    "show"
   ],
   "routes": [],
   "files": [],
-  "lines": 165
+  "lines": 250
  },
  "setup-hooks.py": {
   "funcs": [
@@ -935,6 +1064,8 @@
    "alive",
    "daemonize_stdio",
    "find_first",
+   "game_udp_broadcast",
+   "game_udp_port",
    "log",
    "main",
    "open_log",
@@ -961,7 +1092,7 @@
    "停止        双击 stop-all.cmd",
    "收到 stop.flag"
   ],
-  "lines": 541
+  "lines": 611
  },
  "telemetry_view.py": {
   "funcs": [
@@ -1061,6 +1192,12 @@
    "规格纯文本-可搜索.txt"
   ],
   "lines": 229
+ },
+ "verify_ers.py": {
+  "funcs": [],
+  "routes": [],
+  "files": [],
+  "lines": 14
  },
  "voice.py": {
   "funcs": [

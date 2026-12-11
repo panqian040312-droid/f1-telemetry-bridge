@@ -24,6 +24,7 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -305,6 +306,49 @@ def start_gateway():
     return spawn("gateway", cmd, env) is not None
 
 
+def game_udp_port():
+    """读游戏 XML 里的 <udp port="...">，读不到返回 None。
+
+    用途只有一个：判断 MOZA 是不是在"前置"（游戏直接发给 MOZA）。
+    是的话桥绝不能再往 MOZA 转发 —— 否则 MOZA 把它收到的包再转回 20777，
+    桥又转回去，绕成环，转速灯乱闪（2026-12-10 就是这么闪的）。
+    """
+    home = os.path.expanduser("~")
+    for base in (os.path.join(home, "Documents"),
+                 os.path.join(home, "OneDrive", "Documents"),
+                 os.path.join(home, "OneDrive", "文档"),
+                 os.path.join(home, "文档")):
+        path = os.path.join(base, "My Games", "F1 25", "hardwaresettings",
+                            "hardware_settings_config.xml")
+        try:
+            raw = open(path, "rb").read()
+        except OSError:
+            continue
+        m = re.search(rb'<udp\b[^>]*port="(\d+)"', raw)
+        if m:
+            return m.group(1).decode()
+    return None
+
+
+def game_udp_broadcast():
+    """游戏 XML 里 <udp broadcast="true"> 吗？读不到当 False。"""
+    home = os.path.expanduser("~")
+    for base in (os.path.join(home, "Documents"),
+                 os.path.join(home, "OneDrive", "Documents"),
+                 os.path.join(home, "OneDrive", "文档"),
+                 os.path.join(home, "文档")):
+        path = os.path.join(base, "My Games", "F1 25", "hardwaresettings",
+                            "hardware_settings_config.xml")
+        try:
+            raw = open(path, "rb").read()
+        except OSError:
+            continue
+        m = re.search(rb'<udp\b[^>]*broadcast="(true|false)"', raw)
+        if m:
+            return m.group(1) == b"true"
+    return False
+
+
 def start_bridge():
     if port_open(BR_PORT):
         log("[桥] :%d 已经在跑，跳过" % BR_PORT)
@@ -321,14 +365,32 @@ def start_bridge():
     # 🔴 2026-12-10（broadcast-mode 分支）：广播优先。
     #    游戏 broadcast=true 时，MOZA 和桥各自绑 20777 收广播，桥不用转发给 MOZA；
     #    设 F1_BROADCAST=1 启用。这时绝不能再往 MOZA 转发 —— 否则它收到两份包。
+    gp = game_udp_port()
+    if game_udp_broadcast() and gp:
+        # 🔴 2026-12-10 晚：广播模式以**游戏 XML 为准**，不再靠环境变量。
+        #    广播包只会投递给绑 0.0.0.0 且端口相同的套接字，所以必须
+        #    --listen <游戏端口> + --broadcast（bridge 内部会强制 0.0.0.0）。
+        #    实测：合成广播包发到 255.255.255.255:22028，桥 20/20 全收到。
+        extra += ["--broadcast", "--listen", gp]
+        log("[桥] 广播模式：游戏发广播到 :%s，本桥与 MOZA 各收一份，不转发" % gp)
+        return spawn("bridge", [sys.executable, os.path.join(HERE, "bridge.py"),
+                                "--voice", "--record"] + extra + fwd) is not None
     if os.getenv("F1_BROADCAST", "").strip().lower() in ("1", "true", "yes", "on"):
-        extra.append("--broadcast")
-        log("[桥] 广播模式：与 MOZA 共享 20777，不再额外转发给 MOZA")
+        # 🔴 2026-12-10 晚：这条分支当天下午加的，**没做过端到端验证**，而且它有两个前提：
+        #    ① 游戏 XML 里 broadcast="true"（set-port.py 改不了这个字段，得手改）；
+        #    ② Pit House 的监听端口也要跟着改成同一个口。
+        #    任何一条没做，桥就一条包都收不到。现在固定走 MOZA 前置，别再自动切广播。
+        log("[桥] F1_BROADCAST 已忽略：广播模式未验证，固定走 MOZA 前置（游戏→22028→转发20777）")
     else:
         moza = os.getenv("F1_MOZA_PORT", "").strip()
         if moza.isdigit():
-            fwd = ["--forward", "127.0.0.1:" + moza] + fwd
-            log("[桥] 另外往 MOZA 转发一份 → 127.0.0.1:%s" % moza)
+            # 🔴 2026-12-10：护栏。环境变量可能是"桥在前"时代的遗留，而游戏早就改成
+            #    直接发 MOZA 了 —— 那种情况下再转发就是环，灯会乱闪。以游戏 XML 为准。
+            if game_udp_port() == moza:
+                log("[桥] 游戏已在直接发给 MOZA(:%s)，忽略 F1_MOZA_PORT，不再转发（防环）" % moza)
+            else:
+                fwd = ["--forward", "127.0.0.1:" + moza] + fwd
+                log("[桥] 另外往 MOZA 转发一份 → 127.0.0.1:%s" % moza)
     return spawn("bridge", [sys.executable, os.path.join(HERE, "bridge.py"),
                             "--voice", "--record"] + extra + fwd) is not None
 

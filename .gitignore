@@ -84,3 +84,8 @@ _probe_pip/
 
 # 临时分析脚本（用完即弃）
 f1bridge/_tmp_*.py
+
+# ----- 第三方地图素材（体积大、可重新下载，不进版本库）-----
+f1bridge/map/tracks/
+f1bridge/map/tiles/
+f1bridge/map/osm_raw.xml

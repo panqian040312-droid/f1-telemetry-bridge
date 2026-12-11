@@ -58,7 +58,10 @@ class LapLog:
         self.cache_s2 = None         # 最近一次非空的分段2
         # 本圈 ERS 放出量的峰值。游戏在跨线那一帧就把 per-lap 计数清零了，
         # 所以跨线时读到的永远是 0 —— 必须在圈内一直取最大值。
+        # 2026-12-10 核实过字节偏移（包 7 的 42/46/50 字节），数值可信：
+        # 回收 MGU-K 每圈约 2.0 MJ、MGU-H 约 3.4 MJ、投放 1.4–1.7 MJ。
         self.ers_lap_peak = 0.0
+        self.ers_hv_peak = 0.0      # 本圈 (MGU-K + MGU-H) 回收峰值，同上取最大
         # 本圈轮胎滑移率样本。这是唯一不依赖"哪种胎"的客观抓地力指标：
         # 干地 95 分位约 0.07、半雨约 0.11（2026-10-19 实测）。
         # 赛道在变干/变湿时它比圈速更早给出信号（圈速要等一圈才看得出来）。
@@ -86,6 +89,7 @@ class LapLog:
         self.cache_s1 = None
         self.cache_s2 = None
         self.ers_lap_peak = 0.0
+        self.ers_hv_peak = 0.0
         # ⚠️ fuel_at_line 也**不能**清。它是"上一圈跨线时的油量"，也就是这圈的起点。
         # 倒带会把油量一起恢复到断点，但起点没变；清了它，重跑这圈的 fuelUsedKg 变 None，
         # 油耗数据白丢。
@@ -116,6 +120,12 @@ class LapLog:
         _dep = status.get("ersDeployedThisLapJ") or 0
         if _dep > self.ers_lap_peak:
             self.ers_lap_peak = _dep
+        # 回收同理：跨线秒清零，只能圈内取峰值。分开存 MGU-K / MGU-H 的数
+        # 加起来再取最大，是因为两者刷新节奏不同（MGU-H 每帧都在涨）。
+        _hv = (status.get("ersHarvestedThisLapMgukJ") or 0) + \
+              (status.get("ersHarvestedThisLapMguhJ") or 0)
+        if _hv > self.ers_hv_peak:
+            self.ers_hv_peak = _hv
 
         # 遥测里那几个"每帧都要累积"的量：滑移率、横向 G、摩擦利用率、胎面温。
         # 抽成方法纯粹是因为 update() 撞到 120 行上限了，逻辑没动。
@@ -271,6 +281,11 @@ class LapLog:
             # 用光不额外罚速）。剩得多 = 这一圈的电白留了。
             "ersAtLinePercent": status.get("ersStorePercent"),
             "ersDeployedLapMJ": round(self.ers_lap_peak / 1e6, 2),
+            # 本圈回收（MGU-K + MGU-H）与净收支：负值才说明"真的充不上电"。
+            # ⚠️ 不能拿「回收 − 投放」去和电池百分比的变化对账：电池满 4 MJ 后
+            # 多出来的回收就地丢掉，两边对不上（2026-12-10 实测差 2.6–4.6 MJ）。
+            "ersHarvestedLapMJ": round(self.ers_hv_peak / 1e6, 2),
+            "ersNetLapMJ": round((self.ers_hv_peak - self.ers_lap_peak) / 1e6, 2),
             # 干湿标签：没有这三个数，赛后没法把干地圈和雨胎圈分开看，
             # "雨胎能撑多少圈"这类问题就永远回答不了。
             "weatherId": sess.get("weatherId"),
@@ -286,9 +301,10 @@ class LapLog:
             "recordedAt": time.time(),
         }
         self.ers_lap_peak = 0.0
+        self.ers_hv_peak = 0.0
         self.slip_vals = []
         if self._tt_n:
-            self.temp_hist.append({"lap": n, "temp": round(self._tt_sum / self._tt_n, 1),
+            self.temp_hist.append({"lap": lap_num, "temp": round(self._tt_sum / self._tt_n, 1),
                                    "wear": (max(wear) if wear else None)})
             self.temp_hist = self.temp_hist[-8:]
         self._tt_sum = 0.0

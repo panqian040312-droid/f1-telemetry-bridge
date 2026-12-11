@@ -802,6 +802,39 @@ def current_for_analysis():
         return out
 
 
+_LAPLOG_LAST = [0]
+
+
+def lap_log(lapd, parsed):
+    """每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
+
+    为什么单独写一份：raw 是按批落盘的，过线后要等几秒才进文件；
+    之前还有个坑——游戏停在车库/菜单时 sessionTime 不走，肉眼看就像"没数据"。
+    有这份日志，过线那一刻就有痕迹，不用回头扫几百兆。
+    写失败一律吞掉，绝不拖累收包。
+    """
+    try:
+        last = int(lapd.get("lastLapTimeMs") or 0)
+        if not last or last == _LAPLOG_LAST[0]:
+            return
+        _LAPLOG_LAST[0] = last
+        sess = LIVE.get("session") or {}
+        st = LIVE.get("carStatus") or {}
+        m, sec = divmod(last / 1000.0, 60)
+        s1 = lapd.get("sector1") or 0
+        s2 = lapd.get("sector2") or 0
+        line = "%s  %-4s 第%-2s圈  %d:%06.3f  S1=%6.3f S2=%6.3f  电池=%s%%  %s\n" % (
+            time.strftime("%m-%d %H:%M:%S"), sess.get("sessionType") or "?",
+            lapd.get("currentLapNum") or "?",
+            int(m), sec, (s1 / 1000.0) if s1 else 0, (s2 / 1000.0) if s2 else 0,
+            st.get("ersStorePercent"), "无效" if lapd.get("currentLapInvalid") else "有效")
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "laps.txt")
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(line)
+    except Exception:
+        pass
+
+
 class Recorder:
     """逐帧录制。
 
@@ -868,7 +901,10 @@ class Recorder:
             self.mx = parsed        # 悬挂行程 / 离地高度 / 局部速度，整包留着
             return
         if pid == 2:
-            self.lap = parsed.get("lapData")
+            lapd = parsed.get("lapData")
+            if lapd:
+                lap_log(lapd, parsed)
+            self.lap = lapd
             return
         if pid == 7:
             self.status = parsed.get("carStatus")
@@ -1689,6 +1725,12 @@ def main():
             print("  广播模式        SO_REUSEADDR 已开（与 MOZA 共享监听端口）")
         except OSError as e:
             warn("设 SO_REUSEADDR 失败：%s" % e)
+        # 🔴 2026-12-10：只开 SO_REUSEADDR 是不够的 —— 广播包（255.255.255.255）
+        #    只会投递给绑在 0.0.0.0 的套接字，绑 127.0.0.1 的收不到任何一条。
+        #    原来这里沿用 --listen-ip 默认值 127.0.0.1，等于白开。
+        if args.listen_ip in ("127.0.0.1", "localhost"):
+            args.listen_ip = "0.0.0.0"
+            print("  广播模式        监听地址改成 0.0.0.0（否则收不到广播包）")
     # 🔴 2026-11-06（改进表 P1-4）：接收缓冲。Windows 默认约 64 KB，全包 260 KB/s
     #    只够 250 ms —— 主线程一卡（写盘、SQLite commit）内核就溢出丢包。
     #    实测 S28 那场丢了 0.36%（1800 / 501103 条），5 个每帧包同步丢，
@@ -1767,6 +1809,12 @@ def main():
     elif gs["port"] == str(args.listen):
         print("  游戏配置        ✓ 已指向本桥（端口 %s，格式 %s，频率 %s）"
               % (gs["port"], gs["format"], gs["rate"]))
+    elif gs["port"] == "22028":
+        # 🔴 2026-12-10：MOZA 前置是当前接法。游戏发 22028 给 MOZA，MOZA 再转发到本桥的
+        #    20777 —— 这时候"端口不一样"是正常的，别报成错误，否则每次启动都像坏了。
+        print("  游戏配置        ✓ MOZA 前置：游戏 → 22028(MOZA) → 转发 %s → 本桥"
+              % args.listen)
+        print("                  前提：Pit House 里「UDP 转发端口」= %s（本桥监听口）" % args.listen)
     elif game_running():
         print("  游戏配置        ⚠ 文件里写着端口 %s，本桥在听 %s" % (gs["port"], args.listen))
         print("                  但游戏正开着 —— 这份文件是上次退出时写的，可能还没更新。")

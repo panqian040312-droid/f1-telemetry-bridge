@@ -193,7 +193,7 @@ def report(path, frames, cfg):
     print("  帧数      %d（约 %.1f 秒，60Hz）" % (len(frames), len(frames) / 60.0))
     print("  圈数      %s" % (laps or "—"))
     print("  赛道位置  %.0f ~ %.0f 米"
-          % (min(f["dist"] or 0 for f in frames), max(f["dist"] or 0 for f in frames)))
+          % (min(f.get("dist") or 0 for f in frames), max(f.get("dist") or 0 for f in frames)))
 
     # ---- 锁死 ----
     lock_events = merge_events(frames, lambda f: bool(locking_wheels(f, cfg)), cfg["gap"])
