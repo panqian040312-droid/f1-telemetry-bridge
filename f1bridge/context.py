@@ -122,6 +122,15 @@ def build():
         elif sess.get("totalLaps") in (0, None):
             L.append("【环节】未知或车库 —— 没有比赛距离，别编剩余圈数")
 
+    # ---- 游戏自己给的轮胎余量（包 12，比我们拟合的准）+ AI 难度
+    ot = st.get("ourTyres") or {}
+    if ot.get("lifeSpan") is not None:
+        L.append("【轮胎·游戏估值】这套还剩 %s 圈（磨损 %s%%）—— 比我拟合的可信，"
+                 "拿它和剩余圈数比就知道要不要再停"
+                 % (ot.get("lifeSpan"), ot.get("wear")))
+    if sess.get("aiDifficulty"):
+        L.append("【AI 难度】%s/110 —— 赛前推演对手圈速要用同一档" % sess.get("aiDifficulty"))
+
     # ---- 对手推算：配方读不到，用圈速和进站反推，必须标"推算"
     est = st.get("rivalsEst") or []
     if est:

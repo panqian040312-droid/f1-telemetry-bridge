@@ -700,7 +700,7 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 2276,
+  "lines": 2280,
   "funcs": [
    {
     "name": "_store_tables",
@@ -781,217 +781,217 @@
    },
    {
     "name": "rivals_snapshot",
-    "line": 753,
+    "line": 757,
     "args": 0,
     "doc": "全场每台车现在的胎：配方 + 这套跑了多少圈。",
     "private": false
    },
    {
     "name": "current_for_analysis",
-    "line": 792,
+    "line": 796,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "lap_log",
-    "line": 811,
+    "line": 815,
     "args": 2,
     "doc": "每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。",
     "private": false
    },
    {
     "name": "_raw_put",
-    "line": 1035,
+    "line": 1039,
     "args": 1,
     "doc": "原始包入队。收包线程只做这一件事，真正的写盘在 _raw_writer 里。",
     "private": true
    },
    {
     "name": "_record_latency",
-    "line": 1067,
+    "line": 1071,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_latency_stats",
-    "line": 1072,
+    "line": 1076,
     "args": 0,
     "doc": "",
     "private": true
    },
    {
     "name": "_garage_sync",
-    "line": 1089,
+    "line": 1093,
     "args": 1,
     "doc": "把新完成的圈写进车库数据库（旧链路，默认已被事件链路取代）。",
     "private": true
    },
    {
     "name": "rivals_estimate",
-    "line": 1123,
+    "line": 1127,
     "args": 0,
     "doc": "对手推算：全场每车\"跑了几圈、停了几次、像什么胎、还要不要再停\"。",
     "private": false
    },
    {
     "name": "_lap_event_fh",
-    "line": 1141,
+    "line": 1145,
     "args": 0,
     "doc": "实验材料：每个圈事件写一行 JSON。行缓冲，taskkill /F 也只丢最后一行。",
     "private": true
    },
    {
     "name": "_feed_side_channels",
-    "line": 1155,
+    "line": 1159,
     "args": 2,
     "doc": "侧信道：历史包补对手圈速、参与者包挂名字。",
     "private": true
    },
    {
     "name": "_feed_lapctx",
-    "line": 1181,
+    "line": 1185,
     "args": 1,
     "doc": "P0-1：把这一包喂给字段台账 + 圈事件机。任何异常都不许影响收包与解析。",
     "private": true
    },
    {
     "name": "_persist_lap_event",
-    "line": 1195,
+    "line": 1199,
     "args": 1,
     "doc": "P0-2：圈事件 → SQLite。失败必须可见，不许静默丢圈。",
     "private": true
    },
    {
     "name": "_on_lap_event",
-    "line": 1243,
+    "line": 1247,
     "args": 1,
     "doc": "圈事件：落盘 + 写数据库 + 更新 /state 计数。",
     "private": true
    },
    {
     "name": "_on_penalty",
-    "line": 1282,
+    "line": 1286,
     "args": 1,
     "doc": "罚单落库。**全场都记**，不靠 parsed[\"player\"] 过滤 ——",
     "private": true
    },
    {
     "name": "_reject_packet",
-    "line": 1303,
+    "line": 1307,
     "args": 4,
     "doc": "一包不该进当前状态时的统一出口：只计数、只告警，一个字段都不写。",
     "private": true
    },
    {
     "name": "_update_live",
-    "line": 1336,
+    "line": 1340,
     "args": 1,
     "doc": "把这一包的实时字段并进 LIVE —— 策略判据读的就是它。",
     "private": true
    },
    {
     "name": "_reset_lost",
-    "line": 1376,
+    "line": 1380,
     "args": 0,
     "doc": "场次变了 / 倒带之后重新学步长。倒带会让帧号倒退，旧基准必须作废。",
     "private": true
    },
    {
     "name": "_track_lost",
-    "line": 1381,
+    "line": 1385,
     "args": 3,
     "doc": "按帧号差判断这一包之前丢了几条。返回新丢的条数，0 = 没丢。",
     "private": true
    },
    {
     "name": "on_packet",
-    "line": 1430,
+    "line": 1434,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "garage_status",
-    "line": 1549,
+    "line": 1553,
     "args": 0,
     "doc": "落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。",
     "private": false
    },
    {
     "name": "pipeline_status",
-    "line": 1584,
+    "line": 1588,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "snapshot",
-    "line": 1602,
+    "line": 1606,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "run_http",
-    "line": 1781,
+    "line": 1785,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dump_loop",
-    "line": 1789,
+    "line": 1793,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "game_udp_settings",
-    "line": 1817,
+    "line": 1821,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 1850,
+    "line": 1854,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 1862,
+    "line": 1866,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 1871,
+    "line": 1875,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 1910,
+    "line": 1914,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 2244,
+    "line": 2248,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 2256,
+    "line": 2260,
     "args": 0,
     "doc": "",
     "private": true
@@ -1005,12 +1005,12 @@
    },
    {
     "name": "Recorder",
-    "line": 841,
+    "line": 845,
     "methods": 6
    },
    {
     "name": "Handler",
-    "line": 1697,
+    "line": 1701,
     "methods": 3
    }
   ],
@@ -1338,7 +1338,7 @@
  },
  "coach.py": {
   "doc": "策略决策：出事的那一刻，该做什么。",
-  "lines": 994,
+  "lines": 1024,
   "funcs": [
    {
     "name": "is_dry",
@@ -1523,78 +1523,85 @@
     "private": false
    },
    {
+    "name": "fault_call",
+    "line": 508,
+    "args": 2,
+    "doc": "机械/电子故障：DRS、ERS、爆缸、卡死。",
+    "private": false
+   },
+   {
     "name": "temps",
-    "line": 509,
+    "line": 539,
     "args": 1,
     "doc": "(最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None",
     "private": false
    },
    {
     "name": "cold_warning",
-    "line": 518,
+    "line": 548,
     "args": 2,
     "doc": "安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。",
     "private": false
    },
    {
     "name": "ers_warning",
-    "line": 548,
+    "line": 578,
     "args": 3,
     "doc": "ERS 只讲你看不到的东西。",
     "private": false
    },
    {
     "name": "tyre_integrity",
-    "line": 574,
+    "line": 604,
     "args": 2,
     "doc": "胎体损伤 / 起泡 —— 但**不能按绝对值报**。",
     "private": false
    },
    {
     "name": "yellow_flag",
-    "line": 604,
+    "line": 634,
     "args": 2,
     "doc": "黄旗该怎么报 —— 关键是\"你在不在黄旗区里\"，不是报一个玩家看不懂的赛段编号。",
     "private": false
    },
    {
     "name": "ers_plan",
-    "line": 639,
+    "line": 669,
     "args": 2,
     "doc": "给一份\"电怎么花\"的方案 —— 这是车手主动问的那件事，不是告警。",
     "private": false
    },
    {
     "name": "chase_warning",
-    "line": 696,
+    "line": 726,
     "args": 3,
     "doc": "trend：每圈追近多少秒（正数 = 在追近）。",
     "private": false
    },
    {
     "name": "find_rival",
-    "line": 726,
+    "line": 756,
     "args": 2,
     "doc": "按名次找\"紧挨着前面那台车\"，返回 (他的圈数据, 他的轮胎)。",
     "private": false
    },
    {
     "name": "pit_call",
-    "line": 748,
+    "line": 778,
     "args": 2,
     "doc": "undercut / overcut 值不值得做。返回一句话或 None。",
     "private": false
    },
    {
     "name": "rival_strategy",
-    "line": 799,
+    "line": 829,
     "args": 4,
     "doc": "预测前车还要不要停 —— 就是虚拟工程师说的\"他会停一站/两站\"。",
     "private": false
    },
    {
     "name": "data_gap_note",
-    "line": 861,
+    "line": 891,
     "args": 4,
     "doc": "算不出来的时候，**明确说算不出来、还要等什么**。",
     "private": false
@@ -1777,7 +1784,7 @@
  },
  "context.py": {
   "doc": "给 AI 工程师喂的\"情报简报\"。",
-  "lines": 461,
+  "lines": 470,
   "funcs": [
    {
     "name": "_get",
@@ -3179,7 +3186,7 @@
  },
  "packets.py": {
   "doc": "F1 25 UDP 包结构定义与解析",
-  "lines": 1002,
+  "lines": 1008,
   "funcs": [
    {
     "name": "_enum",
@@ -3218,140 +3225,140 @@
    },
    {
     "name": "parse_lap_data",
-    "line": 280,
+    "line": 286,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_telemetry",
-    "line": 321,
+    "line": 327,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_status",
-    "line": 344,
+    "line": 350,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_damage",
-    "line": 389,
+    "line": 395,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_event",
-    "line": 412,
+    "line": 418,
     "args": 2,
     "doc": "事件包（id=3）：只看两种。",
     "private": false
    },
    {
     "name": "parse_session_history",
-    "line": 479,
+    "line": 485,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_grid_lap",
-    "line": 535,
+    "line": 541,
     "args": 1,
     "doc": "22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。",
     "private": false
    },
    {
     "name": "parse_grid_telemetry",
-    "line": 560,
+    "line": 566,
     "args": 1,
     "doc": "22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。",
     "private": false
    },
    {
     "name": "parse_grid_status",
-    "line": 585,
+    "line": 591,
     "args": 1,
     "doc": "22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。",
     "private": false
    },
    {
     "name": "parse_grid_damage",
-    "line": 600,
+    "line": 606,
     "args": 1,
     "doc": "22 台车的磨损（四轮取最差）。",
     "private": false
    },
    {
     "name": "_setup_plausible",
-    "line": 644,
+    "line": 650,
     "args": 1,
     "doc": "一条调校数据像不像真的。文档算出来是 1129 字节、实测 1133，",
     "private": true
    },
    {
     "name": "parse_car_setups",
-    "line": 661,
+    "line": 667,
     "args": 1,
     "doc": "调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。",
     "private": false
    },
    {
     "name": "parse_final_classification",
-    "line": 713,
+    "line": 719,
     "args": 1,
     "doc": "成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。",
     "private": false
    },
    {
     "name": "parse_tyre_sets",
-    "line": 743,
+    "line": 749,
     "args": 1,
     "doc": "TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。",
     "private": false
    },
    {
     "name": "parse_motion",
-    "line": 777,
+    "line": 783,
     "args": 2,
     "doc": "Motion（包 0）：玩家车的横向/纵向 g 值与姿态。",
     "private": false
    },
    {
     "name": "parse_grid_motion",
-    "line": 800,
+    "line": 806,
     "args": 1,
     "doc": "22 台车的世界坐标 —— 判\"并排、贴身、谁把谁挤出线\"只能靠它。",
     "private": false
    },
    {
     "name": "parse_participants",
-    "line": 823,
+    "line": 829,
     "args": 1,
     "doc": "Participants（包 4）：22 台车是谁。",
     "private": false
    },
    {
     "name": "parse_lap_positions",
-    "line": 857,
+    "line": 863,
     "args": 1,
     "doc": "LapPositions（包 15）：每一圈、每一台车的名次。",
     "private": false
    },
    {
     "name": "parse_motion_ex",
-    "line": 881,
+    "line": 887,
     "args": 1,
     "doc": "Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。",
     "private": false
    },
    {
     "name": "parse_packet",
-    "line": 920,
+    "line": 926,
     "args": 1,
     "doc": "解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。",
     "private": false

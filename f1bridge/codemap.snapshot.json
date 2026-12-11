@@ -240,7 +240,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2276
+  "lines": 2280
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -334,6 +334,7 @@
    "data_gap_note",
    "ers_plan",
    "ers_warning",
+   "fault_call",
    "find_rival",
    "grip_warning",
    "is_dry",
@@ -359,7 +360,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 994
+  "lines": 1024
  },
  "codemap.py": {
   "funcs": [
@@ -418,7 +419,7 @@
    "/strategy"
   ],
   "files": [],
-  "lines": 461
+  "lines": 470
  },
  "corners.py": {
   "funcs": [
@@ -770,7 +771,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 1002
+  "lines": 1008
  },
  "panel.py": {
   "funcs": [

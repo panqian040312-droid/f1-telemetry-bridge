@@ -500,6 +500,36 @@ def red_flag(st, strat):
     return head + "，重启换%s，%s。" % (pick, why)
 
 
+# ---------------------------------------------------------------- 故障
+
+_FAULT_SEEN = {}          # uid -> 已经报过的故障集合（同一个只报一次）
+
+
+def fault_call(st, strat):
+    """机械/电子故障：DRS、ERS、爆缸、卡死。
+
+    这几个字段一直在包里（CarDamage 的 m_drsFault / m_ersFault /
+    m_engineBlown / m_engineSeized），只是一直没人读。
+    比"你自己感觉到没 DRS"早几秒，这几秒够改策略。
+    """
+    if not is_race(st):
+        return None
+    d = st.get("carDamage") or {}
+    if not d:
+        return None
+    uid = st.get("sessionUID") or "default"
+    seen = _FAULT_SEEN.setdefault(uid, set())
+    for key, text in (("engineBlown", "引擎爆了"),
+                      ("engineSeized", "引擎卡死"),
+                      ("drsFault", "DRS 故障"),
+                      ("ersFault", "ERS 故障")):
+        if d.get(key) and key not in seen:
+            seen.add(key)
+            tail = "，直道防守靠不住了" if key == "drsFault" else ""
+            return call("Fault, fault", "%s%s。按故障后的车继续比赛，别硬拼。" % (text, tail))
+    return None
+
+
 # ---------------------------------------------------------------- 温度
 
 COLD_BRAKE = 350      # °C：刹车片低于这个温度基本抓不住（工作区大约 400–1000）

@@ -234,6 +234,12 @@ def parse_session(data):
                        "rainPercent": rp, "trackTempC": tt, "airTempC": at})
         out["weatherForecast"] = fc
     # 尾部的规则/辅助设置（进站窗口、比赛长度、倒带限制、车损等级…）
+    # 天气预报之后、三个 link id 之前：m_forecastAccuracy + m_aiDifficulty
+    if len(data) > SESSION_TAIL_OFFSET - 12:
+        out["forecastAccuracy"] = _enum({0: "完美", 1: "近似"},
+                                        data[SESSION_TAIL_OFFSET - 14])
+        out["aiDifficulty"] = data[SESSION_TAIL_OFFSET - 13]   # 0–110
+
     if len(data) >= SESSION_TAIL_OFFSET + SESSION_TAIL.size:
         v = SESSION_TAIL.unpack_from(data, SESSION_TAIL_OFFSET)
         # 合理性校验：这几个字段的取值范围是死的，超了就说明偏移算错了

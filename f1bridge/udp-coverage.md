@@ -7,19 +7,19 @@
 | 包 | ID | 规格字段 | 已解 | 覆盖率 | 没人用的已解字段 |
 |---|---|---|---|---|---|
 | Motion | 0 | 18 | 18 | 100% | gLongitudinal、gVertical、pitch、roll |
-| Session | 1 | 78 | 70 | 90% | sessionTimeLeftSec、numSafetyCarPeriods、dynamicRacingLineType、tyreTemperatureMode、ruleSet、pitSpeedLimitKph、equalCarPerformance、raceStarts |
-| Lap Data | 2 | 32 | 32 | 100% | totalDistanceM、gridPosition、cornerCuttingWarnings、speedTrapFastestLap |
+| Session | 1 | 78 | 70 | 90% | sessionTimeLeftSec、airTempC、pitReleaseAssist、numSafetyCarPeriods、dynamicRacingLine、lowFuelMode、ruleSet、pitSpeedLimitKph、equalCarPerformance、raceStarts |
+| Lap Data | 2 | 32 | 32 | 100% | totalWarnings、speedTrapFastestKph |
 | Event | 3 | 1 | 1 | 100% | - |
-| Participants | 4 | 11 | 8 | 73% | driverId、teamId、numActive、nationality、telemetryPublic |
-| Car Setups | 5 | 23 | 23 | 100% | frontSuspension、rearSuspension、diffOffThrottle、frontCamber、brakePressure、engineBraking、ballast |
-| Car Telemetry | 6 | 14 | 12 | 86% | clutch |
-| Car Status | 7 | 25 | 24 | 96% | tractionControl、antiLockBrakes、frontBrakeBias、pitLimiterOn、idleRpm、maxRpm、drsActivationDistanceM |
-| Final Classification | 8 | 13 | 13 | 100% | gridPosition、numPenalties、resultReasonId、numTyreStints |
+| Participants | 4 | 11 | 8 | 73% | driverId、raceNumber、nationality、telemetryPublic |
+| Car Setups | 5 | 23 | 23 | 100% | frontSuspension、rearCamber、diffOffThrottle、engineBraking、ballast |
+| Car Telemetry | 6 | 14 | 12 | 86% | clutch、engineTempC |
+| Car Status | 7 | 25 | 24 | 96% | tractionControl、antiLockBrakes、frontBrakeBias、pitLimiterOn、idleRpm、maxGears、drsActivationDistanceM |
+| Final Classification | 8 | 13 | 13 | 100% | gridPosition、numCars、numTyreStints |
 | Car Damage | 10 | 22 | 18 | 82% | brakesDamagePercent |
-| Session History | 11 | 13 | 8 | 62% | bestSector2LapNum |
+| Session History | 11 | 13 | 8 | 62% | bestSector3LapNum |
 | Tyre Sets | 12 | 8 | 8 | 100% | recommendedSessionId |
-| Motion Ex | 13 | 28 | 28 | 100% | wheelLongForce、frontWheelsAngleRad、frontAeroHeightM、angularVelocity、chassisPitch |
-| Lap Positions | 15 | 2 | 2 | 100% | lapStart |
+| Motion Ex | 13 | 28 | 28 | 100% | angularVelocity、angularAcceleration、frontAeroHeightM、chassisPitch |
+| Lap Positions | 15 | 2 | 2 | 100% | - |
 
 ## 每个包还没解的字段
 

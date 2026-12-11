@@ -471,6 +471,10 @@ def voice_loop():
             # 每秒算一次策略，后面安全车/下雨/轮胎临界都要用它
             s = LOG.strategy(st)
             CUR_SID[0] = (st.get("session") or {}).get("sessionTypeId")
+            # 故障（DRS/ERS/爆缸）优先于其它播报：它改变整场的打法
+            call = coach.fault_call(st, s)
+            if call:
+                fire("fault", 300, call, urgent=True, prio=2)
 
             # 1) 新圈完成
             done = len(LOG.laps)
