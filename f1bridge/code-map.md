@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-11 11:31　文件 69 个　函数 566 个
+生成时间：2026-12-11 12:18　文件 71 个　函数 573 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -9,17 +9,18 @@
 
 | 文件 | 行数 | 职责（模块 docstring 首行） | 依赖谁 | 被谁依赖 |
 |---|---|---|---|---|
+| `_tyre_raw.py` | 106 | 开发期探针：从 raw/*.bin 里重建"按配方分组的每圈实测"（圈速 / 胎龄 / 四轮磨损 / 油）。 | packets | — |
 | `aec_probe.py` | 371 | 回声消除可行性探针 —— 先量数据，再决定要不要工程化。 | — | aec_test.py, mic_check.py |
 | `aec_test.py` | 577 | 回声消除测试台（网页版）—— 点一下按钮，结果直接看。 | aec_probe, listen | — |
 | `ai_direct.py` | 294 | AI 直连网关：替掉 codebuddy CLI 的 serve，直接用访问密钥调模型。 | — | calc.py |
-| `analysis.py` | 851 | 把桥收到的实时数据累积成"圈次日志"，并算出策略结论。 | — | bridge.py, replay.py |
+| `analysis.py` | 864 | 把桥收到的实时数据累积成"圈次日志"，并算出策略结论。 | — | bridge.py, replay.py |
 | `asr_cloud.py` | 199 | 腾讯云「一句话识别」—— 云端 ASR。 | — | listen.py |
 | `asr_test.py` | 348 | 语音测试台（网页版）：按住空格说话，立刻看到它听成了什么。 | listen | — |
 | `atomicio.py` | 90 | 跨进程状态文件的原子写。 | — | bridge.py, chat.py, mode.py, pitentry.py, practice.py, racenet.py, voice.py |
 | `autofit.py` | 129 | 自动对齐：把官方 gates 中心线贴到卫星图的路网上，网格搜索最优经纬度+缩放。 | — | — |
 | `autofit2.py` | 130 | 用 OSM 路网做配准：把官方 gates 拟合到道路网络上。 | — | — |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 1974 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, mode, packets, radio, rawdump, speech, tray, ttslock | — |
+| `bridge.py` | 2053 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, speech, tray, ttslock | — |
 | `broadcast_audit.py` | 420 | 播报审计：这句话从"算出来"到"念出来"隔了多久，车又跑了多远。 | — | — |
 | `calc.py` | 205 | 让模型"临场算"——但它只出算式，数字由本地精确求值。 | ai_direct | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
@@ -35,9 +36,10 @@
 | `ers.py` | 402 | ERS 口径与能量账的**唯一实现**。所有工具都从这里取数，不要再各自 unpack 包 7。 | packets, rawread | verify_ers.py |
 | `ers_map.py` | 150 | 把拉斯维加斯一圈的遥测轨迹画成赛道图，标出 ERS 该放/该收的区段。 | — | — |
 | `fitpage.py` | 137 | fitpage —— 给已生成好的 HTML 注入「适应屏幕 / 实际大小」两档。 | — | — |
-| `garage.py` | 462 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, replay.py |
+| `garage.py` | 489 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, replay.py |
 | `healthcheck.py` | 283 | 启动自检：三条链到底通没通。 | sup, wheel | panel.py, voice.py |
 | `incident.py` | 207 | 异常行为分析：把撞车、冲出去、异常停车这些事件单独拎出来看 | — | — |
+| `lapctx.py` | 660 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | — | bridge.py |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
 | `listen.py` | 973 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
 | `lv_clean.py` | 182 | 拉斯维加斯赛道纯几何图（不依赖卫星底图）。 | — | — |
@@ -47,7 +49,7 @@
 | `lv_shape.py` | 127 | 拉斯维加斯赛道形状图（无底图，坐标来自遥测，形状精确）+ 分段速度着色。 | — | — |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
-| `packets.py` | 993 | F1 25 UDP 包结构定义与解析 | — | bridge.py, ers.py, replaycap.py, replayprobe.py, selftest.py, trace.py |
+| `packets.py` | 993 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, replaycap.py, replayprobe.py, selftest.py, trace.py |
 | `panel.py` | 871 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
 | `pitentry.py` | 201 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
 | `practice.py` | 717 | 练习赛三组长距离 → 比赛策略 | atomicio | — |
@@ -250,6 +252,7 @@
 | `events` | `garage.py` |
 | `laps` | `garage.py` |
 | `sessions` | `garage.py` |
+| `stint_fits` | `garage.py` |
 | `laps` | `quali.py` |
 | `sessions` | `quali.py` |
 | `laps` | `replay.py` |
@@ -258,6 +261,7 @@
 
 ## 五、协议常量表（包 ID / 字节数等）
 
+- `_tyre_raw.py` · `COMPOUND`（0 项）：
 - `bridge.py` · `PENALTY_TYPES`（0 项）：
 - `drive.py` · `SURFACE`（0 项）：
 - `ers.py` · `ERS_MODE`（0 项）：
@@ -289,6 +293,12 @@
 - `replayprobe.py` · `WEATHER`（0 项）：
 
 ## 六、函数索引
+
+### `_tyre_raw.py`
+
+- `scan()` L21
+- `show()` L75
+- `main()` L98
 
 ### `aec_probe.py`
 
@@ -374,22 +384,22 @@
 
 ### `bridge.py`
 
-- `save_pits()` L113 — 原子写：走 atomicio（临时名带 pid/线程，被占用会自动重试）。
-- `pit_approach()` L127 — 离进站口还有多少米。不知道进站口在哪就返回 None（当成"还远"）。
-- `recent_incidents()` L195
-- `warn()` L250
-- `voice_loop()` L353 — 规则播报：只在事件发生时报，不刷屏。
-- `rivals_snapshot()` L750 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
-- `current_for_analysis()` L789
-- `lap_log()` L808 — 每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
-- `on_packet()` L1226
-- `snapshot()` L1343
-- `run_http()` L1482
-- `dump_loop()` L1490
-- `game_udp_settings()` L1518 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
-- `game_running()` L1551 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
-- `run_tray()` L1572 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
-- `main()` L1611
+- `save_pits()` L114 — 原子写：走 atomicio（临时名带 pid/线程，被占用会自动重试）。
+- `pit_approach()` L128 — 离进站口还有多少米。不知道进站口在哪就返回 None（当成"还远"）。
+- `recent_incidents()` L196
+- `warn()` L251
+- `voice_loop()` L354 — 规则播报：只在事件发生时报，不刷屏。
+- `rivals_snapshot()` L751 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
+- `current_for_analysis()` L790
+- `lap_log()` L809 — 每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
+- `on_packet()` L1299
+- `snapshot()` L1417
+- `run_http()` L1561
+- `dump_loop()` L1569
+- `game_udp_settings()` L1597 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
+- `game_running()` L1630 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
+- `run_tray()` L1651 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
+- `main()` L1690
 
 ### `broadcast_audit.py`
 
@@ -538,9 +548,9 @@
 
 - `track_name()` L70
 - `fmt()` L76
-- `list_tracks()` L367
-- `track_report()` L382
-- `main()` L430
+- `list_tracks()` L394
+- `track_report()` L409
+- `main()` L457
 
 ### `healthcheck.py`
 

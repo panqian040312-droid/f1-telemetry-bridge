@@ -223,6 +223,22 @@ class LapLog:
                 best = v - mine
         return best
 
+    def _is_old_lap_echo(self, lap_num, lap_ms):
+        """进站/回车库后游戏会把圈号 +1，但 lastLapTime 还是上一圈的值。
+
+        圈速一模一样到毫秒，现实里不可能，直接判重复、不记。
+        只报一次：这行原来每帧都打，一晚上刷几百行，实验日志全被它淹了。
+        """
+        if not (lap_ms and self.laps and lap_ms == self.laps[-1].get("lapTimeMs")):
+            return False
+        if not hasattr(self, "_dup_reported"):
+            self._dup_reported = set()
+        if lap_num not in self._dup_reported:
+            self._dup_reported.add(lap_num)
+            print("  [圈记录] 第 %d 圈成绩与上一圈完全相同（%.3f），判定为进站后的旧值，跳过"
+                  % (lap_num, lap_ms / 1000.0))
+        return True
+
     def _record_lap(self, lap_num, lap, status, damage, state):
         sess = state.get("session") or {}
         wear = (damage or {}).get("tyresWearPercent")
@@ -334,10 +350,7 @@ class LapLog:
         # 照抄就多出一条"假圈"——2026-10-19 Q1 第 3 圈：拉出来跟第 2 圈分毫不差，
         # 可油量从 2.2 kg 变成了 5.0 kg（说明确实过了时间）。圈速一模一样到毫秒，
         # 现实里不可能，直接判重复。
-        if (lap_ms and self.laps
-                and lap_ms == self.laps[-1].get("lapTimeMs")):
-            print("  [圈记录] 第 %d 圈成绩与上一圈完全相同（%.3f），判定为进站后的旧值，跳过"
-                  % (lap_num, lap_ms / 1000.0))
+        if self._is_old_lap_echo(lap_num, lap_ms):
             return
         self.laps.append(rec)
         if len(self.laps) > MAX_LAPS_KEPT:

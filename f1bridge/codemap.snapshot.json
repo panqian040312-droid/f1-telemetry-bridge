@@ -1,4 +1,14 @@
 {
+ "_tyre_raw.py": {
+  "funcs": [
+   "main",
+   "scan",
+   "show"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 106
+ },
  "aec_probe.py": {
   "funcs": [
    "capture",
@@ -75,7 +85,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 851
+  "lines": 864
  },
  "asr_cloud.py": {
   "funcs": [
@@ -174,9 +184,12 @@
   "funcs": [
    "_add_incident",
    "_broadcast_file",
+   "_feed_lapctx",
    "_garage_sync",
    "_hold_window",
+   "_lap_event_fh",
    "_msgbox",
+   "_on_lap_event",
    "_on_penalty",
    "_radio_log",
    "_raw_put",
@@ -219,7 +232,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 1974
+  "lines": 2053
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -496,7 +509,7 @@
   "files": [
    "garage.db"
   ],
-  "lines": 462
+  "lines": 489
  },
  "healthcheck.py": {
   "funcs": [
@@ -529,6 +542,14 @@
   "routes": [],
   "files": [],
   "lines": 207
+ },
+ "lapctx.py": {
+  "funcs": [
+   "_selftest"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 660
  },
  "lint.py": {
   "funcs": [

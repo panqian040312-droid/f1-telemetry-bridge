@@ -1,4 +1,43 @@
 {
+ "_tyre_raw.py": {
+  "doc": "开发期探针：从 raw/*.bin 里重建\"按配方分组的每圈实测\"（圈速 / 胎龄 / 四轮磨损 / 油）。",
+  "lines": 106,
+  "funcs": [
+   {
+    "name": "scan",
+    "line": 21,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "show",
+    "line": 75,
+    "args": 3,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 98,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [
+   "packets"
+  ],
+  "routes": [],
+  "is_http": false,
+  "files": [],
+  "tables": [],
+  "udp": {
+   "COMPOUND": {}
+  },
+  "has_main": true
+ },
  "aec_probe.py": {
   "doc": "回声消除可行性探针 —— 先量数据，再决定要不要工程化。",
   "lines": 371,
@@ -274,7 +313,7 @@
  },
  "analysis.py": {
   "doc": "把桥收到的实时数据累积成\"圈次日志\"，并算出策略结论。",
-  "lines": 851,
+  "lines": 864,
   "funcs": [
    {
     "name": "_fmt",
@@ -295,7 +334,7 @@
    {
     "name": "LapLog",
     "line": 42,
-    "methods": 28
+    "methods": 29
    }
   ],
   "imports": [],
@@ -661,228 +700,249 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 1974,
+  "lines": 2053,
   "funcs": [
    {
     "name": "_store_tables",
-    "line": 68,
+    "line": 69,
     "args": 1,
     "doc": "把\"整张表\"类的数据塞进 LIVE：对手的胎、每圈名次、赛车手名、调校、成绩单。",
     "private": true
    },
    {
     "name": "save_pits",
-    "line": 113,
+    "line": 114,
     "args": 0,
     "doc": "原子写：走 atomicio（临时名带 pid/线程，被占用会自动重试）。",
     "private": false
    },
    {
     "name": "pit_approach",
-    "line": 127,
+    "line": 128,
     "args": 1,
     "doc": "离进站口还有多少米。不知道进站口在哪就返回 None（当成\"还远\"）。",
     "private": false
    },
    {
     "name": "_add_incident",
-    "line": 153,
+    "line": 154,
     "args": 5,
     "doc": "",
     "private": true
    },
    {
     "name": "_track_incidents",
-    "line": 163,
+    "line": 164,
     "args": 0,
     "doc": "按 60Hz 的车遥测包算一次：这一帧有没有锁死 / 打滑 / 压草",
     "private": true
    },
    {
     "name": "recent_incidents",
-    "line": 195,
+    "line": 196,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_warn_file",
-    "line": 227,
+    "line": 228,
     "args": 1,
     "doc": "把告警追加进 logs/warnings.log，同时打到标准输出。",
     "private": true
    },
    {
     "name": "warn",
-    "line": 250,
+    "line": 251,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "_broadcast_file",
-    "line": 278,
+    "line": 279,
     "args": 1,
     "doc": "一句话一行 JSON 追加到 logs/broadcast.jsonl。写不出去就吞掉。",
     "private": true
    },
    {
     "name": "_radio_log",
-    "line": 349,
+    "line": 350,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "voice_loop",
-    "line": 353,
+    "line": 354,
     "args": 0,
     "doc": "规则播报：只在事件发生时报，不刷屏。",
     "private": false
    },
    {
     "name": "rivals_snapshot",
-    "line": 750,
+    "line": 751,
     "args": 0,
     "doc": "全场每台车现在的胎：配方 + 这套跑了多少圈。",
     "private": false
    },
    {
     "name": "current_for_analysis",
-    "line": 789,
+    "line": 790,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "lap_log",
-    "line": 808,
+    "line": 809,
     "args": 2,
     "doc": "每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。",
     "private": false
    },
    {
     "name": "_raw_put",
-    "line": 1032,
+    "line": 1033,
     "args": 1,
     "doc": "原始包入队。收包线程只做这一件事，真正的写盘在 _raw_writer 里。",
     "private": true
    },
    {
     "name": "_garage_sync",
-    "line": 1052,
+    "line": 1059,
     "args": 1,
     "doc": "把新完成的圈写进车库数据库（长期保存，按赛道归档）",
     "private": true
    },
    {
+    "name": "_lap_event_fh",
+    "line": 1085,
+    "args": 0,
+    "doc": "实验材料：每个圈事件写一行 JSON。行缓冲，taskkill /F 也只丢最后一行。",
+    "private": true
+   },
+   {
+    "name": "_feed_lapctx",
+    "line": 1099,
+    "args": 1,
+    "doc": "P0-1：把这一包喂给字段台账 + 圈事件机。任何异常都不许影响收包与解析。",
+    "private": true
+   },
+   {
+    "name": "_on_lap_event",
+    "line": 1113,
+    "args": 1,
+    "doc": "圈事件：落盘 + 更新 /state 计数。事件本身不写数据库（P0-2 才接）。",
+    "private": true
+   },
+   {
     "name": "_on_penalty",
-    "line": 1078,
+    "line": 1151,
     "args": 1,
     "doc": "罚单落库。**全场都记**，不靠 parsed[\"player\"] 过滤 ——",
     "private": true
    },
    {
     "name": "_reject_packet",
-    "line": 1099,
+    "line": 1172,
     "args": 4,
     "doc": "一包不该进当前状态时的统一出口：只计数、只告警，一个字段都不写。",
     "private": true
    },
    {
     "name": "_update_live",
-    "line": 1132,
+    "line": 1205,
     "args": 1,
     "doc": "把这一包的实时字段并进 LIVE —— 策略判据读的就是它。",
     "private": true
    },
    {
     "name": "_reset_lost",
-    "line": 1172,
+    "line": 1245,
     "args": 0,
     "doc": "场次变了 / 倒带之后重新学步长。倒带会让帧号倒退，旧基准必须作废。",
     "private": true
    },
    {
     "name": "_track_lost",
-    "line": 1177,
+    "line": 1250,
     "args": 3,
     "doc": "按帧号差判断这一包之前丢了几条。返回新丢的条数，0 = 没丢。",
     "private": true
    },
    {
     "name": "on_packet",
-    "line": 1226,
+    "line": 1299,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "snapshot",
-    "line": 1343,
+    "line": 1417,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "run_http",
-    "line": 1482,
+    "line": 1561,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dump_loop",
-    "line": 1490,
+    "line": 1569,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "game_udp_settings",
-    "line": 1518,
+    "line": 1597,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 1551,
+    "line": 1630,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 1563,
+    "line": 1642,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 1572,
+    "line": 1651,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 1611,
+    "line": 1690,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 1942,
+    "line": 2021,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 1954,
+    "line": 2033,
     "args": 0,
     "doc": "",
     "private": true
@@ -891,17 +951,17 @@
   "classes": [
    {
     "name": "Voice",
-    "line": 293,
+    "line": 294,
     "methods": 3
    },
    {
     "name": "Recorder",
-    "line": 838,
+    "line": 839,
     "methods": 6
    },
    {
     "name": "Handler",
-    "line": 1429,
+    "line": 1508,
     "methods": 3
    }
   ],
@@ -911,6 +971,7 @@
    "coach",
    "driving",
    "garage",
+   "lapctx",
    "mode",
    "packets",
    "radio",
@@ -2076,7 +2137,7 @@
  },
  "garage.py": {
   "doc": "车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步",
-  "lines": 462,
+  "lines": 489,
   "funcs": [
    {
     "name": "track_name",
@@ -2094,21 +2155,21 @@
    },
    {
     "name": "list_tracks",
-    "line": 367,
+    "line": 394,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "track_report",
-    "line": 382,
+    "line": 409,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 430,
+    "line": 457,
     "args": 0,
     "doc": "",
     "private": false
@@ -2130,7 +2191,8 @@
   "tables": [
    "events",
    "laps",
-   "sessions"
+   "sessions",
+   "stint_fits"
   ],
   "udp": {
    "TRACKS": {}
@@ -2274,6 +2336,48 @@
    }
   ],
   "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "lapctx.py": {
+  "doc": "圈上下文 / 字段台账 / 圈事件状态机（P0-1）。",
+  "lines": 660,
+  "funcs": [
+   {
+    "name": "_selftest",
+    "line": 533,
+    "args": 0,
+    "doc": "用合成序列验证四条关键路径。不依赖任何外部数据。",
+    "private": true
+   }
+  ],
+  "classes": [
+   {
+    "name": "Sample",
+    "line": 58,
+    "methods": 1
+   },
+   {
+    "name": "Ledger",
+    "line": 70,
+    "methods": 4
+   },
+   {
+    "name": "LapContext",
+    "line": 138,
+    "methods": 5
+   },
+   {
+    "name": "LapTracker",
+    "line": 237,
+    "methods": 9
+   }
+  ],
   "imports": [],
   "routes": [],
   "is_http": false,

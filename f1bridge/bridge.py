@@ -41,6 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import atomicio
 import coach
 import driving
+import lapctx
 import mode
 import packets as pk
 import radio
@@ -1044,6 +1045,12 @@ def _raw_put(data):
         # 队列满说明写盘跟不上。丢这一包，但记账 —— 不能让"原始档缺数据"变成无声的
         _RAW_DROPS[0] += 1
 
+# 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。旧的 LOG（analysis.LapLog）继续跑，
+# 作为"对照模型"——两者都写事件流，赛后可以逐圈对账，看新链路和旧口径差在哪。
+LAPCTX = lapctx.LapTracker()
+_LAPEV_FH = [None]          # logs/lap_events_*.jsonl，行缓冲（强杀只丢最后一行）
+_LAPEV_N = [0]
+
 _GARAGE_N = 0
 _GARAGE_LAST = [None]   # 最后写进库的那条圈 (圈号, recordedAt)，用来发现"被就地改写"
 HTTP_PORT = [8765]      # 只为了让"非 main 的函数"也能拼出面板地址（原来直接用了 args）
@@ -1073,6 +1080,72 @@ def _garage_sync(parsed):
                 _GARAGE_LAST[0] = key
     except Exception as e:
         warn("写车库出错：%s" % str(e)[:120])
+
+
+def _lap_event_fh():
+    """实验材料：每个圈事件写一行 JSON。行缓冲，taskkill /F 也只丢最后一行。"""
+    if _LAPEV_FH[0] is None:
+        d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+        try:
+            os.makedirs(d, exist_ok=True)
+            _LAPEV_FH[0] = open(os.path.join(d, "lap_events_%s.jsonl"
+                                             % time.strftime("%Y%m%d")),
+                                "a", encoding="utf-8", buffering=1)
+        except OSError:
+            _LAPEV_FH[0] = False
+    return _LAPEV_FH[0] or None
+
+
+def _feed_lapctx(parsed):
+    """P0-1：把这一包喂给字段台账 + 圈事件机。任何异常都不许影响收包与解析。"""
+    err = 0
+    try:
+        for ev in LAPCTX.on_packet(parsed):
+            _on_lap_event(ev)
+    except Exception as e:
+        with LOCK:
+            STATE["lapctxErrors"] = STATE.get("lapctxErrors", 0) + 1
+            err = STATE["lapctxErrors"]
+        if err <= 3:
+            warn("圈上下文出错（已跳过，继续解析）：%s" % str(e)[:120])
+
+
+def _on_lap_event(ev):
+    """圈事件：落盘 + 更新 /state 计数。事件本身不写数据库（P0-2 才接）。"""
+    kind = ev.get("type") or "?"
+    fh = _lap_event_fh()
+    if fh is not None:
+        try:
+            line = dict(ev)
+            rec = line.pop("record", None)
+            if rec is not None:
+                line["record"] = rec
+            fh.write(json.dumps(line, ensure_ascii=False) + "\n")
+            _LAPEV_N[0] += 1
+        except Exception:
+            pass
+    with LOCK:
+        lc = STATE.get("lapctx")
+        if not isinstance(lc, dict):
+            lc = {}
+            STATE["lapctx"] = lc
+        cnt = lc.get("counts")
+        if not isinstance(cnt, dict):
+            cnt = {"closed": 0, "finished": 0, "invalidated": 0, "sessions": 0, "anomalies": 0}
+            lc["counts"] = cnt
+        key = {"LapClosed": "closed", "LapFinished": "finished",
+               "LapInvalidated": "invalidated", "SessionChanged": "sessions",
+               "FlashbackAnomaly": "anomalies"}.get(kind)
+        if key:
+            cnt[key] = cnt.get(key, 0) + 1
+        lc["lastEvent"] = {"type": kind, "lap": ev.get("lap"),
+                           "at": ev.get("at"), "stale": ev.get("stale")}
+        if kind in ("FlashbackAnomaly", "LapGap", "LapContextMismatch"):
+            lc["lastProblem"] = {"type": kind, "detail": {k: v for k, v in ev.items()
+                                                          if k not in ("record", "at")},
+                                 "at": ev.get("at")}
+        lc["eventsWritten"] = _LAPEV_N[0]
+        lc["anomaly"] = LAPCTX.anomaly
 
 
 def _on_penalty(parsed):
@@ -1243,6 +1316,7 @@ def on_packet(data):
         STATE["raw"][key] = {"bytes": len(data), "hex": data[:64].hex()}
         _update_live(parsed)
         _nl = _track_lost(pid, parsed.get("frameIdentifier"), parsed.get("sessionUID"))
+        _feed_lapctx(parsed)
         if _nl:
             STATE["lostFrames"][key] = STATE["lostFrames"].get(key, 0) + _nl
             STATE["lostFramesTotal"] = STATE.get("lostFramesTotal", 0) + _nl
@@ -1359,6 +1433,11 @@ def snapshot():
     s["silentForSec"] = (round(time.time() - s["lastPacketAt"], 1)
                          if s["lastPacketAt"] else None)
     s["lapsRecorded"] = len(LOG.laps)
+    # P0-1：新链路（字段台账 + 圈事件）的可观测面。旧 LOG 仍在跑，作为对照。
+    s["lapctx"] = dict(STATE.get("lapctx") or {})
+    s["lapctx"]["closedLaps"] = sorted(LAPCTX.closed)
+    s["lapctx"]["staleRecent"] = list(LAPCTX.stale_report)[-5:]
+    s["lapctx"]["errors"] = STATE.get("lapctxErrors", 0)
     # 每场一个 UID：AI 会话 id 靠它区分场次，换场自动开新会话
     s["sessionUID"] = STATE.get("sessionUID")
     s["incidents"] = recent_incidents()
