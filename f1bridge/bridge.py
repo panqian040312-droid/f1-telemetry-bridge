@@ -1152,6 +1152,32 @@ def _lap_event_fh():
     return _LAPEV_FH[0] or None
 
 
+def _feed_side_channels(parsed, pid):
+    """侧信道：历史包补对手圈速、参与者包挂名字。
+
+    抽成函数是因为 on_packet 已经顶到 120 行上限（lint 会拦）。
+    """
+    if pid == 11:                      # 历史包：每车完整圈速（桥中途起来也能补齐）
+        try:
+            RIVALS.ingest_history(parsed.get("sessionHistory") or {},
+                                  parsed.get("playerCarIndex"))
+        except Exception:
+            pass
+    elif pid == 12:                    # 胎套包：对手装配配方 + 磨损 + 剩余寿命
+        try:
+            lap = ((STATE.get("scope") or {}).get("2", {}).get("lapData") or {}).get("currentLapNum") or 0
+            RIVALS.ingest_tyresets(parsed.get("tyreSets"), lap,
+                                   parsed.get("playerCarIndex"))
+        except Exception:
+            pass
+    elif pid == 4:                     # 参与者：把名字挂到对手跟踪上（AI 要念人名）
+        try:
+            for d in ((parsed.get("participants") or {}).get("drivers") or []):
+                RIVALS.set_name(d.get("carIdx"), d.get("name"))
+        except Exception:
+            pass
+
+
 def _feed_lapctx(parsed):
     """P0-1：把这一包喂给字段台账 + 圈事件机。任何异常都不许影响收包与解析。"""
     err = 0
@@ -1420,13 +1446,8 @@ def on_packet(data):
         STATE["scope"][key] = parsed
         STATE["raw"][key] = {"bytes": len(data), "hex": data[:64].hex()}
         _update_live(parsed)
-        if pid == 4:                       # 参与者：把名字挂到对手跟踪上（AI 要念人名）
-            try:
-                for d in ((parsed.get("participants") or {}).get("drivers") or []):
-                    RIVALS.set_name(d.get("carIdx"), d.get("name"))
-            except Exception:
-                pass
         _nl = _track_lost(pid, parsed.get("frameIdentifier"), parsed.get("sessionUID"))
+        _feed_side_channels(parsed, pid)
         _feed_lapctx(parsed)
         if _nl:
             STATE["lostFrames"][key] = STATE["lostFrames"].get(key, 0) + _nl

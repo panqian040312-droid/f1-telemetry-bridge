@@ -185,6 +185,7 @@
    "_add_incident",
    "_broadcast_file",
    "_feed_lapctx",
+   "_feed_side_channels",
    "_garage_sync",
    "_hold_window",
    "_lap_event_fh",
@@ -239,7 +240,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2255
+  "lines": 2276
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -1051,7 +1052,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 291
+  "lines": 397
  },
  "selftest.py": {
   "funcs": [
