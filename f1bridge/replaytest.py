@@ -136,13 +136,23 @@ def case_normal(raw):
 
 
 def case_drop5(raw):
+    # 基准：不丢包跑一遍（同一个 raw、同样的过滤），拿到"应该有哪些圈"
+    g0 = _fresh_db("drop5_base")
+    _n, _k, _p = _feed_raw(raw)
+    base = {r["lap"] for r in _rows(g0)}
+    g0.close()
+
     g = _fresh_db("drop5")
     n, kept, _p95 = _feed_raw(raw, drop=0.05)
     rows = _rows(g)
     lapnos = [r["lap"] for r in rows]
-    ok = len(lapnos) == len(set(lapnos)) and g.stats["failed"] == 0
-    return ok, "丢包 5%%（喂入 %d）｜圈 %d｜无重复 %s｜失败 %d" % (
-        kept, len(rows), len(lapnos) == len(set(lapnos)), g.stats["failed"])
+    missing = sorted(base - set(lapnos))
+    # 丢包场景的判据：兜住的是"圈记录完整性"，不是"没有重复"
+    ok = (len(lapnos) == len(set(lapnos)) and g.stats["failed"] == 0
+          and set(lapnos).issubset(base) and len(missing) <= 2)
+    return ok, "基准 %d 圈｜丢包后 %d 圈｜缺 %s｜无重复 %s｜失败 %d" % (
+        len(base), len(rows), missing[:5] or "无",
+        len(lapnos) == len(set(lapnos)), g.stats["failed"])
 
 
 def case_damage(raw):
@@ -164,10 +174,16 @@ def case_flashback(_raw):
             bridge._on_lap_event(ev)
     rows = _rows(g)
     inv = [e for e in tr.recent if e["type"] == "LapInvalidated"]
-    rev4 = [r["revision"] for r in rows if r["lap"] == 4]
-    ok = len(inv) == 1 and len(rows) <= 5 and (not rev4 or max(rev4) >= 2)
-    return ok, "行数 %d（应 ≤5）｜撤销 %d 次｜第 4 圈 revision %s" % (
-        len(rows), len(inv), rev4)
+    by_lap = {r["lap"]: r for r in rows}
+    l4 = by_lap.get(4) or {}
+    hist = g.revisions_for_uid(UID, lap=4)
+    ok = (len(inv) == 1 and sorted(by_lap) == [1, 2, 3, 4]
+          and l4.get("valid") is True and l4.get("revision") == 2
+          and l4.get("lapTimeMs") == 91000
+          and any(h.get("reason") == "flashback" for h in hist))
+    return ok, ("圈 %s｜撤销 %d｜4 圈 valid=%s rev=%s ms=%s｜历史 %s" % (
+        sorted(by_lap), len(inv), l4.get("valid"), l4.get("revision"),
+        l4.get("lapTimeMs"), [h.get("reason") for h in hist]))
 
 
 def case_finish(_raw):
@@ -181,13 +197,28 @@ def case_finish(_raw):
 
 
 def case_restart(raw):
+    """真重启：关连接 → 新连接 → 空内存 → 只从库里恢复 → 再重放同一份 raw。"""
     g = _fresh_db("restart")
     _feed_raw(raw, limit=80000)
-    first = {r["lap"]: r["revision"] for r in _rows(g)}
-    _feed_raw(raw, limit=80000)           # 同一份数据再来一遍（模拟桥重启后重放）
-    second = {r["lap"]: r["revision"] for r in _rows(g)}
-    ok = first == second and g.stats["failed"] == 0
-    return ok, "首轮 %s｜重放 %s｜幂等 %s" % (first, second, first == second)
+    uid = _cur_uid()
+    first = {r["lap"]: (r["revision"], r["lapTimeMs"]) for r in _rows(g)}
+    path = g.path
+    g.close()                                  # 相当于桥进程退出
+
+    g2 = garage.Garage(path)                   # 新连接，只能靠库里恢复
+    bridge.GARAGE = g2
+    bridge.LAPCTX = lapctx.LapTracker()        # 内存清空
+    recovered = {r["lap"]: (r["revision"], r["lapTimeMs"])
+                 for r in g2.laps_for_uid(uid, include_invalid=True)}
+    mem_empty = bridge.LAPCTX.closed_laps(uid) == []
+
+    _feed_raw(raw, limit=80000)                # 同一份数据重放
+    second = {r["lap"]: (r["revision"], r["lapTimeMs"])
+              for r in g2.laps_for_uid(uid, include_invalid=True)}
+    ok = (recovered == first and mem_empty and second == first
+          and g2.stats["failed"] == 0)
+    return ok, ("重启前 %d 圈｜库内恢复 %d 圈｜内存空 %s｜重放后一致 %s"
+                % (len(first), len(recovered), mem_empty, second == first))
 
 
 CASES = {"normal": case_normal, "drop5": case_drop5, "damage": case_damage,
@@ -202,9 +233,13 @@ def main():
 
     raw = args.raw
     if not raw:
-        cand = sorted(glob.glob(os.path.join(HERE, "raw", "*.bin")))
-        cand = [c for c in cand if os.path.getsize(c) > 10 * 1024 * 1024]
-        raw = cand[-1] if cand else None
+        # 回归用巴西站（英特拉格斯）。10 月那批是巴西，11 月之后是别的赛道。
+        cand = [c for c in glob.glob(os.path.join(HERE, "raw", "raw_2026102*.bin"))
+                if os.path.getsize(c) > 50 * 1024 * 1024]
+        if not cand:
+            cand = [c for c in glob.glob(os.path.join(HERE, "raw", "*.bin"))
+                    if os.path.getsize(c) > 10 * 1024 * 1024]
+        raw = sorted(cand)[-1] if cand else None
     if raw is None:
         print("找不到可回放的 raw 文件")
         return 2

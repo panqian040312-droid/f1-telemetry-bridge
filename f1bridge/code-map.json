@@ -2399,25 +2399,39 @@
  },
  "lapctx.py": {
   "doc": "圈上下文 / 字段台账 / 圈事件状态机（P0-1）。",
-  "lines": 712,
+  "lines": 812,
   "funcs": [
    {
     "name": "_synth_pkt",
-    "line": 571,
+    "line": 625,
+    "args": 3,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_pkt_only_lap",
+    "line": 631,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_synth_frame",
-    "line": 577,
+    "line": 639,
     "args": 3,
     "doc": "一帧三种包。注意：真实的 60 Hz 下同一帧里三个包时间几乎相同，",
     "private": true
    },
    {
+    "name": "_st_future_and_rewind",
+    "line": 668,
+    "args": 1,
+    "doc": "未来样本 + 同圈倒带两条边界用例（从 _selftest 里拆出来，避免超长函数）。",
+    "private": true
+   },
+   {
     "name": "_selftest",
-    "line": 606,
+    "line": 704,
     "args": 0,
     "doc": "用合成序列验证四条关键路径。不依赖任何外部数据。",
     "private": true
@@ -2426,22 +2440,22 @@
   "classes": [
    {
     "name": "Sample",
-    "line": 60,
+    "line": 74,
     "methods": 1
    },
    {
     "name": "Ledger",
-    "line": 72,
+    "line": 86,
     "methods": 4
    },
    {
     "name": "LapContext",
-    "line": 140,
+    "line": 163,
     "methods": 5
    },
    {
     "name": "LapTracker",
-    "line": 239,
+    "line": 262,
     "methods": 10
    }
   ],
@@ -4382,7 +4396,7 @@
  },
  "replaytest.py": {
   "doc": "回放与故障注入测试（P0-4）。",
-  "lines": 238,
+  "lines": 273,
   "funcs": [
    {
     "name": "_fresh_db",
@@ -4435,35 +4449,35 @@
    },
    {
     "name": "case_damage",
-    "line": 148,
+    "line": 158,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "case_flashback",
-    "line": 157,
+    "line": 167,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "case_finish",
-    "line": 173,
+    "line": 189,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "case_restart",
-    "line": 183,
+    "line": 199,
     "args": 1,
-    "doc": "",
+    "doc": "真重启：关连接 → 新连接 → 空内存 → 只从库里恢复 → 再重放同一份 raw。",
     "private": false
    },
    {
     "name": "main",
-    "line": 197,
+    "line": 228,
     "args": 0,
     "doc": "",
     "private": false

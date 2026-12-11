@@ -36,6 +36,7 @@ VALID = "valid"
 STALE = "stale"                    # 超过允许时效
 INVALID = "invalid"                # 数据本身无效
 UNINIT = "uninitialized"           # 本圈还没建立基准
+FUTURE = "future"                  # 样本晚于圈结束边界：属于下一圈，不许记进这一圈
 
 # 实测步长（bridge.py 注释里的 raw 统计）+ 任务书 §3.4 的初始允许滞后（毫秒）
 DEFAULT_LAG_MS = {
@@ -54,6 +55,19 @@ DEFAULT_LAG_MS = {
     "weather": 1000.0,
     "position": 34.0,      # LapData 每帧
     "sector": 0.0,         # 分段用圈内缓存，不按时间判新鲜度
+}
+
+# 允许"略微早于边界之后"的容忍量（毫秒）。同一帧里各包到达顺序不定，
+# LapData 可能先于 CarStatus/CarDamage 到，此时最新样本的时间戳比边界晚一点点 ——
+# 那是"跨线那一刻的状态"，不是下一圈的数据。
+# 超过这个量就认定样本属于下一圈，整条字段作废（返回 None + future），
+# 绝不用它冒充本圈值。取值是"该字段的一个发送周期"：
+FUTURE_TOL_MS = {
+    "compound": 35.0, "tyre_age": 35.0, "fuel": 35.0,
+    "ers_mj": 35.0, "ers_at_line": 35.0, "position": 35.0,
+    "wear": 150.0, "tread": 150.0, "brake_temp": 150.0,
+    "track_temp": 500.0, "air_temp": 500.0, "weather": 500.0,
+    "last_lap_ms": 0.0, "last_lap_invalid": 0.0, "sector": 0.0,
 }
 
 
@@ -77,11 +91,14 @@ class Ledger(object):
     不能让台账自己猜。
     """
 
-    def __init__(self, lag_ms=None):
+    def __init__(self, lag_ms=None, future_tol_ms=None):
         self.f = {}
         self.lag = dict(DEFAULT_LAG_MS)
         if lag_ms:
             self.lag.update(lag_ms)
+        self.future_tol = dict(FUTURE_TOL_MS)
+        if future_tol_ms:
+            self.future_tol.update(future_tol_ms)
         self.writes = 0
         self.rejected = 0          # 被"旧样本"挡掉的次数（可观测）
 
@@ -119,6 +136,12 @@ class Ledger(object):
             return None, s.validity, None
         if boundary_ms is not None and s.session_time is not None:
             lag = (boundary_ms - s.session_time) * 1000.0
+            # 负 lag = 样本在边界之后。少许容忍（同帧内包序不定），
+            # 超出一个发送周期就判"这是下一圈的数据"，不许记进这一圈。
+            if lag < 0:
+                tol = self.future_tol.get(name, 0.0)
+                if -lag > tol:
+                    return None, FUTURE, round(lag, 1)
         elif now is not None:
             lag = (now - s.received_at) * 1000.0
         else:
@@ -261,6 +284,8 @@ class LapTracker(object):
         self._pending_close = None
         self._last_closed_ms = None
         self._sticky_invalid = False
+        self._last_st = None             # 上一包的 sessionTime，用来发现"时间往回跳"
+        self._pending_rewind = False     # 游戏发了 FLBK 事件，下一帧重置圈内上下文
 
     # ---- 工具 -----------------------------------------------------
     def _emit(self, ev):
@@ -280,7 +305,7 @@ class LapTracker(object):
         self.closed = {}
         self.revision = {}
         self.anomaly = False
-        self.ledger = Ledger(self.ledger.lag)
+        self.ledger = Ledger(self.ledger.lag, self.ledger.future_tol)
 
     def _open_lap(self, n, st, fid, boundary=None):
         """开一圈新上下文，并抓圈首基准（配方/胎龄/油量）。"""
@@ -502,6 +527,11 @@ class LapTracker(object):
                                  s.get("ersHarvestedThisLapMJ"))
                 self._fill_baseline(self.ctx, st, fid)
 
+        elif pid == 3:
+            # 游戏自己发的倒带事件。圈号可能还没退，靠它会更快一步知道。
+            if str(parsed.get("code") or "").strip() == "FLBK":
+                self._pending_rewind = True
+
         elif pid == 10:
             d = parsed.get("carDamage") or {}
             self.ledger.put("wear", d.get("tyresWearPercent"), st, fid)
@@ -512,6 +542,8 @@ class LapTracker(object):
             if self.ctx is not None:
                 self.ctx.add_tread(t.get("tyresSurfaceTemperatureC"))
 
+        if st is not None:
+            self._last_st = st
         return evs
 
     def _on_lap_number(self, n, st, fid, lp):
@@ -523,6 +555,28 @@ class LapTracker(object):
             self.lap = n
             self._open_lap(n, st, fid)
             return evs
+
+        # ---- 同圈倒带：圈号没退，但时间往回跳（或游戏发了 FLBK）----
+        # 只靠圈号判断会漏：F1 25 的倒带常常只回几十秒（甚至只在弯里退一点），
+        # 圈号根本不减。漏掉的后果是圈内累计（分段缓存、ERS 峰值、胎温均值）
+        # 继续沿用上一遍的数据，重跑那圈的 S1/S2 与上一遍一模一样。
+        rewound = bool(self._pending_rewind)
+        if (not rewound and st is not None and self._last_st is not None
+                and st < self._last_st - 0.5):
+            rewound = True
+        if rewound:
+            self._pending_rewind = False
+            self.ledger.reset_after_rewind()
+            self._last_st = st
+            if n == self.lap:
+                self.ctx = None
+                self._open_lap(n, st, fid)
+                evs.append(self._emit({"type": "LapRewoundInLap", "lap": n,
+                                       "at": st}))
+                return evs
+            # 圈号也退了：不要在这里 return，交给下面的 Flashback 分支去撤销；
+            # 拦在这里会让"跨圈倒带"永远不产生 LapInvalidated（只靠下一帧补救，
+            # 撤销会晚一帧，且丢包时可能补不上）。
 
         # ---- 回退（Flashback）------------------------------------
         if n < self.lap:
@@ -574,6 +628,14 @@ def _synth_pkt(pid, st, fid, **kw):
     d.update(kw)
     return d
 
+def _pkt_only_lap(t, n, lap_ms=None):
+    lp = {"currentLapNum": n, "position": 5, "sector1": 30000, "sector2": 30000,
+          "pitStatusId": 0}
+    if lap_ms:
+        lp["lastLapTimeMs"] = lap_ms
+    return [_synth_pkt(2, t, int(t * 60), lapData=lp)]
+
+
 def _synth_frame(t, n, lap_ms=None, **kw):
     """一帧三种包。注意：真实的 60 Hz 下同一帧里三个包时间几乎相同，
     所以这里用 steps 让每圈跨 1 秒、每 0.5 秒一帧，才能真实检验时效判定。"""
@@ -601,6 +663,42 @@ def _synth_frame(t, n, lap_ms=None, **kw):
         if 2 not in skip:
             out.append(_synth_pkt(2, ts, fid, lapData=dict(lp)))
     return out
+
+
+def _st_future_and_rewind(check):
+    """未来样本 + 同圈倒带两条边界用例（从 _selftest 里拆出来，避免超长函数）。"""
+    # 3c) 未来样本：边界之后太远的磨损不许记进本圈
+    tr = LapTracker()
+    evs = []
+    for n in (1, 2, 3):
+        for p in _synth_frame(100.0 + n * 90, n, lap_ms=90000):
+            evs.extend(tr.on_packet(p))
+    # 模拟"下一圈的数据"：样本时间比跨线边界晚 5 秒
+    tr.ledger.put("wear", [99.0, 99.0, 99.0, 99.0],
+                  session_time=100.0 + 4 * 90 + 5, frame_id=999999)
+    for p in _synth_frame(100.0 + 4 * 90, 4, lap_ms=90000, skip=(10,)):
+        evs.extend(tr.on_packet(p))
+    fut = [e for e in evs if e["type"] == "LapClosed" and e["lap"] == 3]
+    check("未来样本被拒（不给下一圈的磨损记进本圈）",
+          bool(fut) and fut[0]["record"]["tyresWearPercent"] is None,
+          str(fut[0]["record"]["tyresWearPercent"]) if fut else "none")
+
+    # 3d) 同圈倒带：圈号不变、时间往回跳 → 圈内上下文重置
+    tr = LapTracker()
+    evs = []
+    for p in _synth_frame(100.0, 2, lap_ms=0):
+        evs.extend(tr.on_packet(p))
+    for k in range(3):
+        for p in _pkt_only_lap(102.0 + k, 2):
+            evs.extend(tr.on_packet(p))
+    old_s1 = tr.ctx.s1 if tr.ctx else None
+    for p in _pkt_only_lap(70.0, 2):        # 时间倒退 30 秒，圈号仍是 2
+        evs.extend(tr.on_packet(p))
+    check("同圈倒带被识别并重置上下文",
+          any(e["type"] == "LapRewoundInLap" for e in evs)
+          and tr.ctx is not None and tr.ctx.s1 is None and old_s1 is not None,
+          str([e["type"] for e in evs]))
+
 
 
 def _selftest():
@@ -671,6 +769,8 @@ def _selftest():
     check("回响圈（同圈速+缺磨损）标 invalid",
           bool(echo) and echo[0]["record"]["invalid"] is True,
           str(echo[0]["record"].get("invalid") if echo else "none"))
+
+    _st_future_and_rewind(check)
 
     # 4) Flashback 回退一圈：撤销刚封存那圈，不删更早的
     tr = LapTracker()

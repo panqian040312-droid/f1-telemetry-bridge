@@ -553,13 +553,15 @@
  },
  "lapctx.py": {
   "funcs": [
+   "_pkt_only_lap",
    "_selftest",
+   "_st_future_and_rewind",
    "_synth_frame",
    "_synth_pkt"
   ],
   "routes": [],
   "files": [],
-  "lines": 712
+  "lines": 812
  },
  "lint.py": {
   "funcs": [
@@ -1018,7 +1020,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 238
+  "lines": 273
  },
  "selftest.py": {
   "funcs": [
