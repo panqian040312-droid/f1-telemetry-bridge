@@ -43,6 +43,7 @@ import atomicio
 import coach
 import driving
 import lapctx
+import rivals
 import mode
 import packets as pk
 import radio
@@ -1049,6 +1050,7 @@ def _raw_put(data):
 # 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。旧的 LOG（analysis.LapLog）继续跑，
 # 作为"对照模型"——两者都写事件流，赛后可以逐圈对账，看新链路和旧口径差在哪。
 LAPCTX = lapctx.LapTracker()
+RIVALS = rivals.RivalTracker()      # 对手逐车跟踪（配方读不到，用圈速+进站反推）
 # 圈落库走哪条链路（P0-2）：
 #   event  = 新链路（lapctx 事件 → garage.add_lap），默认
 #   legacy = 旧的 _garage_sync（依赖 LOG.laps 长度），留作对照
@@ -1113,6 +1115,27 @@ def _garage_sync(parsed):
                 _GARAGE_LAST[0] = key
     except Exception as e:
         warn("写车库出错：%s" % str(e)[:120])
+
+
+_RIVALS_ON = True
+
+
+def rivals_estimate():
+    """对手推算：全场每车"跑了几圈、停了几次、像什么胎、还要不要再停"。
+
+    配方游戏不给（AI 车 m_actualTyreCompound = 0、SessionHistory 胎段也是 0），
+    所以这里全部是**推算**，字段带 confidence。不要当读数用。
+    """
+    if not _RIVALS_ON:
+        return []
+    lap = (STATE.get("scope") or {}).get("2", {}).get("lapData") or {}
+    cur = lap.get("currentLapNum") or 0
+    sess = (STATE.get("scope") or {}).get("1", {}).get("session") or {}
+    total = sess.get("totalLaps") or 0
+    try:
+        return RIVALS.estimate_all(cur, total)
+    except Exception:
+        return []
 
 
 def _lap_event_fh():
@@ -1573,6 +1596,7 @@ def snapshot():
     s["lapctx"]["closedLaps"] = LAPCTX.closed_laps()
     s["lapctx"]["staleRecent"] = list(LAPCTX.stale_report)[-5:]
     s["lapctx"]["errors"] = STATE.get("lapctxErrors", 0)
+    s["rivalsEst"] = rivals_estimate()
     # P0-3：落库对账（预期圈 vs 库内有效圈）+ 管线状态（队列/丢包/解析延迟）
     s["garage"] = garage_status()
     s["pipeline"] = pipeline_status()

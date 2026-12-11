@@ -215,6 +215,7 @@
    "pipeline_status",
    "pit_approach",
    "recent_incidents",
+   "rivals_estimate",
    "rivals_snapshot",
    "run_http",
    "run_tray",
@@ -238,7 +239,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2225
+  "lines": 2249
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -416,7 +417,7 @@
    "/strategy"
   ],
   "files": [],
-  "lines": 444
+  "lines": 461
  },
  "corners.py": {
   "funcs": [
@@ -1026,6 +1027,16 @@
   "routes": [],
   "files": [],
   "lines": 274
+ },
+ "rivals.py": {
+  "funcs": [
+   "_median",
+   "_run_raw",
+   "_selftest"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 277
  },
  "selftest.py": {
   "funcs": [

@@ -122,6 +122,23 @@ def build():
         elif sess.get("totalLaps") in (0, None):
             L.append("【环节】未知或车库 —— 没有比赛距离，别编剩余圈数")
 
+    # ---- 对手推算：配方读不到，用圈速和进站反推，必须标"推算"
+    est = st.get("rivalsEst") or []
+    if est:
+        me = lap.get("position") or 0
+        # 只报离我最近的两台（前一台、后一台）—— 工程师不会给你念全场
+        ordered = sorted([e for e in est if e.get("position")],
+                         key=lambda e: abs((e["position"] or 99) - me))
+        parts = []
+        for e in ordered[:2]:
+            parts.append("%s 第%d圈停%d次，这套%d圈、掉速%.2f，像%s胎（%s置信度）%s"
+                         % (e["name"], e.get("lastStopLap") or 0, e.get("stops") or 0,
+                            e.get("lapsUsed") or 0, e.get("paceLossSPerLap") or 0,
+                            e.get("compoundGuess") or "?",
+                            e.get("confidence") or "?",
+                            "→ 还要再停" if e.get("needsAnotherStop") else "→ 撑得完"))
+        L.append("【对手（推算，配方不是读出来的）】" + "；".join(parts))
+
     # ---- 雨：这是混合天气里最重要的一行
     fc = sess.get("weatherForecast") or []
     cur, turning = _rain_outlook(fc)
