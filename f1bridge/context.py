@@ -12,6 +12,7 @@
 """
 
 import json
+import time
 import os
 import urllib.request
 
@@ -55,18 +56,41 @@ def _rain_outlook(fc, now_min=None):
     return cur, turning
 
 
+_LAST = {"st": None, "strat": None, "at": 0.0}
+
+
 def build():
-    """返回给 AI 的情报文本。桥不通时返回一句说明，不抛异常。"""
+    """返回给 AI 的情报文本。桥不通时返回一句说明，不抛异常。
+
+    2026-12-11 正赛实测：问"其他人还停不停"时 AI 收到的是"情报是空的"，
+    它只能回"没听清"。原因是 `/state` 那一下超时（桥正在落库/写 raw），
+    而旧代码直接把空情报发出去 —— 宁可让 AI 说"我不知道"，也不能让它拿到空白还硬答。
+    现在：先重试一次，再退回 45 秒内的上一份快照并标明快照时间。
+    """
     st = _get("/state")
+    stale_note = ""
     if not st:
-        return "（遥测桥没响应：游戏可能在菜单里，或桥没启动）"
+        time.sleep(0.3)                      # 桥在忙时给一拍缓冲
+        st = _get("/state", timeout=4)
+    if not st:
+        age = time.time() - (_LAST["at"] or 0)
+        if _LAST["st"] is not None and age <= 45:
+            st, strat = _LAST["st"], _LAST["strat"] or {}
+            stale_note = "（注意：这是 %.0f 秒前的快照，桥刚才没响应；涉及位置/圈数的判断要说清是快照）" % age
+        else:
+            return "（遥测桥没响应：游戏可能在菜单里，或桥没启动。别猜任何数字）"
+    else:
+        strat = _get("/strategy") or {}
+        _LAST.update({"st": st, "strat": strat, "at": time.time()})
+
     sc = st.get("scope") or {}
     sess = sc.get("1") or {}
     lap = sc.get("2", {}).get("lapData") or {}
     status = sc.get("7", {}).get("carStatus") or {}
-    strat = _get("/strategy") or {}
 
     L = []
+    if stale_note:
+        L.append(stale_note)
 
     # ---- 场次 / 天气
     if sess:

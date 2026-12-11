@@ -372,18 +372,37 @@ class LapLog:
         vals = [l["fuelUsedKg"] for l in self.laps[-n - 1:] if l["fuelUsedKg"] and l["fuelUsedKg"] > 0]
         return round(statistics.median(vals), 3) if vals else None
 
+    # 实测磨损率（%/圈，后轴）：拉斯维加斯 15°C，见 stints.json。
+    # 当"本段样本不足"或"算出来离谱"时用它兜底 —— 否则红旗换新胎后的头两圈
+    # 会用 2 个点算出一个 8%/圈的斜率，直接喊"胎只剩 9 圈"（2026-12-11 正赛实测）。
+    WEAR_PER_LAP = {"C5": 6.0, "C4": 4.0, "C3": 2.9}
+
     def tyre_deg_per_lap(self):
-        """当前这段轮胎的每圈磨损速率（按磨损最快的那个轮算）"""
+        """当前这段轮胎的每圈磨损速率（按磨损最快的那个轮算）。
+
+        三道护栏：样本 ≥3 圈、算出来在 1–10 %/圈、否则回落到配方实测值。
+        """
         if self.stint_start_lap is None or self.stint_start_wear is None:
-            return None
+            return self._wear_fallback()
         cur = [l for l in self.laps if l["lap"] >= self.stint_start_lap and l["tyresWearPercent"]]
-        if len(cur) < 2:
-            return None
+        if len(cur) < 3:
+            return self._wear_fallback()
         last = cur[-1]["tyresWearPercent"]
         used_laps = cur[-1]["lap"] - self.stint_start_lap
         if used_laps <= 0:
-            return None
-        return round(abs(max(last) - self.stint_start_wear) / used_laps, 3)
+            return self._wear_fallback()
+        rate = abs(max(last) - self.stint_start_wear) / used_laps
+        if not (1.0 <= rate <= 10.0):      # 离谱 → 用配方基准，别拿它外推
+            return self._wear_fallback()
+        return round(rate, 3)
+
+    def _wear_fallback(self):
+        last = (self.laps[-1].get("compound") if self.laps else "") or ""
+        comp = (self.stint_compound or "") + " " + last
+        for key, val in self.WEAR_PER_LAP.items():
+            if key in comp:
+                return val
+        return None
 
     def slip_p95(self):
         """本圈滑移率 95 分位。实测基准：干地 0.07 左右，半雨 0.11 左右。

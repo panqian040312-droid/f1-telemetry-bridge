@@ -85,7 +85,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 864
+  "lines": 883
  },
  "asr_cloud.py": {
   "funcs": [
@@ -321,7 +321,11 @@
    "_next_rain",
    "_parts",
    "_pit_state",
+   "_plan",
+   "_plan_clear",
+   "_plan_set",
    "_rain_turning",
+   "_uid",
    "call",
    "chase_warning",
    "cold_warning",
@@ -338,6 +342,7 @@
    "lap_note",
    "penalty_plan",
    "pit_call",
+   "plan_blocks_pit",
    "rain_eta",
    "rain_start",
    "rain_stop",
@@ -352,7 +357,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 921
+  "lines": 994
  },
  "codemap.py": {
   "funcs": [
@@ -411,7 +416,7 @@
    "/strategy"
   ],
   "files": [],
-  "lines": 420
+  "lines": 444
  },
  "corners.py": {
   "funcs": [
@@ -748,7 +753,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 993
+  "lines": 998
  },
  "panel.py": {
   "funcs": [

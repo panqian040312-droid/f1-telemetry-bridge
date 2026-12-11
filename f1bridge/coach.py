@@ -8,6 +8,8 @@
 所有判断都基于真实数据，算不出来就返回 None（宁可不说，也不编）。
 """
 
+import time
+
 # ---- 轮胎分类（packets.py 里 TYRE_COMPOUND 的中文名）
 DRY = ("C0", "C1", "C2", "C3", "C4", "C5", "C6", "经典干胎")
 INTER = ("半雨胎",)
@@ -359,6 +361,8 @@ def tyre_critical(st, strat):
     # 2026-10-20 第 1 圈就喊了句"这套C3还能跑 0 圈，第 1 圈之前进来最合适"。
     if left < 1 or cur < 3:
         return None
+    if plan_blocks_pit(st, strat):
+        return None                      # 红旗已定"一套到底"，别自相矛盾
     if left >= remain - 0.5:
         return None
     # 还差十几圈的先不喊。第 4 圈说"胎剩 22 圈，第 26 圈进"没有行动价值 ——
@@ -369,6 +373,65 @@ def tyre_critical(st, strat):
     pit_lap = int(cur + left)
     return call("Box this lap, box this lap",
                 "胎剩 %.0f 圈，差 %d 圈。第 %d 圈进。" % (left, remain, pit_lap))
+
+
+
+
+# ---------------------------------------------------------------- 全局计划
+#
+# 为什么要有它：红旗那一下本来已经把话说清楚了 ——「重启换白胎，19 圈一套到底」。
+# 但那条结论当时只是一句话，没有变成状态。六分钟后，胎耗判据（用的是红旗前
+# 旧胎的斜率）、undercut 判据（各自独立）照样开火，于是同一套胎先听到
+# 「够到终点」、40 秒后又听到「Undercut，进」。
+# 2026-12-11 拉斯维加斯正赛实测：13:59 红旗→一套到底，14:06 喊进站，14:12 又喊 undercut。
+#
+# 现在：红旗给出的配方 + 圈数落成一条计划；所有"要不要进站"的判据先问它。
+# 计划只在「换了胎 / 重启后圈号回退 / 剩圈不够」时失效。
+_PLAN = {}          # uid -> {"compound": "白胎", "set_lap": 6, "at": 时间}
+
+
+def _uid(st):
+    return (st or {}).get("sessionUID") or "default"
+
+
+def _plan_set(st, compound, lap):
+    _PLAN[_uid(st)] = {"compound": compound, "set_lap": lap, "at": time.time()}
+
+
+def _plan_clear(st):
+    _PLAN.pop(_uid(st), None)
+
+
+def _plan(st):
+    """取当前计划，顺手做过期检查：圈号回退（重启/重开）或已经换过胎就作废。"""
+    p = _PLAN.get(_uid(st))
+    if not p:
+        return None
+    lap = ((st.get("lapData") or {}).get("currentLapNum") or 0)
+    if lap and p.get("set_lap") and lap < p["set_lap"]:
+        _PLAN.pop(_uid(st), None)
+        return None
+    return p
+
+
+def plan_blocks_pit(st, strat):
+    """计划说"这套胎跑到终点"，那就别再喊进站。
+
+    只在计划配方与当前绑定的配方一致、且这套胎确实够跑完时才拦。
+    爆胎、降雨、安全车这类由别的判据负责（它们有各自的强制入口，不走这里）。
+    """
+    p = _plan(st)
+    if not p:
+        return False
+    t = (strat or {}).get("tyres") or (strat or {}).get("tyre") or {}
+    comp = t.get("compound") or ""
+    if p.get("compound") and comp and p["compound"] not in comp:
+        return False                     # 已经换成别的了，计划作废
+    left = t.get("lapsLeftAtCurrentRate")
+    remain = (strat or {}).get("lapsRemaining")
+    if left is None or remain is None:
+        return False
+    return left >= remain - 1.0
 
 
 # ---------------------------------------------------------------- 红旗
@@ -429,6 +492,8 @@ def red_flag(st, strat):
     else:
         pick, why = "白胎", "%d 圈一套到底" % remain
 
+    # lap 是 lapData 字典（见 _parts），计划里存圈号
+    _plan_set(st, pick, (lap.get("currentLapNum") or 0))
     head = "Red flag, red flag。"
     if age is not None:
         head += "这套 %d 圈" % age
@@ -694,6 +759,8 @@ def pit_call(st, strat):
     lap, status, sess, t = _parts(st, strat)
     if _pit_state(lap) in (1, 2):
         return None
+    if plan_blocks_pit(st, strat):
+        return None                      # 计划是"一套到底"，别再提 undercut
     rival, rtyre = find_rival(st, strat)
     if not rival:
         return None
@@ -901,7 +968,13 @@ if __name__ == "__main__":
                 "tyres": {"compound": "C3", "ageLaps": age,
                           "lapsLeftAtCurrentRate": left}}
 
+    def red_then_undercut():
+        st0, st_strat = mk(comp="C3", age=5, left=18.0, remain=16, lap=8, rain=0, wid=1)
+        red_flag(st0, st_strat)          # 先落"一套到底"的计划
+        return pit_call(grid(), strat(gap=1.5, left=18.0, age=5))
+
     extra = [
+        ("红旗后不再喊 undercut", red_then_undercut),
         ("undercut·差 1.5 秒", lambda: pit_call(grid(), strat(gap=1.5))),
         ("undercut·差 3.0 秒", lambda: pit_call(grid(), strat(gap=3.0))),
         ("undercut·差 6.0 秒", lambda: pit_call(grid(), strat(gap=6.0))),

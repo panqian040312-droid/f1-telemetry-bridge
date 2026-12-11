@@ -313,7 +313,7 @@
  },
  "analysis.py": {
   "doc": "把桥收到的实时数据累积成\"圈次日志\"，并算出策略结论。",
-  "lines": 864,
+  "lines": 883,
   "funcs": [
    {
     "name": "_fmt",
@@ -334,7 +334,7 @@
    {
     "name": "LapLog",
     "line": 42,
-    "methods": 29
+    "methods": 30
    }
   ],
   "imports": [],
@@ -1323,228 +1323,263 @@
  },
  "coach.py": {
   "doc": "策略决策：出事的那一刻，该做什么。",
-  "lines": 921,
+  "lines": 994,
   "funcs": [
    {
     "name": "is_dry",
-    "line": 17,
+    "line": 19,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "is_inter",
-    "line": 21,
+    "line": 23,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "is_wet",
-    "line": 25,
+    "line": 27,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "_parts",
-    "line": 29,
+    "line": 31,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "_pit_state",
-    "line": 37,
+    "line": 39,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "call",
-    "line": 52,
+    "line": 54,
     "args": 2,
     "doc": "英文电台术语 + 中文解释。",
     "private": false
    },
    {
     "name": "_fmt_lap",
-    "line": 68,
+    "line": 70,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "lap_note",
-    "line": 76,
+    "line": 78,
     "args": 3,
     "doc": "圈速只在**不对劲**的时候说。返回 (类型, 文本)。",
     "private": false
    },
    {
     "name": "penalty_plan",
-    "line": 91,
+    "line": 93,
     "args": 3,
     "doc": "罚时**已经**被游戏报过了，这里只说\"策略要怎么改\"。",
     "private": false
    },
    {
     "name": "lap_diag",
-    "line": 111,
+    "line": 113,
     "args": 6,
     "doc": "圈速慢了，找原因并给建议。",
     "private": false
    },
    {
     "name": "session_kind",
-    "line": 165,
+    "line": 167,
     "args": 1,
     "doc": "'race' / 'quali' / 'practice' / 'other'",
     "private": false
    },
    {
     "name": "is_race",
-    "line": 182,
+    "line": 184,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "safety_car",
-    "line": 188,
+    "line": 190,
     "args": 3,
     "doc": "安全车/虚拟安全车出来的那一下：进不进站。",
     "private": false
    },
    {
     "name": "_rain_turning",
-    "line": 236,
+    "line": 238,
     "args": 1,
     "doc": "预报里下一次干湿状态变化：(几分钟后, 是否变湿, 降雨百分比) 或 None",
     "private": true
    },
    {
     "name": "grip_warning",
-    "line": 251,
+    "line": 253,
     "args": 2,
     "doc": "赛道在变湿、但游戏还没报\"下雨\"—— 只在数据三条件同时成立时开口。",
     "private": false
    },
    {
     "name": "rain_start",
-    "line": 268,
+    "line": 270,
     "args": 2,
     "doc": "刚开始下雨：换不换雨胎、换哪种。",
     "private": false
    },
    {
     "name": "rain_stop",
-    "line": 302,
+    "line": 304,
     "args": 2,
     "doc": "雨停了：什么时候换回干胎。",
     "private": false
    },
    {
     "name": "rain_eta",
-    "line": 317,
+    "line": 319,
     "args": 4,
     "doc": "预报说 N 分钟后下雨——提前那一下该干什么。",
     "private": false
    },
    {
     "name": "tyre_critical",
-    "line": 339,
+    "line": 341,
     "args": 2,
     "doc": "胎撑不到终点——在还没进站的时候提醒一次该进站了。",
     "private": false
    },
    {
+    "name": "_uid",
+    "line": 393,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_plan_set",
+    "line": 397,
+    "args": 3,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_plan_clear",
+    "line": 401,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_plan",
+    "line": 405,
+    "args": 1,
+    "doc": "取当前计划，顺手做过期检查：圈号回退（重启/重开）或已经换过胎就作废。",
+    "private": true
+   },
+   {
+    "name": "plan_blocks_pit",
+    "line": 417,
+    "args": 2,
+    "doc": "计划说\"这套胎跑到终点\"，那就别再喊进站。",
+    "private": false
+   },
+   {
     "name": "_next_rain",
-    "line": 376,
+    "line": 439,
     "args": 1,
     "doc": "预报里下一次\"要下雨\"：(几分钟后, 降雨百分比) 或 None",
     "private": true
    },
    {
     "name": "red_flag",
-    "line": 388,
+    "line": 451,
     "args": 2,
     "doc": "红旗：比赛暂停，可以免费换胎 —— 这是重做策略的最好时机。",
     "private": false
    },
    {
     "name": "temps",
-    "line": 444,
+    "line": 509,
     "args": 1,
     "doc": "(最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None",
     "private": false
    },
    {
     "name": "cold_warning",
-    "line": 453,
+    "line": 518,
     "args": 2,
     "doc": "安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。",
     "private": false
    },
    {
     "name": "ers_warning",
-    "line": 483,
+    "line": 548,
     "args": 3,
     "doc": "ERS 只讲你看不到的东西。",
     "private": false
    },
    {
     "name": "tyre_integrity",
-    "line": 509,
+    "line": 574,
     "args": 2,
     "doc": "胎体损伤 / 起泡 —— 但**不能按绝对值报**。",
     "private": false
    },
    {
     "name": "yellow_flag",
-    "line": 539,
+    "line": 604,
     "args": 2,
     "doc": "黄旗该怎么报 —— 关键是\"你在不在黄旗区里\"，不是报一个玩家看不懂的赛段编号。",
     "private": false
    },
    {
     "name": "ers_plan",
-    "line": 574,
+    "line": 639,
     "args": 2,
     "doc": "给一份\"电怎么花\"的方案 —— 这是车手主动问的那件事，不是告警。",
     "private": false
    },
    {
     "name": "chase_warning",
-    "line": 631,
+    "line": 696,
     "args": 3,
     "doc": "trend：每圈追近多少秒（正数 = 在追近）。",
     "private": false
    },
    {
     "name": "find_rival",
-    "line": 661,
+    "line": 726,
     "args": 2,
     "doc": "按名次找\"紧挨着前面那台车\"，返回 (他的圈数据, 他的轮胎)。",
     "private": false
    },
    {
     "name": "pit_call",
-    "line": 683,
+    "line": 748,
     "args": 2,
     "doc": "undercut / overcut 值不值得做。返回一句话或 None。",
     "private": false
    },
    {
     "name": "rival_strategy",
-    "line": 732,
+    "line": 799,
     "args": 4,
     "doc": "预测前车还要不要停 —— 就是虚拟工程师说的\"他会停一站/两站\"。",
     "private": false
    },
    {
     "name": "data_gap_note",
-    "line": 794,
+    "line": 861,
     "args": 4,
     "doc": "算不出来的时候，**明确说算不出来、还要等什么**。",
     "private": false
@@ -1727,32 +1762,32 @@
  },
  "context.py": {
   "doc": "给 AI 工程师喂的\"情报简报\"。",
-  "lines": 420,
+  "lines": 444,
   "funcs": [
    {
     "name": "_get",
-    "line": 22,
+    "line": 23,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "_sec",
-    "line": 30,
+    "line": 31,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_rain_outlook",
-    "line": 37,
+    "line": 38,
     "args": 2,
     "doc": "从 64 条滚动预报里挑出\"雨什么时候来/停\"的关键节点。",
     "private": true
    },
    {
     "name": "build",
-    "line": 58,
+    "line": 62,
     "args": 0,
     "doc": "返回给 AI 的情报文本。桥不通时返回一句说明，不抛异常。",
     "private": false
@@ -3070,7 +3105,7 @@
  },
  "packets.py": {
   "doc": "F1 25 UDP 包结构定义与解析",
-  "lines": 993,
+  "lines": 998,
   "funcs": [
    {
     "name": "_enum",
@@ -3081,168 +3116,168 @@
    },
    {
     "name": "ms_to_time",
-    "line": 136,
+    "line": 141,
     "args": 1,
     "doc": "毫秒 -> 可读圈速；0 或无效返回 None",
     "private": false
    },
    {
     "name": "sector_to_ms",
-    "line": 145,
+    "line": 150,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_header",
-    "line": 153,
+    "line": 158,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_session",
-    "line": 165,
+    "line": 170,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_lap_data",
-    "line": 275,
+    "line": 280,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_telemetry",
-    "line": 316,
+    "line": 321,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_status",
-    "line": 339,
+    "line": 344,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_damage",
-    "line": 384,
+    "line": 389,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_event",
-    "line": 407,
+    "line": 412,
     "args": 2,
     "doc": "事件包（id=3）：只看两种。",
     "private": false
    },
    {
     "name": "parse_session_history",
-    "line": 474,
+    "line": 479,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_grid_lap",
-    "line": 530,
+    "line": 535,
     "args": 1,
     "doc": "22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。",
     "private": false
    },
    {
     "name": "parse_grid_telemetry",
-    "line": 555,
+    "line": 560,
     "args": 1,
     "doc": "22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。",
     "private": false
    },
    {
     "name": "parse_grid_status",
-    "line": 580,
+    "line": 585,
     "args": 1,
     "doc": "22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。",
     "private": false
    },
    {
     "name": "parse_grid_damage",
-    "line": 595,
+    "line": 600,
     "args": 1,
     "doc": "22 台车的磨损（四轮取最差）。",
     "private": false
    },
    {
     "name": "_setup_plausible",
-    "line": 639,
+    "line": 644,
     "args": 1,
     "doc": "一条调校数据像不像真的。文档算出来是 1129 字节、实测 1133，",
     "private": true
    },
    {
     "name": "parse_car_setups",
-    "line": 656,
+    "line": 661,
     "args": 1,
     "doc": "调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。",
     "private": false
    },
    {
     "name": "parse_final_classification",
-    "line": 708,
+    "line": 713,
     "args": 1,
     "doc": "成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。",
     "private": false
    },
    {
     "name": "parse_tyre_sets",
-    "line": 738,
+    "line": 743,
     "args": 1,
     "doc": "TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。",
     "private": false
    },
    {
     "name": "parse_motion",
-    "line": 772,
+    "line": 777,
     "args": 2,
     "doc": "Motion（包 0）：玩家车的横向/纵向 g 值与姿态。",
     "private": false
    },
    {
     "name": "parse_grid_motion",
-    "line": 795,
+    "line": 800,
     "args": 1,
     "doc": "22 台车的世界坐标 —— 判\"并排、贴身、谁把谁挤出线\"只能靠它。",
     "private": false
    },
    {
     "name": "parse_participants",
-    "line": 818,
+    "line": 823,
     "args": 1,
     "doc": "Participants（包 4）：22 台车是谁。",
     "private": false
    },
    {
     "name": "parse_lap_positions",
-    "line": 848,
+    "line": 853,
     "args": 1,
     "doc": "LapPositions（包 15）：每一圈、每一台车的名次。",
     "private": false
    },
    {
     "name": "parse_motion_ex",
-    "line": 872,
+    "line": 877,
     "args": 1,
     "doc": "Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。",
     "private": false
    },
    {
     "name": "parse_packet",
-    "line": 911,
+    "line": 916,
     "args": 1,
     "doc": "解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。",
     "private": false

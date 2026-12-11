@@ -128,6 +128,11 @@ MARSHAL_ZONE = struct.Struct("<fb")
 
 
 def _enum(table, value):
+    # 0 不是合法枚举值，而是"游戏这一帧没给"（对手车的配方最常见）。
+    # 写成"未知(0)"会让下游/AI 以为那是个编号，2026-12-11 语音就念成
+    # "皮亚斯特里 用 未知(0)"。统一成"未知"。
+    if value is None or (value == 0 and 0 not in table):
+        return "未知"
     return table.get(value, "未知(%s)" % value)
 
 
