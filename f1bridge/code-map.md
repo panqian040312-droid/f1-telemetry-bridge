@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-11 19:52　文件 75 个　函数 621 个
+生成时间：2026-12-11 19:55　文件 75 个　函数 621 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -39,7 +39,7 @@
 | `garage.py` | 800 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, replay.py, replaytest.py, stint_fit.py |
 | `healthcheck.py` | 328 | 启动自检：三条链到底通没通。 | sup, wheel | panel.py, voice.py |
 | `incident.py` | 207 | 异常行为分析：把撞车、冲出去、异常停车这些事件单独拎出来看 | — | — |
-| `lapctx.py` | 842 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | — | bridge.py, replaytest.py, stint_fit.py |
+| `lapctx.py` | 872 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | — | bridge.py, replaytest.py, stint_fit.py |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
 | `listen.py` | 1007 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, manualtyre, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
 | `lv_clean.py` | 182 | 拉斯维加斯赛道纯几何图（不依赖卫星底图）。 | — | — |

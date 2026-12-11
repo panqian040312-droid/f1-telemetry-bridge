@@ -623,8 +623,38 @@ class LapTracker(object):
             self.lap = n
             self._open_lap(n, st, fid)
         elif n > self.lap + 1:
-            # 跳号：跨线附近连续丢包，中间那几圈没有上下文，不能凭空补
-            self._emit({"type": "LapGap", "from": self.lap, "to": n})
+            # 跳号。两种成因，处理不同：
+            #   a. 跨线附近连续丢包 —— 中间几圈数据真的没有
+            #   b. **红旗/暂停**：圈号 7 直接跳到 9，中间的圈游戏不单独发圈完成帧
+            # 2026-12-11 实测：跳到 9 的那一帧 lastLapTime=242334（4:02，含红旗暂停），
+            # 说明"刚结束的那一圈"时间是可恢复的；更早那圈游戏从未发布。
+            # 以前这里只是记一条 LapGap 就换圈，结果库里永远缺这两行 —— 复盘时
+            # 看起来像"数据丢了"，其实是我们自己扔的。
+            missing = list(range(self.lap, n))
+            last_ms = None
+            _m, _v, _ = self.ledger.get("last_lap_ms")
+            if _v == VALID:
+                last_ms = _m
+            for k in missing:
+                rec = {
+                    "lap": k,
+                    # 只有"紧挨着新圈"的那一圈能拿到圈速（跳号帧上的 lastLapTime 就是它）
+                    "lapTimeMs": last_ms if k == n - 1 else None,
+                    "sector1Ms": None, "sector2Ms": None, "sector3Ms": None,
+                    "compound": None, "tyreAgeLaps": None,
+                    "fuelAtStartKg": None, "fuelInTankKg": None, "fuelUsedKg": None,
+                    "tyresWearPercent": None, "invalid": True,
+                    "notes": ["圈号 %d→%d 跳变（红旗/暂停或连续丢包）：补一行占位" % (self.lap, n)],
+                    "source": "placeholder",
+                }
+                self.by_uid.setdefault(self.uid, set()).add(k)
+                self.closed[k] = self.closed.get(k, 0) + 1
+                evs.append(self._emit({"type": "LapPlaceholder", "lap": k,
+                                       "from": self.lap, "to": n,
+                                       "record": rec,
+                                       "hasTime": rec["lapTimeMs"] is not None}))
+            self._emit({"type": "LapGap", "from": self.lap, "to": n,
+                        "placeholders": len(missing)})
             self.lap = n
             self._open_lap(n, st, fid)
 

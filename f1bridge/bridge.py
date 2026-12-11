@@ -1210,7 +1210,7 @@ def _persist_lap_event(ev):
     if GARAGE is None or LAP_PERSIST not in ("event", "both"):
         return
     kind = ev.get("type")
-    if kind not in ("LapClosed", "LapFinished", "LapInvalidated"):
+    if kind not in ("LapClosed", "LapFinished", "LapInvalidated", "LapPlaceholder"):
         return
     # uid 以 lapctx 为准：它会把 0 看成"本帧没有场次 id"。
     # 用 STATE 的话，菜单阶段的 0 会把整场圈记到一个 uid=0 的假场次里

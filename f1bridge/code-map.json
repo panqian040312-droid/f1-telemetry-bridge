@@ -2456,39 +2456,39 @@
  },
  "lapctx.py": {
   "doc": "圈上下文 / 字段台账 / 圈事件状态机（P0-1）。",
-  "lines": 842,
+  "lines": 872,
   "funcs": [
    {
     "name": "_synth_pkt",
-    "line": 642,
+    "line": 672,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_pkt_only_lap",
-    "line": 648,
+    "line": 678,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_synth_frame",
-    "line": 656,
+    "line": 686,
     "args": 3,
     "doc": "一帧三种包。注意：真实的 60 Hz 下同一帧里三个包时间几乎相同，",
     "private": true
    },
    {
     "name": "_st_future_and_rewind",
-    "line": 685,
+    "line": 715,
     "args": 1,
     "doc": "未来样本 + 同圈倒带两条边界用例（从 _selftest 里拆出来，避免超长函数）。",
     "private": true
    },
    {
     "name": "_selftest",
-    "line": 734,
+    "line": 764,
     "args": 0,
     "doc": "用合成序列验证四条关键路径。不依赖任何外部数据。",
     "private": true
