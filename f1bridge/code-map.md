@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-11 18:25　文件 74 个　函数 613 个
+生成时间：2026-12-11 18:44　文件 75 个　函数 619 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -20,14 +20,14 @@
 | `autofit.py` | 129 | 自动对齐：把官方 gates 中心线贴到卫星图的路网上，网格搜索最优经纬度+缩放。 | — | — |
 | `autofit2.py` | 130 | 用 OSM 路网做配准：把官方 gates 拟合到道路网络上。 | — | — |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 2249 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, rivals, speech, tray, ttslock | replaytest.py, stint_fit.py |
+| `bridge.py` | 2255 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, rivals, speech, tray, ttslock | replaytest.py, stint_fit.py |
 | `broadcast_audit.py` | 420 | 播报审计：这句话从"算出来"到"念出来"隔了多久，车又跑了多远。 | — | — |
 | `calc.py` | 205 | 让模型"临场算"——但它只出算式，数字由本地精确求值。 | ai_direct | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
 | `check-apikey.py` | 93 | 检查 apikey.txt 格式对不对 —— 只看格式，不显示内容 | — | — |
 | `check-index.py` | 173 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
 | `coach.py` | 994 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
-| `codemap.py` | 644 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
+| `codemap.py` | 645 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
 | `context.py` | 461 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py |
 | `corners.py` | 250 | 把一圈切成弯：每个弯的弯心、刹车点、刹车距离、挡位、进出弯速度。 | — | — |
 | `desktop_icon.py` | 149 | 在桌面生成一个带 F1 图标的「F1控制台」快捷方式。 | — | — |
@@ -41,12 +41,13 @@
 | `incident.py` | 207 | 异常行为分析：把撞车、冲出去、异常停车这些事件单独拎出来看 | — | — |
 | `lapctx.py` | 842 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | — | bridge.py, replaytest.py, stint_fit.py |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
-| `listen.py` | 973 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
+| `listen.py` | 1007 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, manualtyre, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
 | `lv_clean.py` | 182 | 拉斯维加斯赛道纯几何图（不依赖卫星底图）。 | — | — |
 | `lv_gates.py` | 226 | 拉斯维加斯赛道图 —— 官方 gates 中心线 + 遥测速度着色 + 卫星底图。 | — | — |
 | `lv_lap_html.py` | 186 | 拉斯维加斯圈速复盘 HTML：卫星瓦片 + 遥测轨迹叠加（照 brake-map.html 的做法）。 | — | — |
 | `lv_sat.py` | 144 | 把遥测轨迹叠到拉斯维加斯卫星底图上。 | — | — |
 | `lv_shape.py` | 127 | 拉斯维加斯赛道形状图（无底图，坐标来自遥测，形状精确）+ 分段速度着色。 | — | — |
+| `manualtyre.py` | 144 | 对手轮胎手动录入（你能看到，就由你报，我们记）。 | — | listen.py, rivals.py |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
 | `packets.py` | 998 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py |
@@ -66,7 +67,7 @@
 | `replaycap.py` | 262 | 全场抓取器：把 22 台车的逐帧数据录成一条 JSONL，供赛后解读。 | packets | — |
 | `replayprobe.py` | 253 | 回放抓取探针：验证《F1 25》回放模式到底发不发 UDP 遥测。 | packets | — |
 | `replaytest.py` | 274 | 回放与故障注入测试（P0-4）。 | bridge, garage, lapctx | — |
-| `rivals.py` | 277 | 对手轮胎推算（配方读不到，就用圈速和历史反推）。 | packets | bridge.py |
+| `rivals.py` | 291 | 对手轮胎推算（配方读不到，就用圈速和历史反推）。 | manualtyre, packets | bridge.py |
 | `selftest.py` | 95 | 冒烟测试：把每一种包的解析都跑一遍，确保不会炸 | packets | — |
 | `session_view.py` | 946 | session_view —— 场次复盘：把 bridge.py 录的逐帧遥测做成能回放、能看走线的一页。 | — | — |
 | `set-port.py` | 250 | 改 F1 25 的 UDP 遥测端口（直接改游戏的配置文件，不用在游戏里一格格按） | — | — |
@@ -191,6 +192,7 @@
 | `spline_31.json` | `lv_clean.py` |
 | `align_31.json` | `lv_gates.py` |
 | `gates_centerline.json` | `lv_gates.py` |
+| `rivals_manual.json` | `manualtyre.py` |
 | `audio/last.wav` | `mic_check.py` |
 | `last_speech.wav` | `mic_check.py` |
 | `level_mic.wav` | `mic_check.py` |
@@ -404,15 +406,15 @@
 - `lap_log()` L811 — 每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
 - `rivals_estimate()` L1123 — 对手推算：全场每车"跑了几圈、停了几次、像什么胎、还要不要再停"。
 - `on_packet()` L1404
-- `garage_status()` L1522 — 落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。
-- `pipeline_status()` L1557
-- `snapshot()` L1575
-- `run_http()` L1754
-- `dump_loop()` L1762
-- `game_udp_settings()` L1790 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
-- `game_running()` L1823 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
-- `run_tray()` L1844 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
-- `main()` L1883
+- `garage_status()` L1528 — 落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。
+- `pipeline_status()` L1563
+- `snapshot()` L1581
+- `run_http()` L1760
+- `dump_loop()` L1768
+- `game_udp_settings()` L1796 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
+- `game_running()` L1829 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
+- `run_tray()` L1850 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
+- `main()` L1889
 
 ### `broadcast_audit.py`
 
@@ -484,18 +486,18 @@
 
 ### `codemap.py`
 
-- `scan_module()` L138
-- `scan()` L182
-- `write_maps()` L194
-- `write_inventory()` L286 — 生成 脚本索引.md：按人维护的分组，把文件/行数/职责/跑法列成表。
-- `snapshot_of()` L350
-- `load_snapshot()` L359
-- `diff()` L369
-- `impact()` L385
-- `check()` L435
-- `record()` L493
-- `selftest()` L532
-- `main()` L603
+- `scan_module()` L139
+- `scan()` L183
+- `write_maps()` L195
+- `write_inventory()` L287 — 生成 脚本索引.md：按人维护的分组，把文件/行数/职责/跑法列成表。
+- `snapshot_of()` L351
+- `load_snapshot()` L360
+- `diff()` L370
+- `impact()` L386
+- `check()` L436
+- `record()` L494
+- `selftest()` L533
+- `main()` L604
 
 ### `context.py`
 
@@ -597,24 +599,24 @@
 
 ### `listen.py`
 
-- `gateway_alive()` L127 — 网关能连上就算活着（哪怕返回 404/405 也说明服务在）
-- `is_muted()` L170 — 手动静音了吗（排位赛的默认静音不算——那是自动的）。
-- `set_muted()` L175
-- `control()` L180 — 识别控制口令。命中返回要回的那句话，否则 None。
-- `looks_like_ambient()` L244 — 判断这句是不是"英文环境音"而不是他在说话。
-- `is_self_echo()` L267 — 判断这句是不是"我们自己刚播报出去、又被麦克风收回来的"。
-- `fix_asr()` L332 — 把识别结果里常见的同音错字纠正掉。返回 (新文本, 是否改过)。
-- `conv_id_now()` L341 — 当前该用哪个会话 id。
-- `ask_gateway()` L365 — 把问题交给网关，顺着 SSE 等回答，返回纯文本（失败返回 None）
-- `pick_engine()` L534 — auto：配了云端密钥就用云端，否则本地 SenseVoice，再退 Whisper
-- `import_deps()` L555 — 麦克风 + 数组是硬依赖；识别引擎按需在 Engine 里自己导入
-- `list_devices()` L567
-- `mic_test()` L577
-- `normalize()` L603
-- `fix_homophones()` L619
-- `find_wake()` L625 — 返回 (是否唤醒, 去掉唤醒词后的问题)
-- `beep()` L641 — 按键确认音。你盯着赛道，不看屏幕，靠这一声知道"它听见我按了"。
-- `main()` L714
+- `gateway_alive()` L128 — 网关能连上就算活着（哪怕返回 404/405 也说明服务在）
+- `is_muted()` L171 — 手动静音了吗（排位赛的默认静音不算——那是自动的）。
+- `set_muted()` L176
+- `control()` L181 — 识别控制口令。命中返回要回的那句话，否则 None。
+- `looks_like_ambient()` L245 — 判断这句是不是"英文环境音"而不是他在说话。
+- `is_self_echo()` L268 — 判断这句是不是"我们自己刚播报出去、又被麦克风收回来的"。
+- `fix_asr()` L333 — 把识别结果里常见的同音错字纠正掉。返回 (新文本, 是否改过)。
+- `conv_id_now()` L342 — 当前该用哪个会话 id。
+- `ask_gateway()` L366 — 把问题交给网关，顺着 SSE 等回答，返回纯文本（失败返回 None）
+- `pick_engine()` L535 — auto：配了云端密钥就用云端，否则本地 SenseVoice，再退 Whisper
+- `import_deps()` L556 — 麦克风 + 数组是硬依赖；识别引擎按需在 Engine 里自己导入
+- `list_devices()` L568
+- `mic_test()` L578
+- `normalize()` L604
+- `fix_homophones()` L620
+- `find_wake()` L626 — 返回 (是否唤醒, 去掉唤醒词后的问题)
+- `beep()` L642 — 按键确认音。你盯着赛道，不看屏幕，靠这一声知道"它听见我按了"。
+- `main()` L715
 
 ### `lv_clean.py`
 
@@ -646,6 +648,13 @@
 
 - `load()` L11
 - `main()` L41
+
+### `manualtyre.py`
+
+- `add()` L61 — 记一条。同名同场覆盖。返回写入的条目。
+- `load()` L73 — 取本场的手动记录：{车名: 条目}。
+- `lookup()` L81 — 按当前圈取某车的手动配方。太旧就返回 None（默认 6 圈）。
+- `parse()` L92 — 从一句中文里抠出 (车名, 配方, 圈号)。
 
 ### `mic_check.py`
 

@@ -23,6 +23,11 @@ F1 25 给 AI 车的 `m_actualTyreCompound` 基本恒为 0，SessionHistory 里�
 """
 import struct
 
+try:
+    import manualtyre
+except Exception:          # 单独跑 rivals.py 时也能用
+    manualtyre = None
+
 # 实测寿命（拉斯维加斯 15°C，来自 stints.json 与正赛回归）：
 # 到 75% 磨损的圈数、以及该配方每圈掉速（秒）
 LIFE_75_LAPS = {"软": 12, "黄": 19, "白": 25}
@@ -85,7 +90,7 @@ class RivalTracker(object):
                 del laps[0]
 
     # ---- 推算 ----------------------------------------------------
-    def estimate(self, idx, current_lap, total_laps):
+    def estimate(self, idx, current_lap, total_laps, uid=None):
         c = self.cars.get(idx)
         if not c or len(c["laps"]) < 3:
             return None
@@ -116,6 +121,15 @@ class RivalTracker(object):
         else:
             comp, conf, why = "黄", "低", "第 %d 圈、掉速 %.2f，落在软与白之间" % (used, loss_corrected)
 
+        # 你亲口报的配方优先于推算 —— 游戏不给，但你看得见。
+        # 只在"报完之后没有再进站"时采信：进站了那套胎就换了，旧情报作废。
+        if manualtyre is not None:
+            man = manualtyre.lookup(c["name"] or ("车 %d" % idx), current_lap, uid)
+            if man and (not last_stop or last_stop <= (man.get("lap") or 0)):
+                comp = man["compound"]
+                conf = "手动"
+                why = "你第 %d 圈报的（%d 圈前）" % (man.get("lap") or 0, man.get("ageLaps") or 0)
+
         life = LIFE_75_LAPS.get(comp, 19)
         left = max(0, life - used)
         remain = max(0, (total_laps or 0) - (current_lap or 0))
@@ -130,10 +144,10 @@ class RivalTracker(object):
             "lastStopLap": last_stop or None,
         }
 
-    def estimate_all(self, current_lap, total_laps):
+    def estimate_all(self, current_lap, total_laps, uid=None):
         out = []
         for idx in sorted(self.cars):
-            e = self.estimate(idx, current_lap, total_laps)
+            e = self.estimate(idx, current_lap, total_laps, uid)
             if e:
                 out.append(e)
         return out

@@ -239,7 +239,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2249
+  "lines": 2255
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -403,7 +403,7 @@
    "索引.md",
    "脚本索引.md"
   ],
-  "lines": 644
+  "lines": 645
  },
  "context.py": {
   "funcs": [
@@ -619,7 +619,7 @@
    "spoken.txt",
    "tokens.txt"
   ],
-  "lines": 973
+  "lines": 1007
  },
  "lv_clean.py": {
   "funcs": [
@@ -676,6 +676,21 @@
   "routes": [],
   "files": [],
   "lines": 127
+ },
+ "manualtyre.py": {
+  "funcs": [
+   "_read",
+   "_write",
+   "add",
+   "load",
+   "lookup",
+   "parse"
+  ],
+  "routes": [],
+  "files": [
+   "rivals_manual.json"
+  ],
+  "lines": 144
  },
  "mic_check.py": {
   "funcs": [
@@ -1036,7 +1051,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 277
+  "lines": 291
  },
  "selftest.py": {
   "funcs": [

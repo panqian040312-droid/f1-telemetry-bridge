@@ -28,6 +28,7 @@ import argparse
 import collections
 import json
 import os
+import manualtyre
 import re
 import subprocess
 import sys
@@ -757,9 +758,42 @@ def main():
     gw_ok = gateway_alive(args.gateway, args.gateway_password)
     cli = args.gateway if gw_ok else None
 
+    
+
+    def _manual_tyre(q):
+        """对手轮胎登记：你说一句"诺里斯白胎"，我记下来。
+
+        为什么走这条路：F1 25 不给非玩家车的配方（CarStatus 与 SessionHistory 都是 0），
+        但游戏 UI 你自己看得见。你报一次，策略推算和 AI 情报就用你报的这份，
+        6 圈后自动过期（那期间他多半已经换胎）。
+        """
+        try:
+            import context as rctx
+            st = rctx._get("/state", timeout=2) or {}
+            names = [e.get("name") for e in (st.get("rivalsEst") or []) if e.get("name")]
+            lap = ((st.get("scope") or {}).get("2", {}).get("lapData") or {}).get("currentLapNum") or 0
+            uid = st.get("sessionUID")
+        except Exception:
+            return False
+        hit = manualtyre.parse(q, names)
+        if not hit:
+            return False
+        name, comp, want_lap = hit
+        lap = want_lap or lap
+        if not lap:
+            return False
+        manualtyre.add(name, comp, lap, uid)
+        RADIO.put("记下了：%s %s胎，第 %d 圈。" % (name, comp, lap), urgent=True)
+        print("  [登记] %s → %s胎（第 %d 圈）" % (name, comp, lap))
+        return True
+
     def answer(q):
         """先本地规则（快），答不了再走 AI（慢但自由）。"""
         nonlocal cli          # 网关可能是后来才起来的，要能改
+
+        # ---- 对手轮胎登记：你说"诺里斯白胎"，我记下来（游戏不给对手配方）
+        if _manual_tyre(q):
+            return
 
         # ---- 控制口令：这两句不走规则也不走 AI，直接改状态
         hit = control(q)

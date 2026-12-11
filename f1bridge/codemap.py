@@ -47,7 +47,8 @@ CATEGORIES: list[tuple[str, list[str]]] = [
         "mode.py", "wheel.py", "ai_direct.py", "asr_cloud.py",
     ]),
     ("二、解析与领域（被常驻进程 import）", [
-        "packets.py", "analysis.py", "lapctx.py", "rivals.py", "coach.py", "context.py",
+        "packets.py", "analysis.py", "lapctx.py", "rivals.py", "manualtyre.py",
+        "coach.py", "context.py",
         "garage.py", "driving.py", "ers.py", "calc.py", "atomicio.py",
     ]),
     ("三、赛后分析 / 复盘工具（人工跑）", [

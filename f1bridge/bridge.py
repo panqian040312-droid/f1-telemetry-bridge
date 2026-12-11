@@ -1133,7 +1133,7 @@ def rivals_estimate():
     sess = (STATE.get("scope") or {}).get("1", {}).get("session") or {}
     total = sess.get("totalLaps") or 0
     try:
-        return RIVALS.estimate_all(cur, total)
+        return RIVALS.estimate_all(cur, total, STATE.get("sessionUID"))
     except Exception:
         return []
 
@@ -1420,6 +1420,12 @@ def on_packet(data):
         STATE["scope"][key] = parsed
         STATE["raw"][key] = {"bytes": len(data), "hex": data[:64].hex()}
         _update_live(parsed)
+        if pid == 4:                       # 参与者：把名字挂到对手跟踪上（AI 要念人名）
+            try:
+                for d in ((parsed.get("participants") or {}).get("drivers") or []):
+                    RIVALS.set_name(d.get("carIdx"), d.get("name"))
+            except Exception:
+                pass
         _nl = _track_lost(pid, parsed.get("frameIdentifier"), parsed.get("sessionUID"))
         _feed_lapctx(parsed)
         if _nl:

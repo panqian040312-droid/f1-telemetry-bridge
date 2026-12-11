@@ -700,7 +700,7 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 2249,
+  "lines": 2255,
   "funcs": [
    {
     "name": "_store_tables",
@@ -907,84 +907,84 @@
    },
    {
     "name": "garage_status",
-    "line": 1522,
+    "line": 1528,
     "args": 0,
     "doc": "落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。",
     "private": false
    },
    {
     "name": "pipeline_status",
-    "line": 1557,
+    "line": 1563,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "snapshot",
-    "line": 1575,
+    "line": 1581,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "run_http",
-    "line": 1754,
+    "line": 1760,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dump_loop",
-    "line": 1762,
+    "line": 1768,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "game_udp_settings",
-    "line": 1790,
+    "line": 1796,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 1823,
+    "line": 1829,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 1835,
+    "line": 1841,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 1844,
+    "line": 1850,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 1883,
+    "line": 1889,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 2217,
+    "line": 2223,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 2229,
+    "line": 2235,
     "args": 0,
     "doc": "",
     "private": true
@@ -1003,7 +1003,7 @@
    },
    {
     "name": "Handler",
-    "line": 1670,
+    "line": 1676,
     "methods": 3
    }
   ],
@@ -1604,137 +1604,137 @@
  },
  "codemap.py": {
   "doc": "codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。",
-  "lines": 644,
+  "lines": 645,
   "funcs": [
    {
     "name": "_docline",
-    "line": 80,
+    "line": 81,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_strings",
-    "line": 85,
+    "line": 86,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_local_imports",
-    "line": 90,
+    "line": 91,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "_udp_tables",
-    "line": 105,
+    "line": 106,
     "args": 1,
     "doc": "抓形如 KNOWN_SIZES / PACKET_NAMES 的「整数键 → 整数」常量表。",
     "private": true
    },
    {
     "name": "_is_http",
-    "line": 123,
+    "line": 124,
     "args": 1,
     "doc": "结构判断：有继承自 *RequestHandler 的类，或有 self.path 访问。",
     "private": true
    },
    {
     "name": "scan_module",
-    "line": 138,
+    "line": 139,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "scan",
-    "line": 182,
+    "line": 183,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "write_maps",
-    "line": 194,
+    "line": 195,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "write_inventory",
-    "line": 286,
+    "line": 287,
     "args": 2,
     "doc": "生成 脚本索引.md：按人维护的分组，把文件/行数/职责/跑法列成表。",
     "private": false
    },
    {
     "name": "snapshot_of",
-    "line": 350,
+    "line": 351,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "load_snapshot",
-    "line": 359,
+    "line": 360,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "diff",
-    "line": 369,
+    "line": 370,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "impact",
-    "line": 385,
+    "line": 386,
     "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "check",
-    "line": 435,
+    "line": 436,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "record",
-    "line": 493,
+    "line": 494,
     "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "selftest",
-    "line": 532,
+    "line": 533,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_reachable",
-    "line": 577,
+    "line": 578,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_find_cycles",
-    "line": 590,
+    "line": 591,
     "args": 1,
     "doc": "import 图里的环。名字统一用不带 .py 的模块名。",
     "private": true
    },
    {
     "name": "main",
-    "line": 603,
+    "line": 604,
     "args": 1,
     "doc": "",
     "private": false
@@ -2563,151 +2563,151 @@
  },
  "listen.py": {
   "doc": "Whisper 语音前端：听得准，答案交给 voice.py 的本地规则",
-  "lines": 973,
+  "lines": 1007,
   "funcs": [
    {
     "name": "gateway_alive",
-    "line": 127,
+    "line": 128,
     "args": 3,
     "doc": "网关能连上就算活着（哪怕返回 404/405 也说明服务在）",
     "private": false
    },
    {
     "name": "_mtime",
-    "line": 141,
+    "line": 142,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_norm",
-    "line": 162,
+    "line": 163,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "is_muted",
-    "line": 170,
+    "line": 171,
     "args": 0,
     "doc": "手动静音了吗（排位赛的默认静音不算——那是自动的）。",
     "private": false
    },
    {
     "name": "set_muted",
-    "line": 175,
+    "line": 176,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "control",
-    "line": 180,
+    "line": 181,
     "args": 1,
     "doc": "识别控制口令。命中返回要回的那句话，否则 None。",
     "private": false
    },
    {
     "name": "looks_like_ambient",
-    "line": 244,
+    "line": 245,
     "args": 1,
     "doc": "判断这句是不是\"英文环境音\"而不是他在说话。",
     "private": false
    },
    {
     "name": "is_self_echo",
-    "line": 267,
+    "line": 268,
     "args": 3,
     "doc": "判断这句是不是\"我们自己刚播报出去、又被麦克风收回来的\"。",
     "private": false
    },
    {
     "name": "fix_asr",
-    "line": 332,
+    "line": 333,
     "args": 1,
     "doc": "把识别结果里常见的同音错字纠正掉。返回 (新文本, 是否改过)。",
     "private": false
    },
    {
     "name": "conv_id_now",
-    "line": 341,
+    "line": 342,
     "args": 1,
     "doc": "当前该用哪个会话 id。",
     "private": false
    },
    {
     "name": "ask_gateway",
-    "line": 365,
+    "line": 366,
     "args": 6,
     "doc": "把问题交给网关，顺着 SSE 等回答，返回纯文本（失败返回 None）",
     "private": false
    },
    {
     "name": "_publish_heard",
-    "line": 456,
+    "line": 457,
     "args": 1,
     "doc": "把识别结果写给面板看。",
     "private": true
    },
    {
     "name": "pick_engine",
-    "line": 534,
+    "line": 535,
     "args": 2,
     "doc": "auto：配了云端密钥就用云端，否则本地 SenseVoice，再退 Whisper",
     "private": false
    },
    {
     "name": "import_deps",
-    "line": 555,
+    "line": 556,
     "args": 0,
     "doc": "麦克风 + 数组是硬依赖；识别引擎按需在 Engine 里自己导入",
     "private": false
    },
    {
     "name": "list_devices",
-    "line": 567,
+    "line": 568,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "mic_test",
-    "line": 577,
+    "line": 578,
     "args": 4,
     "doc": "",
     "private": false
    },
    {
     "name": "normalize",
-    "line": 603,
+    "line": 604,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "fix_homophones",
-    "line": 619,
+    "line": 620,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "find_wake",
-    "line": 625,
+    "line": 626,
     "args": 2,
     "doc": "返回 (是否唤醒, 去掉唤醒词后的问题)",
     "private": false
    },
    {
     "name": "beep",
-    "line": 641,
+    "line": 642,
     "args": 2,
     "doc": "按键确认音。你盯着赛道，不看屏幕，靠这一声知道\"它听见我按了\"。",
     "private": false
    },
    {
     "name": "main",
-    "line": 714,
+    "line": 715,
     "args": 0,
     "doc": "",
     "private": false
@@ -2716,18 +2716,19 @@
   "classes": [
    {
     "name": "Engine",
-    "line": 482,
+    "line": 483,
     "methods": 3
    },
    {
     "name": "Turn",
-    "line": 653,
+    "line": 654,
     "methods": 2
    }
   ],
   "imports": [
    "asr_cloud",
    "context",
+   "manualtyre",
    "mode",
    "radio",
    "voice",
@@ -2933,6 +2934,64 @@
   "routes": [],
   "is_http": false,
   "files": [],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "manualtyre.py": {
+  "doc": "对手轮胎手动录入（你能看到，就由你报，我们记）。",
+  "lines": 144,
+  "funcs": [
+   {
+    "name": "_read",
+    "line": 42,
+    "args": 0,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_write",
+    "line": 53,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "add",
+    "line": 61,
+    "args": 4,
+    "doc": "记一条。同名同场覆盖。返回写入的条目。",
+    "private": false
+   },
+   {
+    "name": "load",
+    "line": 73,
+    "args": 1,
+    "doc": "取本场的手动记录：{车名: 条目}。",
+    "private": false
+   },
+   {
+    "name": "lookup",
+    "line": 81,
+    "args": 4,
+    "doc": "按当前圈取某车的手动配方。太旧就返回 None（默认 6 圈）。",
+    "private": false
+   },
+   {
+    "name": "parse",
+    "line": 92,
+    "args": 2,
+    "doc": "从一句中文里抠出 (车名, 配方, 圈号)。",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "rivals_manual.json"
+  ],
   "tables": [],
   "udp": {},
   "has_main": true
@@ -4541,25 +4600,25 @@
  },
  "rivals.py": {
   "doc": "对手轮胎推算（配方读不到，就用圈速和历史反推）。",
-  "lines": 277,
+  "lines": 291,
   "funcs": [
    {
     "name": "_median",
-    "line": 37,
+    "line": 42,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_selftest",
-    "line": 143,
+    "line": 157,
     "args": 0,
     "doc": "",
     "private": true
    },
    {
     "name": "_run_raw",
-    "line": 216,
+    "line": 230,
     "args": 1,
     "doc": "",
     "private": true
@@ -4568,11 +4627,12 @@
   "classes": [
    {
     "name": "RivalTracker",
-    "line": 45,
+    "line": 50,
     "methods": 5
    }
   ],
   "imports": [
+   "manualtyre",
    "packets"
   ],
   "routes": [],
