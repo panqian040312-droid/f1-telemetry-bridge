@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-11 18:51　文件 75 个　函数 620 个
+生成时间：2026-12-11 18:57　文件 75 个　函数 620 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -50,7 +50,7 @@
 | `manualtyre.py` | 144 | 对手轮胎手动录入（你能看到，就由你报，我们记）。 | — | listen.py, rivals.py |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
-| `packets.py` | 998 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py |
+| `packets.py` | 1002 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py |
 | `panel.py` | 871 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
 | `pitentry.py` | 201 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
 | `practice.py` | 717 | 练习赛三组长距离 → 比赛策略 | atomicio | — |
@@ -701,9 +701,9 @@
 - `parse_motion()` L777 — Motion（包 0）：玩家车的横向/纵向 g 值与姿态。
 - `parse_grid_motion()` L800 — 22 台车的世界坐标 —— 判"并排、贴身、谁把谁挤出线"只能靠它。
 - `parse_participants()` L823 — Participants（包 4）：22 台车是谁。
-- `parse_lap_positions()` L853 — LapPositions（包 15）：每一圈、每一台车的名次。
-- `parse_motion_ex()` L877 — Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。
-- `parse_packet()` L916 — 解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。
+- `parse_lap_positions()` L857 — LapPositions（包 15）：每一圈、每一台车的名次。
+- `parse_motion_ex()` L881 — Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。
+- `parse_packet()` L920 — 解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。
 
 ### `panel.py`
 

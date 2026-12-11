@@ -845,6 +845,10 @@ def parse_participants(data):
             "team": TEAMS.get(v[3], "车队%d" % v[3]),
             "raceNumber": v[5],
             "nationality": v[6],
+            # 玩家的遥测公开设置：0=受限、1=公开。
+            # 这条决定了"别人能不能看到你的轮胎数据"，也解释了为什么单机 AI 的
+            # 配方是 0（AI 没有公开设置这回事）。2026-12-11 查证时补上。
+            "telemetryPublic": bool(v[8]),
             "platform": v[11],
         })
     return {"numActive": num, "drivers": out}

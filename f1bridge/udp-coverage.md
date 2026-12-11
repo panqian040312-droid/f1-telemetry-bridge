@@ -7,27 +7,25 @@
 | 包 | ID | 规格字段 | 已解 | 覆盖率 | 没人用的已解字段 |
 |---|---|---|---|---|---|
 | Motion | 0 | 18 | 18 | 100% | gLongitudinal、gVertical、pitch、roll |
-| Session | 1 | 78 | 68 | 87% | sessionLengthId、timeOfDayMin、airTempC、pitLaneTyreSim、gamePaused、ersAssist、dynamicRacingLine、tyreTemperatureMode、ruleSet、pitSpeedLimitKph、equalCarPerformance、dynamicRacingLineType、raceStarts、numSafetyCarPeriods |
-| Lap Data | 2 | 32 | 32 | 100% | safetyCarDelta、totalWarnings、gridPosition、cornerCuttingWarnings、speedTrapFastestLap |
+| Session | 1 | 78 | 70 | 90% | sessionTimeLeftSec、numSafetyCarPeriods、dynamicRacingLineType、tyreTemperatureMode、ruleSet、pitSpeedLimitKph、equalCarPerformance、raceStarts |
+| Lap Data | 2 | 32 | 32 | 100% | totalDistanceM、gridPosition、cornerCuttingWarnings、speedTrapFastestLap |
 | Event | 3 | 1 | 1 | 100% | - |
-| Participants | 4 | 11 | 7 | 64% | driverId、numActive、nationality |
-| Car Setups | 5 | 23 | 23 | 100% | rearToe、diffOnThrottle、rearRideHeight、engineBraking、ballast |
-| Car Telemetry | 6 | 14 | 12 | 86% | clutch、engineTempC、tyresPressurePsi |
-| Car Status | 7 | 25 | 24 | 96% | tractionControl、antiLockBrakes、frontBrakeBias、pitLimiterOn、maxRpm、drsAllowed、enginePowerIceW |
-| Final Classification | 8 | 13 | 13 | 100% | gridPosition、points、bestLapMs、numTyreStints |
+| Participants | 4 | 11 | 8 | 73% | driverId、teamId、numActive、nationality、telemetryPublic |
+| Car Setups | 5 | 23 | 23 | 100% | frontSuspension、rearSuspension、diffOffThrottle、frontCamber、brakePressure、engineBraking、ballast |
+| Car Telemetry | 6 | 14 | 12 | 86% | clutch |
+| Car Status | 7 | 25 | 24 | 96% | tractionControl、antiLockBrakes、frontBrakeBias、pitLimiterOn、idleRpm、maxRpm、drsActivationDistanceM |
+| Final Classification | 8 | 13 | 13 | 100% | gridPosition、numPenalties、resultReasonId、numTyreStints |
 | Car Damage | 10 | 22 | 18 | 82% | brakesDamagePercent |
-| Session History | 11 | 13 | 8 | 62% | bestSector1LapNum |
-| Tyre Sets | 12 | 8 | 8 | 100% | visual、recommendedSessionId、usableLifeLaps |
-| Motion Ex | 13 | 28 | 28 | 100% | suspensionVelocity、frontWheelsAngleRad、rearAeroHeightM、angularAcceleration、chassisYaw |
+| Session History | 11 | 13 | 8 | 62% | bestSector2LapNum |
+| Tyre Sets | 12 | 8 | 8 | 100% | recommendedSessionId |
+| Motion Ex | 13 | 28 | 28 | 100% | wheelLongForce、frontWheelsAngleRad、frontAeroHeightM、angularVelocity、chassisPitch |
 | Lap Positions | 15 | 2 | 2 | 100% | lapStart |
 
 ## 每个包还没解的字段
 
 ### 0 · Motion —— 全部解出
-### 1 · Session —— 还有 10 个
+### 1 · Session —— 还有 8 个
 - `m_formula`
-- `m_isSpectating`
-- `m_spectatorCarIndex`
 - `m_sliProNativeSupport`
 - `m_forecastAccuracy`
 - `m_aiDifficulty`  —— AI Difficulty
@@ -38,10 +36,9 @@
 
 ### 2 · Lap Data —— 全部解出
 ### 3 · Event —— 全部解出
-### 4 · Participants —— 还有 4 个
+### 4 · Participants —— 还有 3 个
 - `m_aiControlled`
 - `m_networkId`
-- `m_yourTelemetry`  —— The player's UDP setting, 0 = restricted, 1 = public
 - `m_showOnlineNames`  —— The player's show online names setting, 0 = off, 1 = on
 
 ### 5 · Car Setups —— 全部解出

@@ -3179,7 +3179,7 @@
  },
  "packets.py": {
   "doc": "F1 25 UDP 包结构定义与解析",
-  "lines": 998,
+  "lines": 1002,
   "funcs": [
    {
     "name": "_enum",
@@ -3337,21 +3337,21 @@
    },
    {
     "name": "parse_lap_positions",
-    "line": 853,
+    "line": 857,
     "args": 1,
     "doc": "LapPositions（包 15）：每一圈、每一台车的名次。",
     "private": false
    },
    {
     "name": "parse_motion_ex",
-    "line": 877,
+    "line": 881,
     "args": 1,
     "doc": "Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。",
     "private": false
    },
    {
     "name": "parse_packet",
-    "line": 916,
+    "line": 920,
     "args": 1,
     "doc": "解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。",
     "private": false
