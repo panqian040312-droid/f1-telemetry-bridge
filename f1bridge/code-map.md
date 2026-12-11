@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-11 12:24　文件 71 个　函数 582 个
+生成时间：2026-12-11 12:27　文件 72 个　函数 594 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -20,14 +20,14 @@
 | `autofit.py` | 129 | 自动对齐：把官方 gates 中心线贴到卫星图的路网上，网格搜索最优经纬度+缩放。 | — | — |
 | `autofit2.py` | 130 | 用 OSM 路网做配准：把官方 gates 拟合到道路网络上。 | — | — |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 2214 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, speech, tray, ttslock | — |
+| `bridge.py` | 2214 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, speech, tray, ttslock | replaytest.py |
 | `broadcast_audit.py` | 420 | 播报审计：这句话从"算出来"到"念出来"隔了多久，车又跑了多远。 | — | — |
 | `calc.py` | 205 | 让模型"临场算"——但它只出算式，数字由本地精确求值。 | ai_direct | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
 | `check-apikey.py` | 93 | 检查 apikey.txt 格式对不对 —— 只看格式，不显示内容 | — | — |
 | `check-index.py` | 173 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
 | `coach.py` | 921 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
-| `codemap.py` | 643 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
+| `codemap.py` | 644 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
 | `context.py` | 420 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py |
 | `corners.py` | 250 | 把一圈切成弯：每个弯的弯心、刹车点、刹车距离、挡位、进出弯速度。 | — | — |
 | `desktop_icon.py` | 149 | 在桌面生成一个带 F1 图标的「F1控制台」快捷方式。 | — | — |
@@ -36,10 +36,10 @@
 | `ers.py` | 402 | ERS 口径与能量账的**唯一实现**。所有工具都从这里取数，不要再各自 unpack 包 7。 | packets, rawread | verify_ers.py |
 | `ers_map.py` | 150 | 把拉斯维加斯一圈的遥测轨迹画成赛道图，标出 ERS 该放/该收的区段。 | — | — |
 | `fitpage.py` | 137 | fitpage —— 给已生成好的 HTML 注入「适应屏幕 / 实际大小」两档。 | — | — |
-| `garage.py` | 736 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, replay.py |
+| `garage.py` | 736 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, replay.py, replaytest.py |
 | `healthcheck.py` | 328 | 启动自检：三条链到底通没通。 | sup, wheel | panel.py, voice.py |
 | `incident.py` | 207 | 异常行为分析：把撞车、冲出去、异常停车这些事件单独拎出来看 | — | — |
-| `lapctx.py` | 710 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | — | bridge.py |
+| `lapctx.py` | 710 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | — | bridge.py, replaytest.py |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
 | `listen.py` | 973 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
 | `lv_clean.py` | 182 | 拉斯维加斯赛道纯几何图（不依赖卫星底图）。 | — | — |
@@ -65,6 +65,7 @@
 | `replay.py` | 179 | 把一场真实比赛一圈圈喂回去，看这套系统会播什么、算力花在哪。 | analysis, coach, garage, mode | — |
 | `replaycap.py` | 262 | 全场抓取器：把 22 台车的逐帧数据录成一条 JSONL，供赛后解读。 | packets | — |
 | `replayprobe.py` | 253 | 回放抓取探针：验证《F1 25》回放模式到底发不发 UDP 遥测。 | packets | — |
+| `replaytest.py` | 238 | 回放与故障注入测试（P0-4）。 | bridge, garage, lapctx | — |
 | `selftest.py` | 95 | 冒烟测试：把每一种包的解析都跑一遍，确保不会炸 | packets | — |
 | `session_view.py` | 946 | session_view —— 场次复盘：把 bridge.py 录的逐帧遥测做成能回放、能看走线的一页。 | — | — |
 | `set-port.py` | 250 | 改 F1 25 的 UDP 遥测端口（直接改游戏的配置文件，不用在游戏里一格格按） | — | — |
@@ -475,18 +476,18 @@
 
 ### `codemap.py`
 
-- `scan_module()` L137
-- `scan()` L181
-- `write_maps()` L193
-- `write_inventory()` L285 — 生成 脚本索引.md：按人维护的分组，把文件/行数/职责/跑法列成表。
-- `snapshot_of()` L349
-- `load_snapshot()` L358
-- `diff()` L368
-- `impact()` L384
-- `check()` L434
-- `record()` L492
-- `selftest()` L531
-- `main()` L602
+- `scan_module()` L138
+- `scan()` L182
+- `write_maps()` L194
+- `write_inventory()` L286 — 生成 脚本索引.md：按人维护的分组，把文件/行数/职责/跑法列成表。
+- `snapshot_of()` L350
+- `load_snapshot()` L359
+- `diff()` L369
+- `impact()` L385
+- `check()` L435
+- `record()` L493
+- `selftest()` L532
+- `main()` L603
 
 ### `context.py`
 
@@ -826,6 +827,16 @@
 - `game_running()` L86 — 查游戏进程在不在。返回 True/False，查不出来返回 None。
 - `main()` L106
 - `report()` L181 — 把收到的结果打印成人能读的结论。返回进程退出码。
+
+### `replaytest.py`
+
+- `case_normal()` L127
+- `case_drop5()` L138
+- `case_damage()` L148
+- `case_flashback()` L157
+- `case_finish()` L173
+- `case_restart()` L183
+- `main()` L197
 
 ### `selftest.py`
 

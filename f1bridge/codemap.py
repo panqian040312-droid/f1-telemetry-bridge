@@ -69,7 +69,8 @@ CATEGORIES: list[tuple[str, list[str]]] = [
     ]),
     ("七、开发期测试台 / 探针（跑得少，但留着能复现）", [
         "aec_probe.py", "aec_test.py", "asr_test.py", "mic_check.py",
-        "replayprobe.py", "chat.py", "desktop_icon.py", "set-port.py",
+        "replayprobe.py", "replaytest.py", "chat.py", "desktop_icon.py", "set-port.py",
+        "_tyre_raw.py",
         "check-apikey.py",
     ]),
 ]

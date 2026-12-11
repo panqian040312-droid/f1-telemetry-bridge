@@ -1561,137 +1561,137 @@
  },
  "codemap.py": {
   "doc": "codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。",
-  "lines": 643,
+  "lines": 644,
   "funcs": [
    {
     "name": "_docline",
-    "line": 79,
+    "line": 80,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_strings",
-    "line": 84,
+    "line": 85,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_local_imports",
-    "line": 89,
+    "line": 90,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "_udp_tables",
-    "line": 104,
+    "line": 105,
     "args": 1,
     "doc": "抓形如 KNOWN_SIZES / PACKET_NAMES 的「整数键 → 整数」常量表。",
     "private": true
    },
    {
     "name": "_is_http",
-    "line": 122,
+    "line": 123,
     "args": 1,
     "doc": "结构判断：有继承自 *RequestHandler 的类，或有 self.path 访问。",
     "private": true
    },
    {
     "name": "scan_module",
-    "line": 137,
+    "line": 138,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "scan",
-    "line": 181,
+    "line": 182,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "write_maps",
-    "line": 193,
+    "line": 194,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "write_inventory",
-    "line": 285,
+    "line": 286,
     "args": 2,
     "doc": "生成 脚本索引.md：按人维护的分组，把文件/行数/职责/跑法列成表。",
     "private": false
    },
    {
     "name": "snapshot_of",
-    "line": 349,
+    "line": 350,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "load_snapshot",
-    "line": 358,
+    "line": 359,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "diff",
-    "line": 368,
+    "line": 369,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "impact",
-    "line": 384,
+    "line": 385,
     "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "check",
-    "line": 434,
+    "line": 435,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "record",
-    "line": 492,
+    "line": 493,
     "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "selftest",
-    "line": 531,
+    "line": 532,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_reachable",
-    "line": 576,
+    "line": 577,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_find_cycles",
-    "line": 589,
+    "line": 590,
     "args": 1,
     "doc": "import 图里的环。名字统一用不带 .py 的模块名。",
     "private": true
    },
    {
     "name": "main",
-    "line": 602,
+    "line": 603,
     "args": 1,
     "doc": "",
     "private": false
@@ -4377,6 +4377,108 @@
    "SESSION": {},
    "WEATHER": {}
   },
+  "has_main": true
+ },
+ "replaytest.py": {
+  "doc": "回放与故障注入测试（P0-4）。",
+  "lines": 238,
+  "funcs": [
+   {
+    "name": "_fresh_db",
+    "line": 40,
+    "args": 1,
+    "doc": "每个场景一个独立库文件。不复用、不删除 —— Windows 下删一个还开着的 SQLite",
+    "private": true
+   },
+   {
+    "name": "_cur_uid",
+    "line": 57,
+    "args": 0,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_rows",
+    "line": 61,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_feed_raw",
+    "line": 65,
+    "args": 4,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_synth_laps",
+    "line": 97,
+    "args": 8,
+    "doc": "喂若干合成圈（每圈 3 帧），走 bridge 的事件链路。",
+    "private": true
+   },
+   {
+    "name": "case_normal",
+    "line": 127,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "case_drop5",
+    "line": 138,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "case_damage",
+    "line": 148,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "case_flashback",
+    "line": 157,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "case_finish",
+    "line": 173,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "case_restart",
+    "line": 183,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 197,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [
+   "bridge",
+   "garage",
+   "lapctx"
+  ],
+  "routes": [],
+  "is_http": false,
+  "files": [],
+  "tables": [],
+  "udp": {},
   "has_main": true
  },
  "selftest.py": {

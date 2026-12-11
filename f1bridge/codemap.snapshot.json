@@ -397,7 +397,7 @@
    "索引.md",
    "脚本索引.md"
   ],
-  "lines": 643
+  "lines": 644
  },
  "context.py": {
   "funcs": [
@@ -1000,6 +1000,25 @@
   "routes": [],
   "files": [],
   "lines": 253
+ },
+ "replaytest.py": {
+  "funcs": [
+   "_cur_uid",
+   "_feed_raw",
+   "_fresh_db",
+   "_rows",
+   "_synth_laps",
+   "case_damage",
+   "case_drop5",
+   "case_finish",
+   "case_flashback",
+   "case_normal",
+   "case_restart",
+   "main"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 238
  },
  "selftest.py": {
   "funcs": [
