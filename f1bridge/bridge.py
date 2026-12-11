@@ -1156,11 +1156,73 @@ def _lap_event_fh():
     return _LAPEV_FH[0] or None
 
 
+
+
+# ---------------------------------------------------------------- 旗况 / 重大事件
+#
+# 用户赛后要看的不是"圈速表"，是"这比赛发生了什么"：红旗、黄旗、安全车、罚时。
+# 以前只有安全车和罚单进库；红旗完全没记 —— 而它恰恰是改策略的那一下。
+#
+# 红旗不在 MarshalZone 里（官方枚举只有 -1/0/1/2/3 = 未知/无/绿/蓝/黄），
+# 它走 Event 包的 `RDFL`。黄旗在 Session 包的 marshalZones 里（flag==3）。
+_FLAG = {"uid": None, "yellow": set(), "red_lap": None, "red_at": None}
+
+
+def _track_flags(parsed, pid):
+    """把旗况变化写进车库 events 表 + /state。"""
+    uid = STATE.get("sessionUID")
+    if _FLAG["uid"] != uid:
+        _FLAG.update({"uid": uid, "yellow": set(), "red_lap": None, "red_at": None})
+
+    lap = ((STATE.get("scope") or {}).get("2", {}).get("lapData") or {}).get("currentLapNum") or 0
+
+    if pid == 3 and str(parsed.get("code") or "").strip() == "RDFL":
+        if _FLAG["red_lap"] is None:
+            _FLAG["red_lap"] = lap
+            # 时长用墙上时钟算：实测红旗期间游戏的 sessionTime 不可靠
+            # （今天正赛：第 7 圈 590 s → 下一帧圈号变化时 2462 s，差 31 分钟，
+            #  实际只暂停了约 4 分钟）。sessionTime 仍然记下来做参考。
+            _FLAG["red_at"] = time.time()
+            _FLAG["red_st"] = parsed.get("sessionTime")
+            if GARAGE is not None:
+                GARAGE.add_event("red_flag", {"state": "start", "sessionTime": parsed.get("sessionTime")}, lap=lap)
+            warn("红旗：第 %d 圈，比赛暂停" % lap)
+
+    elif pid == 1:
+        zones = set(parsed.get("yellowZones") or [])
+        old = _FLAG["yellow"]
+        if zones != old:
+            added = sorted(zones - old)
+            gone = sorted(old - zones)
+            if added and GARAGE is not None:
+                GARAGE.add_event("yellow_flag", {"state": "start", "zones": added}, lap=lap)
+            if gone and GARAGE is not None:
+                GARAGE.add_event("yellow_flag", {"state": "end", "zones": gone}, lap=lap)
+            _FLAG["yellow"] = zones
+
+    elif pid == 2 and _FLAG["red_lap"] is not None and lap > _FLAG["red_lap"]:
+        # 圈号重新往前走 = 红旗结束、比赛重启
+        if GARAGE is not None:
+            GARAGE.add_event("red_flag",
+                             {"state": "end",
+                              "durationSec": round(time.time() - (_FLAG.get("red_at") or time.time())),
+                              "sessionTimeStart": _FLAG.get("red_st"),
+                              "sessionTimeEnd": parsed.get("sessionTime")},
+                             lap=_FLAG["red_lap"])
+        warn("红旗结束：比赛在第 %d 圈重启" % lap)
+        _FLAG["red_lap"] = None
+
+
 def _feed_side_channels(parsed, pid):
     """侧信道：历史包补对手圈速、参与者包挂名字。
 
     抽成函数是因为 on_packet 已经顶到 120 行上限（lint 会拦）。
     """
+    if pid in (1, 2, 3):
+        try:
+            _track_flags(parsed, pid)
+        except Exception:
+            pass
     if pid == 11:                      # 历史包：每车完整圈速（桥中途起来也能补齐）
         try:
             RIVALS.ingest_history(parsed.get("sessionHistory") or {},
@@ -1649,6 +1711,9 @@ def snapshot():
     s["lapctx"]["errors"] = STATE.get("lapctxErrors", 0)
     s["rivalsEst"] = rivals_estimate()
     s["ourTyres"] = dict(LIVE.get("ourTyres") or {})
+    s["flags"] = {"yellowZones": sorted(_FLAG["yellow"]),
+                  "redFlag": _FLAG["red_lap"] is not None,
+                  "redAtLap": _FLAG["red_lap"]}
     # P0-3：落库对账（预期圈 vs 库内有效圈）+ 管线状态（队列/丢包/解析延迟）
     s["garage"] = garage_status()
     s["pipeline"] = pipeline_status()

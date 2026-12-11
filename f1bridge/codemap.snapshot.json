@@ -201,6 +201,7 @@
    "_reset_lost",
    "_run",
    "_store_tables",
+   "_track_flags",
    "_track_incidents",
    "_track_lost",
    "_update_live",
@@ -240,7 +241,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2301
+  "lines": 2366
  },
  "broadcast_audit.py": {
   "funcs": [
