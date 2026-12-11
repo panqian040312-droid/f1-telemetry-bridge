@@ -2173,7 +2173,7 @@
  },
  "garage.py": {
   "doc": "车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步",
-  "lines": 736,
+  "lines": 779,
   "funcs": [
    {
     "name": "track_name",
@@ -2198,21 +2198,21 @@
    },
    {
     "name": "list_tracks",
-    "line": 641,
+    "line": 684,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "track_report",
-    "line": 656,
+    "line": 699,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 704,
+    "line": 747,
     "args": 0,
     "doc": "",
     "private": false
@@ -2222,7 +2222,7 @@
    {
     "name": "Garage",
     "line": 155,
-    "methods": 14
+    "methods": 16
    }
   ],
   "imports": [],
@@ -2232,6 +2232,7 @@
    "garage.db"
   ],
   "tables": [
+   "SET",
    "events",
    "lap_revisions",
    "laps",
@@ -2398,25 +2399,25 @@
  },
  "lapctx.py": {
   "doc": "圈上下文 / 字段台账 / 圈事件状态机（P0-1）。",
-  "lines": 710,
+  "lines": 712,
   "funcs": [
    {
     "name": "_synth_pkt",
-    "line": 569,
+    "line": 571,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_synth_frame",
-    "line": 575,
+    "line": 577,
     "args": 3,
     "doc": "一帧三种包。注意：真实的 60 Hz 下同一帧里三个包时间几乎相同，",
     "private": true
    },
    {
     "name": "_selftest",
-    "line": 604,
+    "line": 606,
     "args": 0,
     "doc": "用合成序列验证四条关键路径。不依赖任何外部数据。",
     "private": true
@@ -2425,22 +2426,22 @@
   "classes": [
    {
     "name": "Sample",
-    "line": 58,
+    "line": 60,
     "methods": 1
    },
    {
     "name": "Ledger",
-    "line": 70,
+    "line": 72,
     "methods": 4
    },
    {
     "name": "LapContext",
-    "line": 138,
+    "line": 140,
     "methods": 5
    },
    {
     "name": "LapTracker",
-    "line": 237,
+    "line": 239,
     "methods": 10
    }
   ],
@@ -4866,6 +4867,86 @@
   "tables": [],
   "udp": {},
   "has_main": false
+ },
+ "stint_fit.py": {
+  "doc": "轮胎退化拟合（P1，赛后历史分析）。",
+  "lines": 330,
+  "funcs": [
+   {
+    "name": "_fit",
+    "line": 44,
+    "args": 2,
+    "doc": "最小二乘 y = a + b*x，返回 (a, b, r2)。点太少或 x 无变化时返回 None。",
+    "private": true
+   },
+   {
+    "name": "_stints",
+    "line": 63,
+    "args": 1,
+    "doc": "按\"同一套胎\"切段：compound 变化或胎龄不递增就断开。",
+    "private": true
+   },
+   {
+    "name": "_clean",
+    "line": 83,
+    "args": 2,
+    "doc": "剔除规则。返回 (保留段, 剔除统计)。",
+    "private": true
+   },
+   {
+    "name": "analyse",
+    "line": 110,
+    "args": 2,
+    "doc": "输入统一格式的圈列表，输出每个 (配方, 段) 的拟合结果。",
+    "private": false
+   },
+   {
+    "name": "laps_from_db",
+    "line": 143,
+    "args": 2,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "laps_from_raw",
+    "line": 167,
+    "args": 1,
+    "doc": "直接从 raw 现算：用 lapctx 的圈事件，不写库。",
+    "private": false
+   },
+   {
+    "name": "_selftest",
+    "line": 212,
+    "args": 0,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "main",
+    "line": 256,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [
+   "bridge",
+   "garage",
+   "lapctx"
+  ],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "garage.db"
+  ],
+  "tables": [
+   "laps"
+  ],
+  "udp": {
+   "COMPOUND_CN": {}
+  },
+  "has_main": true
  },
  "sup.py": {
   "doc": "后台总管：把三个服务全丢到后台，一个窗口都不留。",

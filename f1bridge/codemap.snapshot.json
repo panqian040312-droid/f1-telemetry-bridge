@@ -516,7 +516,7 @@
   "files": [
    "garage.db"
   ],
-  "lines": 736
+  "lines": 779
  },
  "healthcheck.py": {
   "funcs": [
@@ -559,7 +559,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 710
+  "lines": 712
  },
  "lint.py": {
   "funcs": [
@@ -1105,6 +1105,23 @@
    "spoken.txt"
   ],
   "lines": 300
+ },
+ "stint_fit.py": {
+  "funcs": [
+   "_clean",
+   "_fit",
+   "_selftest",
+   "_stints",
+   "analyse",
+   "laps_from_db",
+   "laps_from_raw",
+   "main"
+  ],
+  "routes": [],
+  "files": [
+   "garage.db"
+  ],
+  "lines": 330
  },
  "sup.py": {
   "funcs": [

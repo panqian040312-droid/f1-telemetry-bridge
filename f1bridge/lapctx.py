@@ -39,14 +39,16 @@ UNINIT = "uninitialized"           # 本圈还没建立基准
 
 # 实测步长（bridge.py 注释里的 raw 统计）+ 任务书 §3.4 的初始允许滞后（毫秒）
 DEFAULT_LAG_MS = {
-    "compound": 34.0,      # CarStatus 每帧 16.7 ms → 允许 2 帧
-    "tyre_age": 34.0,
-    "fuel": 34.0,
-    "ers_mj": 34.0,
-    "ers_at_line": 34.0,
-    "wear": 200.0,         # CarDamage 每 6 帧 100 ms → 允许 2 个样本
-    "tread": 200.0,
-    "brake_temp": 200.0,
+    # 60 Hz 下 CarStatus 每帧（16.7 ms）；旧 raw 有 30 Hz 的（33.3 ms），
+    # 阈值取 4 帧 = 70 ms，两种采样率都够用，又不至于把"断流"放过去。
+    "compound": 70.0,
+    "tyre_age": 70.0,
+    "fuel": 70.0,
+    "ers_mj": 70.0,
+    "ers_at_line": 70.0,
+    "wear": 300.0,         # CarDamage 每 6 帧：60 Hz = 100 ms、30 Hz = 200 ms
+    "tread": 300.0,
+    "brake_temp": 300.0,
     "track_temp": 1000.0,  # Session 每 30 帧 500 ms
     "air_temp": 1000.0,
     "weather": 1000.0,

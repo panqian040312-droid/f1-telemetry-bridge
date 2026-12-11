@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-11 12:27　文件 72 个　函数 594 个
+生成时间：2026-12-11 12:30　文件 73 个　函数 602 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -20,7 +20,7 @@
 | `autofit.py` | 129 | 自动对齐：把官方 gates 中心线贴到卫星图的路网上，网格搜索最优经纬度+缩放。 | — | — |
 | `autofit2.py` | 130 | 用 OSM 路网做配准：把官方 gates 拟合到道路网络上。 | — | — |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 2214 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, speech, tray, ttslock | replaytest.py |
+| `bridge.py` | 2214 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, speech, tray, ttslock | replaytest.py, stint_fit.py |
 | `broadcast_audit.py` | 420 | 播报审计：这句话从"算出来"到"念出来"隔了多久，车又跑了多远。 | — | — |
 | `calc.py` | 205 | 让模型"临场算"——但它只出算式，数字由本地精确求值。 | ai_direct | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
@@ -36,10 +36,10 @@
 | `ers.py` | 402 | ERS 口径与能量账的**唯一实现**。所有工具都从这里取数，不要再各自 unpack 包 7。 | packets, rawread | verify_ers.py |
 | `ers_map.py` | 150 | 把拉斯维加斯一圈的遥测轨迹画成赛道图，标出 ERS 该放/该收的区段。 | — | — |
 | `fitpage.py` | 137 | fitpage —— 给已生成好的 HTML 注入「适应屏幕 / 实际大小」两档。 | — | — |
-| `garage.py` | 736 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, replay.py, replaytest.py |
+| `garage.py` | 779 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, replay.py, replaytest.py, stint_fit.py |
 | `healthcheck.py` | 328 | 启动自检：三条链到底通没通。 | sup, wheel | panel.py, voice.py |
 | `incident.py` | 207 | 异常行为分析：把撞车、冲出去、异常停车这些事件单独拎出来看 | — | — |
-| `lapctx.py` | 710 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | — | bridge.py, replaytest.py |
+| `lapctx.py` | 712 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | — | bridge.py, replaytest.py, stint_fit.py |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
 | `listen.py` | 973 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
 | `lv_clean.py` | 182 | 拉斯维加斯赛道纯几何图（不依赖卫星底图）。 | — | — |
@@ -71,6 +71,7 @@
 | `set-port.py` | 250 | 改 F1 25 的 UDP 遥测端口（直接改游戏的配置文件，不用在游戏里一格格按） | — | — |
 | `setup-hooks.py` | 76 | 把 tools/pre-commit 装进 .git/hooks/pre-commit。 | — | — |
 | `speech.py` | 300 | 喇叭的唯一出口：所有 TTS 都从这里走，所以能被"掐断"。 | tts_edge | bridge.py, radio.py, voice.py |
+| `stint_fit.py` | 330 | 轮胎退化拟合（P1，赛后历史分析）。 | bridge, garage, lapctx | — |
 | `sup.py` | 611 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | — | healthcheck.py, panel.py |
 | `telemetry_view.py` | 241 | telemetry_view —— 生成「单圈逐帧分析」网页（仿 Racenet Detailed Analysis）。 | — | — |
 | `trace.py` | 416 | trace —— 需求 / 代码 / 官方规格 三层双向索引（可倒查）。 | packets | — |
@@ -223,6 +224,7 @@
 | `cut.flag` | `speech.py` |
 | `sapi_%d.wav` | `speech.py` |
 | `spoken.txt` | `speech.py` |
+| `garage.db` | `stint_fit.py` |
 | `apikey.txt` | `sup.py` |
 | `ptt.txt` | `sup.py` |
 | `status.txt` | `sup.py` |
@@ -251,6 +253,7 @@
 
 | 表 | 出现在 |
 |---|---|
+| `SET` | `garage.py` |
 | `events` | `garage.py` |
 | `lap_revisions` | `garage.py` |
 | `laps` | `garage.py` |
@@ -262,6 +265,7 @@
 | `laps` | `replay.py` |
 | `laps` | `session_view.py` |
 | `sessions` | `session_view.py` |
+| `laps` | `stint_fit.py` |
 
 ## 五、协议常量表（包 ID / 字节数等）
 
@@ -295,6 +299,7 @@
 - `replayprobe.py` · `TRACK`（0 项）：
 - `replayprobe.py` · `SESSION`（0 项）：
 - `replayprobe.py` · `WEATHER`（0 项）：
+- `stint_fit.py` · `COMPOUND_CN`（0 项）：
 
 ## 六、函数索引
 
@@ -554,9 +559,9 @@
 
 - `track_name()` L70
 - `fmt()` L76
-- `list_tracks()` L641
-- `track_report()` L656
-- `main()` L704
+- `list_tracks()` L684
+- `track_report()` L699
+- `main()` L747
 
 ### `healthcheck.py`
 
@@ -892,6 +897,13 @@
 - `request_cut()` L255 — 跨进程打断：本进程立刻停，同时写信号让对面也停。
 - `watch()` L266 — 起后台线程盯 cut.flag。
 - `clear_flag()` L295 — 程序启动时清掉上次残留的信号，免得第一句话被误掐。
+
+### `stint_fit.py`
+
+- `analyse()` L110 — 输入统一格式的圈列表，输出每个 (配方, 段) 的拟合结果。
+- `laps_from_db()` L143
+- `laps_from_raw()` L167 — 直接从 raw 现算：用 lapctx 的圈事件，不写库。
+- `main()` L256
 
 ### `sup.py`
 

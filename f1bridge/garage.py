@@ -569,6 +569,49 @@ class Garage:
                 pass
             return {"success": False, "error": self.stats["lastError"], "lap": lap_no}
 
+    def add_stint_fit(self, f):
+        """写一条轮胎实测拟合。同一 (赛道, 配方, 来源 raw) 覆盖写，不堆重复行。"""
+        cols = ("track_id", "track_name", "compound", "compound_cn",
+                "wear_rear_pct_per_lap", "wear_front_pct_per_lap", "degr_s_per_lap",
+                "deg_r2", "laps_used", "tyre_age_min", "tyre_age_max", "fuel_kg_min",
+                "fuel_kg_max", "track_temp", "session_length", "source_raw",
+                "computed_at", "note")
+        vals = tuple(f.get(c) for c in cols)
+        try:
+            with self.lock:
+                self.db.execute(
+                    "INSERT INTO stint_fits(" + ",".join(cols) + ") VALUES("
+                    + ",".join("?" * len(cols)) + ") "
+                    "ON CONFLICT(track_id, compound, source_raw) DO UPDATE SET "
+                    + ",".join("%s=excluded.%s" % (c, c) for c in cols
+                               if c not in ("track_id", "compound", "source_raw")),
+                    vals)
+                self.db.commit()
+            return {"success": True}
+        except Exception as e:
+            try:
+                self.db.rollback()
+            except Exception:
+                pass
+            return {"success": False, "error": str(e)[:160]}
+
+    def list_stint_fits(self, track_id=None):
+        sql = ("SELECT track_id,track_name,compound,compound_cn,wear_rear_pct_per_lap,"
+               "wear_front_pct_per_lap,degr_s_per_lap,deg_r2,laps_used,source_raw,"
+               "computed_at,note FROM stint_fits")
+        args = []
+        if track_id is not None:
+            sql += " WHERE track_id=?"
+            args.append(track_id)
+        sql += " ORDER BY track_id, compound"
+        out = []
+        for r in self.db.execute(sql, args):
+            out.append({"track_id": r[0], "track_name": r[1], "compound": r[2],
+                        "compound_cn": r[3], "wearRear": r[4], "wearFront": r[5],
+                        "degr": r[6], "r2": r[7], "lapsUsed": r[8],
+                        "sourceRaw": r[9], "computedAt": r[10], "note": r[11]})
+        return out
+
     def revisions_for_uid(self, uid, lap=None):
         """取本场被取代/被撤销的旧版本（给 /laps/revisions 用）。"""
         if uid is None:
