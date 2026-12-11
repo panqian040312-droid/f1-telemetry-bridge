@@ -1,0 +1,70 @@
+{
+  "_readme": "拉斯维加斯（trackId 31）轮胎实测拟合。来源=raw/*.bin 离线解析（_tyre_raw.py）。正赛策略只认这张表，不要再靠经验值。",
+  "track": {"id": 31, "name": "Las Vegas", "length_km": 6.201, "race_laps_official": 50},
+  "race_config": {"session_length": "50%", "race_laps": 25, "note": "本场是 50% 赛程；赛前练习也是同一 50% 设置，磨损率可直接套用"},
+  "conditions": {"trackTempC": 15, "airTempC": 12, "note": "练习轻油 16 kg 递减到 1-2 kg；正赛起跑约 50 kg（25×1.94+余量），磨损按 +7% 修正"},
+  "fits": [
+    {
+      "compound": "soft_C5",
+      "wear_pct_per_lap_rear": 6.0,
+      "degr_s_per_lap": 0.45,
+      "deg_r2": null,
+      "sample_laps": 6,
+      "lap_time_window_s": [96.544, 99.094],
+      "to_75pct_laps": 12,
+      "to_100pct_laps": 16,
+      "source_raw": "raw/raw_20261209_222629_08712_00.bin",
+      "measured_at": "2026-12-09",
+      "note": "低温下第 3 圈起明显掉速；磨损 54% 时已比首圈慢 2.5 s"
+    },
+    {
+      "compound": "medium_C4",
+      "wear_pct_per_lap_rear": 4.0,
+      "degr_s_per_lap": 0.30,
+      "deg_r2": null,
+      "sample_laps": 6,
+      "lap_time_window_s": [96.891, 98.805],
+      "to_75pct_laps": 19,
+      "to_100pct_laps": 25,
+      "source_raw": "raw/raw_20261209_222629_08712_00.bin",
+      "measured_at": "2026-12-09",
+      "note": "12-10 下午复现：4-5%/圈，一致"
+    },
+    {
+      "compound": "hard_C3",
+      "wear_pct_per_lap_rear": 2.9,
+      "degr_s_per_lap": 0.05,
+      "degr_range_s_per_lap": [0.03, 0.17],
+      "deg_r2": null,
+      "sample_laps": 9,
+      "lap_time_window_s": [96.636, 97.810],
+      "to_75pct_laps": 25,
+      "to_100pct_laps": 33,
+      "source_raw": "raw/raw_20261209_222629_08712_00.bin",
+      "measured_at": "2026-12-09",
+      "note": "极差 0.678 s / 9 圈，近零衰退；最快圈 96.636 是三套里最快（低温软胎暖不起来）"
+    }
+  ],
+  "qualifying_reference": {
+    "compound": "soft_C5",
+    "laps": [92.483, 92.498],
+    "tyre_age": 1,
+    "wear_pct_rear": 15.0,
+    "fuel_kg": 3.3,
+    "session": "Q3",
+    "source_raw": "raw/raw_20261211_003918_08188_00.bin"
+  },
+  "one_stop_math": {
+    "pit_loss_s_assumed": 22.0,
+    "race_laps": 25,
+    "verdict": "25 圈（50% 赛程）一停成立。红胎段 8-10 圈进站，第二段用白胎：红8→白17 相对总时 42.0 s、红10→白15 48.4 s；用黄胎则 80.3 s（黄胎退化 0.30 s/圈，跑到 15 圈末圈已 +4 s）。",
+    "recommended": "红 9-10 圈进站 → 白胎跑到终点（25 圈）；第二选择才是黄胎",
+    "do_not": "别按 50 圈全距离算——那是另一套结论（一停不成立）",
+    "note": "硬胎退化斜率来自 9 圈实测（0.05 s/圈），外推到 15-17 圈有风险；黄胎斜率来自 6 圈窗口，外推更不可靠。"
+  },
+  "known_gaps": [
+    "重油（正赛满油 ~95-100 kg）下的磨损率未测，经验上再高 10-20%",
+    "进站损失未实测（22 s 是经验值）",
+    "12-10 20:13 那份 raw 有倒带重复（同一圈记了 60 遍），已弃用"
+  ]
+}

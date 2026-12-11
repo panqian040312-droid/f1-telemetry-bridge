@@ -88,7 +88,7 @@ def fmt(ms):
 # 规矩：
 #   · 加一列 / 加一张表 → 写进 _COLUMNS，同时把 SCHEMA_VERSION +1
 #   · 要改已有数据 → 写进 _MIGRATIONS，带编号，只跑一次
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 # 建库之后可能缺的列。新库靠 CREATE TABLE 就有，老库靠这里的 ALTER 补齐。
 # (表, 列, 类型, 为什么加)
@@ -199,6 +199,33 @@ class Garage:
               detail TEXT,
               recorded_at REAL
             )""")
+            # 轮胎实测拟合（第 2 版）。为什么要有这张表：
+            # 以前退化率只是我在会话里从 raw 算一遍、抄进中文笔记，脚本是临时的、
+            # 笔记人读不了机器查不了 —— 同一个问题每次都要重扫几个 GB 的 raw 重算。
+            # 现在算一次就落这里，下次直接查：(赛道, 配方) → 每圈磨损 / 掉速。
+            self.db.execute("""
+            CREATE TABLE IF NOT EXISTS stint_fits(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              track_id INTEGER,
+              track_name TEXT,
+              compound TEXT,                 -- soft_C5 / medium_C4 / hard_C3 / inter / wet
+              compound_cn TEXT,              -- 红 / 黄 / 白
+              wear_rear_pct_per_lap REAL,    -- 后轴（RL、RR 取大）每圈磨损百分比
+              wear_front_pct_per_lap REAL,
+              degr_s_per_lap REAL,           -- 圈速线性斜率（秒/圈）
+              deg_r2 REAL,                   -- 拟合优度，<0.7 说明这组有干扰
+              laps_used INTEGER,             -- 参与拟合的圈数
+              tyre_age_min INTEGER, tyre_age_max INTEGER,
+              fuel_kg_min REAL, fuel_kg_max REAL,
+              track_temp REAL,
+              session_length TEXT,           -- 25% / 50% / 100%，圈数不同但胎耗率不变
+              source_raw TEXT,               -- 从哪份 raw 算出来的（可追溯）
+              computed_at TEXT,
+              note TEXT,
+              UNIQUE(track_id, compound, source_raw)
+            )""")
+            self.db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_fit_track ON stint_fits(track_id, compound)")
             self._migrate()
 
     def _migrate(self):
