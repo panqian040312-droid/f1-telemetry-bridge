@@ -191,6 +191,7 @@
    "_msgbox",
    "_on_lap_event",
    "_on_penalty",
+   "_persist_lap_event",
    "_radio_log",
    "_raw_put",
    "_reject_packet",
@@ -232,7 +233,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2053
+  "lines": 2101
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -499,6 +500,7 @@
  },
  "garage.py": {
   "funcs": [
+   "_sig_equal",
    "fmt",
    "list_tracks",
    "main",
@@ -509,7 +511,7 @@
   "files": [
    "garage.db"
   ],
-  "lines": 489
+  "lines": 714
  },
  "healthcheck.py": {
   "funcs": [
@@ -545,11 +547,13 @@
  },
  "lapctx.py": {
   "funcs": [
-   "_selftest"
+   "_selftest",
+   "_synth_frame",
+   "_synth_pkt"
   ],
   "routes": [],
   "files": [],
-  "lines": 660
+  "lines": 698
  },
  "lint.py": {
   "funcs": [

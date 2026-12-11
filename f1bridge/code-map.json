@@ -700,7 +700,7 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 2053,
+  "lines": 2101,
   "funcs": [
    {
     "name": "_store_tables",
@@ -809,140 +809,147 @@
    },
    {
     "name": "_garage_sync",
-    "line": 1059,
+    "line": 1064,
     "args": 1,
-    "doc": "把新完成的圈写进车库数据库（长期保存，按赛道归档）",
+    "doc": "把新完成的圈写进车库数据库（旧链路，默认已被事件链路取代）。",
     "private": true
    },
    {
     "name": "_lap_event_fh",
-    "line": 1085,
+    "line": 1095,
     "args": 0,
     "doc": "实验材料：每个圈事件写一行 JSON。行缓冲，taskkill /F 也只丢最后一行。",
     "private": true
    },
    {
     "name": "_feed_lapctx",
-    "line": 1099,
+    "line": 1109,
     "args": 1,
     "doc": "P0-1：把这一包喂给字段台账 + 圈事件机。任何异常都不许影响收包与解析。",
     "private": true
    },
    {
-    "name": "_on_lap_event",
-    "line": 1113,
+    "name": "_persist_lap_event",
+    "line": 1123,
     "args": 1,
-    "doc": "圈事件：落盘 + 更新 /state 计数。事件本身不写数据库（P0-2 才接）。",
+    "doc": "P0-2：圈事件 → SQLite。失败必须可见，不许静默丢圈。",
+    "private": true
+   },
+   {
+    "name": "_on_lap_event",
+    "line": 1160,
+    "args": 1,
+    "doc": "圈事件：落盘 + 写数据库 + 更新 /state 计数。",
     "private": true
    },
    {
     "name": "_on_penalty",
-    "line": 1151,
+    "line": 1199,
     "args": 1,
     "doc": "罚单落库。**全场都记**，不靠 parsed[\"player\"] 过滤 ——",
     "private": true
    },
    {
     "name": "_reject_packet",
-    "line": 1172,
+    "line": 1220,
     "args": 4,
     "doc": "一包不该进当前状态时的统一出口：只计数、只告警，一个字段都不写。",
     "private": true
    },
    {
     "name": "_update_live",
-    "line": 1205,
+    "line": 1253,
     "args": 1,
     "doc": "把这一包的实时字段并进 LIVE —— 策略判据读的就是它。",
     "private": true
    },
    {
     "name": "_reset_lost",
-    "line": 1245,
+    "line": 1293,
     "args": 0,
     "doc": "场次变了 / 倒带之后重新学步长。倒带会让帧号倒退，旧基准必须作废。",
     "private": true
    },
    {
     "name": "_track_lost",
-    "line": 1250,
+    "line": 1298,
     "args": 3,
     "doc": "按帧号差判断这一包之前丢了几条。返回新丢的条数，0 = 没丢。",
     "private": true
    },
    {
     "name": "on_packet",
-    "line": 1299,
+    "line": 1347,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "snapshot",
-    "line": 1417,
+    "line": 1465,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "run_http",
-    "line": 1561,
+    "line": 1609,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dump_loop",
-    "line": 1569,
+    "line": 1617,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "game_udp_settings",
-    "line": 1597,
+    "line": 1645,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 1630,
+    "line": 1678,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 1642,
+    "line": 1690,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 1651,
+    "line": 1699,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 1690,
+    "line": 1738,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 2021,
+    "line": 2069,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 2033,
+    "line": 2081,
     "args": 0,
     "doc": "",
     "private": true
@@ -961,7 +968,7 @@
    },
    {
     "name": "Handler",
-    "line": 1508,
+    "line": 1556,
     "methods": 3
    }
   ],
@@ -2137,7 +2144,7 @@
  },
  "garage.py": {
   "doc": "车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步",
-  "lines": 489,
+  "lines": 714,
   "funcs": [
    {
     "name": "track_name",
@@ -2154,22 +2161,29 @@
     "private": false
    },
    {
+    "name": "_sig_equal",
+    "line": 131,
+    "args": 2,
+    "doc": "比较两行内容是否\"同一个版本\"。",
+    "private": true
+   },
+   {
     "name": "list_tracks",
-    "line": 394,
+    "line": 619,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "track_report",
-    "line": 409,
+    "line": 634,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 457,
+    "line": 682,
     "args": 0,
     "doc": "",
     "private": false
@@ -2178,8 +2192,8 @@
   "classes": [
    {
     "name": "Garage",
-    "line": 128,
-    "methods": 8
+    "line": 155,
+    "methods": 13
    }
   ],
   "imports": [],
@@ -2190,8 +2204,10 @@
   ],
   "tables": [
    "events",
+   "lap_revisions",
    "laps",
    "sessions",
+   "sqlite_master",
    "stint_fits"
   ],
   "udp": {
@@ -2346,11 +2362,25 @@
  },
  "lapctx.py": {
   "doc": "圈上下文 / 字段台账 / 圈事件状态机（P0-1）。",
-  "lines": 660,
+  "lines": 698,
   "funcs": [
    {
+    "name": "_synth_pkt",
+    "line": 557,
+    "args": 3,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_synth_frame",
+    "line": 563,
+    "args": 3,
+    "doc": "一帧三种包。注意：真实的 60 Hz 下同一帧里三个包时间几乎相同，",
+    "private": true
+   },
+   {
     "name": "_selftest",
-    "line": 533,
+    "line": 592,
     "args": 0,
     "doc": "用合成序列验证四条关键路径。不依赖任何外部数据。",
     "private": true

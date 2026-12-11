@@ -1048,6 +1048,11 @@ def _raw_put(data):
 # 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。旧的 LOG（analysis.LapLog）继续跑，
 # 作为"对照模型"——两者都写事件流，赛后可以逐圈对账，看新链路和旧口径差在哪。
 LAPCTX = lapctx.LapTracker()
+# 圈落库走哪条链路（P0-2）：
+#   event  = 新链路（lapctx 事件 → garage.add_lap），默认
+#   legacy = 旧的 _garage_sync（依赖 LOG.laps 长度），留作对照
+#   both   = 两条都写（会互相覆盖成不同 revision，只用于对比实验）
+LAP_PERSIST = (os.getenv("F1_LAP_PERSIST") or "event").strip().lower()
 _LAPEV_FH = [None]          # logs/lap_events_*.jsonl，行缓冲（强杀只丢最后一行）
 _LAPEV_N = [0]
 
@@ -1057,14 +1062,19 @@ HTTP_PORT = [8765]      # 只为了让"非 main 的函数"也能拼出面板地�
 
 
 def _garage_sync(parsed):
-    """把新完成的圈写进车库数据库（长期保存，按赛道归档）"""
+    """把新完成的圈写进车库数据库（旧链路，默认已被事件链路取代）。"""
     global _GARAGE_N
-    if GARAGE is None:
+    if GARAGE is None or LAP_PERSIST == "event":
         return
     try:
         if parsed.get("packetId") == 1:
             GARAGE.note_session(parsed)
         laps = LOG.laps
+        # Flashback 会把 LOG.laps 截短，而 _GARAGE_N 停在旧长度上 —— 回退后重跑的圈
+        # 永远等不到 len(laps) 增长，整段不落库（2026-12-11 审查指出）。
+        if len(laps) < _GARAGE_N:
+            _GARAGE_N = len(laps)
+            _GARAGE_LAST[0] = None
         if len(laps) > _GARAGE_N:
             meta = {"sessionUID": parsed.get("sessionUID")}
             for l in laps[_GARAGE_N:]:
@@ -1110,9 +1120,47 @@ def _feed_lapctx(parsed):
             warn("圈上下文出错（已跳过，继续解析）：%s" % str(e)[:120])
 
 
+def _persist_lap_event(ev):
+    """P0-2：圈事件 → SQLite。失败必须可见，不许静默丢圈。"""
+    if GARAGE is None or LAP_PERSIST not in ("event", "both"):
+        return
+    kind = ev.get("type")
+    if kind not in ("LapClosed", "LapFinished", "LapInvalidated"):
+        return
+    meta = {"sessionUID": STATE.get("sessionUID")}
+    if kind == "LapInvalidated":
+        res = GARAGE.invalidate_lap(ev.get("lap"), reason=ev.get("reason") or "flashback")
+    else:
+        rec = dict(ev.get("record") or {})
+        rec["recordedAt"] = ev.get("at") or time.time()
+        res = GARAGE.add_lap(rec, meta)
+    with LOCK:
+        g = STATE.get("garage")
+        if not isinstance(g, dict):
+            g = {"success": 0, "failed": 0, "idempotent": 0, "invalidated": 0,
+                 "lastCommitAt": None, "lastError": None, "lastLap": None}
+            STATE["garage"] = g
+        if res.get("success"):
+            g["success"] += 1
+            g["lastCommitAt"] = time.time()
+            g["lastLap"] = {"lap": res.get("lap"), "revision": res.get("revision"),
+                            "idempotent": bool(res.get("idempotent"))}
+            if kind == "LapInvalidated":
+                g["invalidated"] += 1
+            if res.get("idempotent"):
+                g["idempotent"] += 1
+        else:
+            g["failed"] += 1
+            g["lastError"] = {"lap": res.get("lap"), "error": res.get("error"),
+                              "at": time.time()}
+    if not res.get("success"):
+        warn("圈落库失败（第 %s 圈）：%s" % (res.get("lap"), res.get("error")))
+
+
 def _on_lap_event(ev):
-    """圈事件：落盘 + 更新 /state 计数。事件本身不写数据库（P0-2 才接）。"""
+    """圈事件：落盘 + 写数据库 + 更新 /state 计数。"""
     kind = ev.get("type") or "?"
+    _persist_lap_event(ev)
     fh = _lap_event_fh()
     if fh is not None:
         try:

@@ -253,6 +253,8 @@ class LapTracker(object):
         self.recent = []                 # 最近 20 个事件（给 /state）
         self.stale_report = stale_report if stale_report is not None else []
         self._pending_close = None
+        self._last_closed_ms = None
+        self._sticky_invalid = False
 
     # ---- 工具 -----------------------------------------------------
     def _emit(self, ev):
@@ -276,6 +278,7 @@ class LapTracker(object):
 
     def _open_lap(self, n, st, fid, boundary=None):
         """开一圈新上下文，并抓圈首基准（配方/胎龄/油量）。"""
+        self._sticky_invalid = False
         ctx = LapContext(n, st, fid, self.uid)
         b = boundary if boundary is not None else st
         comp, cv, cl = self.ledger.get("compound", boundary_ms=b)
@@ -347,6 +350,16 @@ class LapTracker(object):
             ctx.stale.append("position")
             self._note_stale("position", pv, pl)
 
+        # 圈速是否无效：以"上一圈成绩"带的 m_currentLapInvalid 为准（跨线样本），
+        # 不能用圈内任意一帧 —— 进站、车库、出场圈的帧经常带 invalid=1，
+        # 那样会把正常圈全标成无效。
+        inv, iv, _il = self.ledger.get("last_lap_invalid", boundary_ms=st)
+        if iv == VALID:
+            ctx.invalid_flag = bool(inv)
+        elif self._sticky_invalid:
+            ctx.invalid_flag = True
+            ctx.notes.append("invalid 来自圈内观测（跨线样本缺失）")
+
         # 圈尾油量：最后有效样本
         fuel, fv, fl = self.ledger.get("fuel", boundary_ms=st)
         ctx.fuel_at_end = fuel
@@ -389,6 +402,16 @@ class LapTracker(object):
             ("ers_at_line", ctx.ers_at_line is None),
             ("position", ctx.position is None),
         ) if cond]
+
+        # 进站/回车库时游戏会把圈号 +1，但 lastLapTime 还是上一圈的值，而且
+        # 磨损/油量都停在进站前的样本上。这种"回声圈"必须标掉，否则它会被
+        # 当成一圈真实成绩混进退化拟合（旧链路只是打印一句就跳过，库里不留证据）。
+        if (ctx.lap_ms and ctx.lap_ms == self._last_closed_ms
+                and (ctx.wear is None or ctx.fuel_at_end is None)):
+            ctx.invalid_flag = True
+            ctx.notes.append("圈速与上一圈完全相同且关键字段缺失：判为进站/车库回声")
+        if ctx.lap_ms:
+            self._last_closed_ms = ctx.lap_ms
 
         rev = self.closed.get(n, 0) + 1
         self.closed[n] = rev
@@ -447,7 +470,7 @@ class LapTracker(object):
                 if lp.get("pitStatusId") is not None:
                     self.ctx.pit_status = lp.get("pitStatus")
                 if lp.get("currentLapInvalid"):
-                    self.ctx.invalid_flag = True
+                    self._sticky_invalid = True
 
             if n is not None:
                 evs.extend(self._on_lap_number(n, st, fid, lp))
@@ -530,42 +553,44 @@ class LapTracker(object):
 
 
 # ---------------------------------------------------------------- 自检
+# ---------------------------------------------------------------- 合成包（自检/回放用）
+def _synth_pkt(pid, st, fid, **kw):
+    d = {"packetId": pid, "sessionTime": st, "frameIdentifier": fid,
+         "sessionUID": 777}
+    d.update(kw)
+    return d
+
+def _synth_frame(t, n, lap_ms=None, **kw):
+    """一帧三种包。注意：真实的 60 Hz 下同一帧里三个包时间几乎相同，
+    所以这里用 steps 让每圈跨 1 秒、每 0.5 秒一帧，才能真实检验时效判定。"""
+    lp = {"currentLapNum": n, "position": 5, "sector1": 30000,
+          "sector2": 30000, "pitStatusId": 0}
+    if lap_ms:
+        lp["lastLapTimeMs"] = lap_ms
+    lp.update(kw.pop("lap", {}))
+    skip = set(kw.pop("skip", ()))
+    out = []
+    for k in range(3):                      # 同一圈内连发 3 帧（0 / 0.5 / 1.0 秒）
+        ts = t + k * 0.5
+        fid = int(ts * 60)
+        if 7 not in skip:
+            out.append(_synth_pkt(7, ts, fid,
+                           carStatus={"visualTyreCompound": 16,
+                                      "tyresAgeLaps": max(n - 1, 0),
+                                      "fuelInTankKg": 50.0 - n - k * 0.01,
+                                      "ersStorePercent": 60,
+                                      "ersDeployedThisLapMJ": 1.5}))
+        if 10 not in skip:
+            out.append(_synth_pkt(10, ts, fid,
+                           carDamage={"tyresWearPercent": [n * 3.0, n * 3.0,
+                                                           n * 1.7, n * 1.7]}))
+        if 2 not in skip:
+            out.append(_synth_pkt(2, ts, fid, lapData=dict(lp)))
+    return out
+
+
 def _selftest():
     """用合成序列验证四条关键路径。不依赖任何外部数据。"""
-    def pkt(pid, st, fid, **kw):
-        d = {"packetId": pid, "sessionTime": st, "frameIdentifier": fid,
-             "sessionUID": 777}
-        d.update(kw)
-        return d
-
-    def frame(t, n, lap_ms=None, **kw):
-        """一帧三种包。注意：真实的 60 Hz 下同一帧里三个包时间几乎相同，
-        所以这里用 steps 让每圈跨 1 秒、每 0.5 秒一帧，才能真实检验时效判定。"""
-        lp = {"currentLapNum": n, "position": 5, "sector1": 30000,
-              "sector2": 30000, "pitStatusId": 0}
-        if lap_ms:
-            lp["lastLapTimeMs"] = lap_ms
-        lp.update(kw.pop("lap", {}))
-        skip = set(kw.pop("skip", ()))
-        out = []
-        for k in range(3):                      # 同一圈内连发 3 帧（0 / 0.5 / 1.0 秒）
-            ts = t + k * 0.5
-            fid = int(ts * 60)
-            if 7 not in skip:
-                out.append(pkt(7, ts, fid,
-                               carStatus={"visualTyreCompound": 16,
-                                          "tyresAgeLaps": max(n - 1, 0),
-                                          "fuelInTankKg": 50.0 - n - k * 0.01,
-                                          "ersStorePercent": 60,
-                                          "ersDeployedThisLapMJ": 1.5}))
-            if 10 not in skip:
-                out.append(pkt(10, ts, fid,
-                               carDamage={"tyresWearPercent": [n * 3.0, n * 3.0,
-                                                               n * 1.7, n * 1.7]}))
-            if 2 not in skip:
-                out.append(pkt(2, ts, fid, lapData=dict(lp)))
-        return out
-
     ok = 0
     bad = 0
 
@@ -582,7 +607,7 @@ def _selftest():
     tr = LapTracker()
     evs = []
     for n in range(1, 6):
-        for p in frame(100.0 + n * 90, n, lap_ms=(90000 if n > 1 else 0)):
+        for p in _synth_frame(100.0 + n * 90, n, lap_ms=(90000 if n > 1 else 0)):
             evs.extend(tr.on_packet(p))
     closed = [e for e in evs if e["type"] == "LapClosed"]
     check("正常跨线：4 个 LapClosed（第 5 圈未完成）", len(closed) == 4,
@@ -599,11 +624,11 @@ def _selftest():
     tr = LapTracker()
     evs = []
     for n in range(1, 3):
-        for p in frame(100.0 + n * 90, n, lap_ms=(90000 if n > 1 else 0)):
+        for p in _synth_frame(100.0 + n * 90, n, lap_ms=(90000 if n > 1 else 0)):
             evs.extend(tr.on_packet(p))
     # 模拟 CarDamage 断流：第 3 圈全程不发包 10，台账里只剩很早以前那个样本
     tr.ledger.put("wear", [1.0, 1.0, 1.0, 1.0], session_time=100.0, frame_id=1)
-    for p in frame(400.0, 3, lap_ms=90000, skip=(10,)):
+    for p in _synth_frame(400.0, 3, lap_ms=90000, skip=(10,)):
         evs.extend(tr.on_packet(p))
     stale_ev = [e for e in evs if e["type"] == "LapClosed" and "wear" in e.get("stale", [])]
     check("磨损超时：写 NULL 并标 stale", bool(stale_ev),
@@ -613,26 +638,39 @@ def _selftest():
     tr = LapTracker()
     evs = []
     for n in range(1, 4):
-        for p in frame(100.0 + n * 90, n, lap_ms=90000):
+        for p in _synth_frame(100.0 + n * 90, n, lap_ms=90000):
             evs.extend(tr.on_packet(p))
-    for p in frame(400.0, 3, lap_ms=90000, lap={"resultStatus": "完赛"}):
+    for p in _synth_frame(400.0, 3, lap_ms=90000, lap={"resultStatus": "完赛"}):
         evs.extend(tr.on_packet(p))
     fin = [e for e in evs if e["type"] == "LapFinished"]
     check("完赛补记最后一圈", len(fin) == 1 and fin[0]["lap"] == 3, str(len(fin)))
+
+    # 3b) 回声圈：圈速与上一圈相同且磨损缺失 → invalid
+    tr = LapTracker()
+    evs = []
+    for n in range(1, 4):
+        for p in _synth_frame(100.0 + n * 90, n, lap_ms=90000):
+            evs.extend(tr.on_packet(p))
+    for p in _synth_frame(400.0, 4, lap_ms=90000, skip=(10,)):
+        evs.extend(tr.on_packet(p))
+    echo = [e for e in evs if e["type"] == "LapClosed" and e["lap"] == 3]
+    check("回响圈（同圈速+缺磨损）标 invalid",
+          bool(echo) and echo[0]["record"]["invalid"] is True,
+          str(echo[0]["record"].get("invalid") if echo else "none"))
 
     # 4) Flashback 回退一圈：撤销刚封存那圈，不删更早的
     tr = LapTracker()
     evs = []
     for n in range(1, 6):
-        for p in frame(100.0 + n * 90, n, lap_ms=90000):
+        for p in _synth_frame(100.0 + n * 90, n, lap_ms=90000):
             evs.extend(tr.on_packet(p))
-    for p in frame(300.0, 4, lap_ms=90000):
+    for p in _synth_frame(300.0, 4, lap_ms=90000):
         evs.extend(tr.on_packet(p))
     inv = [e for e in evs if e["type"] == "LapInvalidated"]
     check("回退一圈：撤销第 4 圈记录", len(inv) == 1 and inv[0]["lap"] == 4, str(len(inv)))
     # 重跑到第 5 圈（第 4 圈重新封存）→ revision 2
     for n in (5,):
-        for p in frame(500.0 + n * 90, n, lap_ms=91000):
+        for p in _synth_frame(500.0 + n * 90, n, lap_ms=91000):
             evs.extend(tr.on_packet(p))
     revs = [e["revision"] for e in evs if e["type"] == "LapClosed" and e["lap"] == 4]
     check("重跑同圈 → revision 递增（不新增行）", revs and revs[-1] == 2, str(revs))
@@ -641,9 +679,9 @@ def _selftest():
     tr = LapTracker()
     evs = []
     for n in range(1, 6):
-        for p in frame(100.0 + n * 90, n, lap_ms=90000):
+        for p in _synth_frame(100.0 + n * 90, n, lap_ms=90000):
             evs.extend(tr.on_packet(p))
-    for p in frame(200.0, 2, lap_ms=90000):
+    for p in _synth_frame(200.0, 2, lap_ms=90000):
         evs.extend(tr.on_packet(p))
     an = [e for e in evs if e["type"] == "FlashbackAnomaly"]
     check("回退超过一圈 → FlashbackAnomaly", len(an) == 1 and tr.counts["anomalies"] == 1,

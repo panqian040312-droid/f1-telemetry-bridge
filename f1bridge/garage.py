@@ -88,7 +88,7 @@ def fmt(ms):
 # 规矩：
 #   · 加一列 / 加一张表 → 写进 _COLUMNS，同时把 SCHEMA_VERSION +1
 #   · 要改已有数据 → 写进 _MIGRATIONS，带编号，只跑一次
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # 建库之后可能缺的列。新库靠 CREATE TABLE 就有，老库靠这里的 ALTER 补齐。
 # (表, 列, 类型, 为什么加)
@@ -115,6 +115,9 @@ _COLUMNS = [
     ("laps", "latg_p95", "REAL", "横向 G 95 分位（含下压力）"),
     ("laps", "mu_f_p95", "REAL", "前轴摩擦利用率（先到顶 = 推头）"),
     ("laps", "mu_r_p95", "REAL", "后轴摩擦利用率（先到顶 = 甩尾）"),
+    ("laps", "valid", "INTEGER", "当前版本是否有效（Flashback 撤销后置 0，P0-2）"),
+    ("laps", "revision", "INTEGER", "同圈重跑的版本号，从 1 开始"),
+    ("laps", "supersedes_id", "INTEGER", "被本次版本取代的旧版本（lap_revisions.id）"),
     ("sessions", "packet_format", "INTEGER", "UDP packetFormat —— 格式变了能查出来"),
     ("sessions", "game_year", "INTEGER", "gameYear"),
 ]
@@ -123,6 +126,30 @@ _COLUMNS = [
 # (版本号, 说明, [SQL...])
 _MIGRATIONS = [
 ]
+
+
+def _sig_equal(a, b):
+    """比较两行内容是否"同一个版本"。
+
+    两个坑：
+      · SQLite 取回的 REAL 是二进制近似值（1.95 读出来是 1.9499999…）；
+      · `compound` 列是 TEXT，写进去的 16 读回来是 '16'。
+    所以先试着按数值比（1e-3 容差），比不了才按字符串比。
+    否则每次重投都会被判成"新版本"，revision 一路涨。
+    """
+    for x, y in zip(a, b):
+        if x is None or y is None:
+            if x is not y:
+                return False
+            continue
+        try:
+            if abs(float(x) - float(y)) <= 1e-3:
+                continue
+        except (TypeError, ValueError):
+            pass
+        if str(x) != str(y):
+            return False
+    return True
 
 
 class Garage:
@@ -140,6 +167,8 @@ class Garage:
         self._create()
         self.uid = None
         self.sid = None
+        self.stats = {"success": 0, "failed": 0, "idempotent": 0, "invalidated": 0,
+                      "lastCommitAt": None, "lastError": None}
 
     def close(self):
         """正常退出时收尾：先把 WAL 并回主库，再关连接。
@@ -224,9 +253,84 @@ class Garage:
               note TEXT,
               UNIQUE(track_id, compound, source_raw)
             )""")
+            # 被 Flashback 取代的旧圈版本。laps 只保留每场每圈的当前版本，
+            # 历史版本全在这里 —— 倒带重跑后仍能回答"重跑前那圈跑成什么样"。
+            self.db.execute("""
+            CREATE TABLE IF NOT EXISTS lap_revisions(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              session_id INTEGER,
+              lap INTEGER,
+              revision_of INTEGER,          -- 被归档时的版本号
+              reason TEXT,                  -- superseded / flashback / migration-dup
+              archived_at REAL,
+              source_id INTEGER,            -- 归档前 laps.id
+              lap_ms INTEGER,
+              s1_ms INTEGER, s2_ms INTEGER, s3_ms INTEGER,
+              invalid INTEGER, compound TEXT, tyre_age INTEGER,
+              fuel_kg REAL, fuel_used REAL,
+              wear_rl REAL, wear_rr REAL, wear_fl REAL, wear_fr REAL,
+              pit_status TEXT, position INTEGER, yellow INTEGER,
+              ers_at_line REAL, ers_mj REAL,
+              gap_ahead INTEGER, gap_leader INTEGER, gap_behind INTEGER,
+              weather_id INTEGER, track_temp REAL, slip_p95 REAL,
+              pit_lane_ms INTEGER, pit_stop_ms INTEGER,
+              tyre_damage INTEGER, blister INTEGER, wing_dmg INTEGER,
+              floor_dmg INTEGER, engine_dmg INTEGER, tread_temp REAL,
+              mu_p95 REAL, latg_p95 REAL, mu_f_p95 REAL, mu_r_p95 REAL,
+              recorded_at REAL
+            )""")
+            self.db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_rev_sess ON lap_revisions(session_id, lap)")
             self.db.execute(
                 "CREATE INDEX IF NOT EXISTS idx_fit_track ON stint_fits(track_id, compound)")
             self._migrate()
+
+    def _ensure_lap_unique(self):
+        """给 laps 建 UNIQUE(session_id, lap)，建之前先把历史重复搬走。
+
+        为什么不能直接 CREATE UNIQUE INDEX：老库里一场 12 圈写过 16 行的记录是真
+        存在的（2026-10-19 倒带事故）。直接建索引会报错、启动失败。
+        策略：同 (session_id, lap) 只留 id 最大的一行（最后写入的那次），
+        其余抄进 lap_revisions（reason='migration-dup'）后删除。
+        """
+        has = self.db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='index' AND name='uq_lap_sess'").fetchone()
+        if has:
+            return
+        dups = self.db.execute(
+            "SELECT session_id, lap, COUNT(*) c FROM laps GROUP BY session_id, lap "
+            "HAVING c > 1").fetchall()
+        moved = 0
+        for sid, lap, _c in dups:
+            ids = [r[0] for r in self.db.execute(
+                "SELECT id FROM laps WHERE session_id=? AND lap=? ORDER BY id", (sid, lap))]
+            for old_id in ids[:-1]:
+                try:
+                    self.db.execute(
+                        "INSERT INTO lap_revisions(session_id,lap,revision_of,reason,"
+                        "archived_at,source_id,lap_ms,s1_ms,s2_ms,s3_ms,invalid,compound,"
+                        "tyre_age,fuel_kg,fuel_used,wear_rl,wear_rr,wear_fl,wear_fr,"
+                        "pit_status,position,yellow,ers_at_line,ers_mj,gap_ahead,gap_leader,"
+                        "gap_behind,weather_id,track_temp,slip_p95,pit_lane_ms,pit_stop_ms,"
+                        "tyre_damage,blister,wing_dmg,floor_dmg,engine_dmg,tread_temp,"
+                        "mu_p95,latg_p95,mu_f_p95,mu_r_p95,recorded_at) "
+                        "SELECT session_id,lap,revision,'migration-dup',?,id,lap_ms,s1_ms,"
+                        "s2_ms,s3_ms,invalid,compound,tyre_age,fuel_kg,fuel_used,wear_rl,"
+                        "wear_rr,wear_fl,wear_fr,pit_status,position,yellow,ers_at_line,"
+                        "ers_mj,gap_ahead,gap_leader,gap_behind,weather_id,track_temp,"
+                        "slip_p95,pit_lane_ms,pit_stop_ms,tyre_damage,blister,wing_dmg,"
+                        "floor_dmg,engine_dmg,tread_temp,mu_p95,latg_p95,mu_f_p95,"
+                        "mu_r_p95,recorded_at FROM laps WHERE id=?",
+                        (time.time(), old_id))
+                    self.db.execute("DELETE FROM laps WHERE id=?", (old_id,))
+                    moved += 1
+                except Exception:
+                    pass
+        self.db.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_lap_sess ON laps(session_id, lap)")
+        self.db.commit()
+        if moved:
+            print("[车库] 唯一索引前搬走 %d 条重复圈（去 lap_revisions）" % moved)
 
     def _migrate(self):
         """补齐缺的列，跑一遍编号迁移，把版本号写进 user_version。
@@ -259,6 +363,7 @@ class Garage:
 
         if ver < SCHEMA_VERSION:
             self.db.execute("PRAGMA user_version=%d" % SCHEMA_VERSION)
+        self._ensure_lap_unique()
         if added:
             print("[车库] 补齐 %d 列：%s" % (len(added), ", ".join(added[:6])
                                             + (" …" if len(added) > 6 else "")))
@@ -321,54 +426,174 @@ class Garage:
             self.db.commit()
             self.uid = uid
 
-    def add_lap(self, lap, meta):
+    # ---- 单圈写入（P0-2：原子 upsert + 单圈版本）-----------------------
+    _LAP_COLS = (
+        "lap_ms", "s1_ms", "s2_ms", "s3_ms", "invalid", "compound", "tyre_age",
+        "fuel_kg", "fuel_used", "wear_rl", "wear_rr", "wear_fl", "wear_fr",
+        "pit_status", "position", "yellow", "ers_at_line", "ers_mj",
+        "gap_ahead", "gap_leader", "gap_behind", "weather_id", "track_temp",
+        "slip_p95", "pit_lane_ms", "pit_stop_ms", "tyre_damage", "blister",
+        "wing_dmg", "floor_dmg", "engine_dmg", "tread_temp", "mu_p95",
+        "latg_p95", "mu_f_p95", "mu_r_p95", "recorded_at",
+    )
+    # 判"同一圈同一版本重复投递"时参与比较的列（recorded_at 每次都不同，不能算）
+    _SIG_COLS = ("lap_ms", "s1_ms", "s2_ms", "s3_ms", "invalid", "compound", "tyre_age",
+                 "fuel_kg", "fuel_used", "wear_rl", "wear_rr", "wear_fl", "wear_fr",
+                 "ers_at_line", "ers_mj", "position", "pit_status")
+
+    def _lap_row(self, lap):
+        """把一条圈记录映射成 列名 → 值。用字典而不是 39 个位置参数，
+        加列时不会因为顺序错一位把油量写进磨损。"""
+        w = lap.get("tyresWearPercent") or []
+        w = list(w) + [None] * (4 - len(w))
+        return {
+            "lap_ms": lap.get("lapTimeMs"),
+            "s1_ms": lap.get("sector1Ms"), "s2_ms": lap.get("sector2Ms"),
+            "s3_ms": lap.get("sector3Ms"),
+            "invalid": 1 if lap.get("invalid") else 0,
+            "compound": lap.get("compound"), "tyre_age": lap.get("tyreAgeLaps"),
+            "fuel_kg": lap.get("fuelInTankKg"), "fuel_used": lap.get("fuelUsedKg"),
+            "wear_rl": w[0], "wear_rr": w[1], "wear_fl": w[2], "wear_fr": w[3],
+            "pit_status": lap.get("pitStatus"), "position": lap.get("position"),
+            "yellow": 1 if lap.get("yellow") else 0,
+            "ers_at_line": lap.get("ersAtLinePercent"),
+            "ers_mj": lap.get("ersDeployedLapMJ"),
+            "gap_ahead": lap.get("gapAheadMs"), "gap_leader": lap.get("gapLeaderMs"),
+            "gap_behind": lap.get("gapBehindMs"),
+            "weather_id": lap.get("weatherId"), "track_temp": lap.get("trackTempC"),
+            "slip_p95": lap.get("slipP95"),
+            "pit_lane_ms": lap.get("pitLaneMs"), "pit_stop_ms": lap.get("pitStopMs"),
+            "tyre_damage": lap.get("tyreDamageMax"), "blister": lap.get("blisterMax"),
+            "wing_dmg": lap.get("wingDamage"), "floor_dmg": lap.get("floorDamage"),
+            "engine_dmg": lap.get("engineDamage"),
+            "tread_temp": lap.get("treadTempC"), "mu_p95": lap.get("muPeak"),
+            "latg_p95": lap.get("latGPeak"), "mu_f_p95": lap.get("muFrontPeak"),
+            "mu_r_p95": lap.get("muRearPeak"),
+            "recorded_at": lap.get("recordedAt") or time.time(),
+        }
+
+    def _archive_lap_locked(self, lap_id, reason):
+        """把 laps 里的当前行抄进 lap_revisions，返回归档行 id。
+
+        不删原行 —— 原行随后会被新版本就地覆盖，历史留在 lap_revisions。
+        """
+        cols = [r[1] for r in self.db.execute("PRAGMA table_info(laps)")
+                if r[1] not in ("id", "session_id", "lap", "valid", "revision",
+                                "supersedes_id")]
+        sel = ", ".join(cols)
+        self.db.execute(
+            "INSERT INTO lap_revisions(session_id,lap,revision_of,reason,archived_at,source_id,"
+            + sel + ") SELECT session_id,lap,revision,?,?,id," + sel
+            + " FROM laps WHERE id=?", (reason, time.time(), lap_id))
+        return self.db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    def add_lap(self, lap, meta=None):
+        """写一圈。返回 {"success", "session_id", "lap", "revision", ...}。
+
+        幂等：同场同圈、内容一致 → 不新增、不改写，返回 idempotent=True。
+        新版本：先归档旧行到 lap_revisions，再就地更新并 revision+1。
+        commit 成功才算数 —— 失败返回 success=False，由调用方计入失败计数。
+        """
         self.note_session(meta or {})
+        n = lap.get("lap")
         if self.sid is None:
-            return
-        w = lap.get("tyresWearPercent") or [None] * 4
-        with self.lock:
-            # 同一场同一圈只留一条：回退重跑会反复写同一圈，历史上一场 12 圈
-            # 写了 16 行。这里改成"有就改写、没有才新增"，库里留最终结果。
-            row = self.db.execute(
-                "SELECT id FROM laps WHERE session_id=? AND lap=? ORDER BY id DESC LIMIT 1",
-                (self.sid, lap.get("lap"))).fetchone()
-            vals = (lap.get("lapTimeMs"),
-                    lap.get("sector1Ms"), lap.get("sector2Ms"), lap.get("sector3Ms"),
-                    1 if lap.get("invalid") else 0, lap.get("compound"), lap.get("tyreAgeLaps"),
-                    lap.get("fuelInTankKg"), lap.get("fuelUsedKg"),
-                    w[0] if len(w) > 0 else None, w[1] if len(w) > 1 else None,
-                    w[2] if len(w) > 2 else None, w[3] if len(w) > 3 else None,
-                    lap.get("pitStatus"), lap.get("position"),
-                    1 if lap.get("yellow") else 0,
-                    lap.get("ersAtLinePercent"), lap.get("ersDeployedLapMJ"),
-                    lap.get("gapAheadMs"), lap.get("gapLeaderMs"),
-                    lap.get("gapBehindMs"),
-                    lap.get("weatherId"), lap.get("trackTempC"), lap.get("slipP95"),
-                    lap.get("pitLaneMs"), lap.get("pitStopMs"),
-                    lap.get("tyreDamageMax"), lap.get("blisterMax"),
-                    lap.get("wingDamage"), lap.get("floorDamage"), lap.get("engineDamage"),
-                    lap.get("treadTempC"), lap.get("muPeak"), lap.get("latGPeak"),
-                    lap.get("muFrontPeak"), lap.get("muRearPeak"),
-                    lap.get("recordedAt"))
-            if row:
-                self.db.execute(
-                    "UPDATE laps SET lap_ms=?,s1_ms=?,s2_ms=?,s3_ms=?,invalid=?,compound=?,"
-                    "tyre_age=?,fuel_kg=?,fuel_used=?,wear_rl=?,wear_rr=?,wear_fl=?,wear_fr=?,"
-                    "pit_status=?,position=?,yellow=?,ers_at_line=?,ers_mj=?,"
-                    "gap_ahead=?,gap_leader=?,gap_behind=?,"
-                    "weather_id=?,track_temp=?,slip_p95=?,pit_lane_ms=?,pit_stop_ms=?,"
-                    "tyre_damage=?,blister=?,wing_dmg=?,floor_dmg=?,engine_dmg=?,tread_temp=?,mu_p95=?,latg_p95=?,mu_f_p95=?,mu_r_p95=?,recorded_at=?"
-                    " WHERE id=?", vals + (row[0],))
-            else:
-                self.db.execute(
-                    "INSERT INTO laps(session_id,lap,lap_ms,s1_ms,s2_ms,s3_ms,invalid,compound,"
-                    "tyre_age,fuel_kg,fuel_used,wear_rl,wear_rr,wear_fl,wear_fr,pit_status,"
-                    "position,yellow,ers_at_line,ers_mj,gap_ahead,gap_leader,gap_behind,"
-                    "weather_id,track_temp,slip_p95,pit_lane_ms,pit_stop_ms,"
-                    "tyre_damage,blister,wing_dmg,floor_dmg,engine_dmg,tread_temp,mu_p95,latg_p95,mu_f_p95,mu_r_p95,recorded_at)"
-                    " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (self.sid, lap.get("lap")) + vals)
-            self.db.commit()
+            return {"success": False, "error": "no-session", "lap": n}
+        row = self._lap_row(lap)
+        try:
+            with self.lock:
+                cur = self.db.execute(
+                    "SELECT id, revision, valid, " + ", ".join(self._SIG_COLS)
+                    + " FROM laps WHERE session_id=? AND lap=?", (self.sid, n)).fetchone()
+                if cur:
+                    same = _sig_equal(tuple(cur[3:]), tuple(row[c] for c in self._SIG_COLS))
+                    if same and cur[2] == 1:
+                        self.stats["idempotent"] += 1
+                        return {"success": True, "session_id": self.sid, "lap": n,
+                                "revision": cur[1], "idempotent": True}
+                    arch_id = self._archive_lap_locked(cur[0], "superseded")
+                    rev = (cur[1] or 1) + 1
+                    sets = ", ".join("%s=?" % c for c in self._LAP_COLS)
+                    self.db.execute(
+                        "UPDATE laps SET " + sets
+                        + ", valid=1, revision=?, supersedes_id=? WHERE id=?",
+                        tuple(row[c] for c in self._LAP_COLS) + (rev, arch_id, cur[0]))
+                    out = {"success": True, "session_id": self.sid, "lap": n,
+                           "revision": rev, "idempotent": False, "archivedId": arch_id}
+                else:
+                    cols = ("session_id", "lap") + self._LAP_COLS + ("valid", "revision")
+                    ph = ",".join("?" * len(cols))
+                    self.db.execute(
+                        "INSERT INTO laps(" + ",".join(cols) + ") VALUES(" + ph + ")",
+                        (self.sid, n) + tuple(row[c] for c in self._LAP_COLS) + (1, 1))
+                    out = {"success": True, "session_id": self.sid, "lap": n,
+                           "revision": 1, "idempotent": False}
+                self.db.commit()
+                self.stats["success"] += 1
+                self.stats["lastCommitAt"] = time.time()
+                return out
+        except Exception as e:
+            self.stats["failed"] += 1
+            self.stats["lastError"] = "%s: %s" % (type(e).__name__, str(e)[:160])
+            try:
+                self.db.rollback()
+            except Exception:
+                pass
+            return {"success": False, "error": self.stats["lastError"], "lap": n}
+
+    def invalidate_lap(self, lap_no, reason="flashback"):
+        """Flashback 撤销一圈：归档当前版本，标记 valid=0，不删行。
+
+        重跑完成后 add_lap 会把它变成 revision+1 的有效版本。
+        """
+        if self.sid is None:
+            return {"success": False, "error": "no-session", "lap": lap_no}
+        try:
+            with self.lock:
+                cur = self.db.execute(
+                    "SELECT id, revision FROM laps WHERE session_id=? AND lap=?",
+                    (self.sid, lap_no)).fetchone()
+                if not cur:
+                    return {"success": False, "error": "no-such-lap", "lap": lap_no}
+                arch = self._archive_lap_locked(cur[0], reason)
+                self.db.execute("UPDATE laps SET valid=0 WHERE id=?", (cur[0],))
+                self.db.commit()
+                self.stats["invalidated"] = self.stats.get("invalidated", 0) + 1
+                return {"success": True, "session_id": self.sid, "lap": lap_no,
+                        "revision": cur[1], "archivedId": arch}
+        except Exception as e:
+            self.stats["failed"] += 1
+            self.stats["lastError"] = "%s: %s" % (type(e).__name__, str(e)[:160])
+            try:
+                self.db.rollback()
+            except Exception:
+                pass
+            return {"success": False, "error": self.stats["lastError"], "lap": lap_no}
+
+    def laps_for_uid(self, uid, include_invalid=False):
+        """按 sessionUID 取本场圈（默认只取当前有效版本）。/laps 用它恢复历史。"""
+        if uid is None:
+            return []
+        uid = int(uid) & 0x7FFFFFFFFFFFFFFF
+        row = self.db.execute("SELECT id FROM sessions WHERE uid=?", (uid,)).fetchone()
+        if not row:
+            return []
+        sql = ("SELECT lap,lap_ms,s1_ms,s2_ms,s3_ms,compound,tyre_age,fuel_kg,fuel_used,"
+               "wear_rl,wear_rr,wear_fl,wear_fr,valid,revision,position,ers_at_line,"
+               "ers_mj,tread_temp,recorded_at,invalid FROM laps WHERE session_id=?")
+        if not include_invalid:
+            sql += " AND valid=1"
+        sql += " ORDER BY lap"
+        out = []
+        for r in self.db.execute(sql, (row[0],)):
+            out.append({"lap": r[0], "lapTimeMs": r[1], "sector1Ms": r[2],
+                        "sector2Ms": r[3], "sector3Ms": r[4], "compound": r[5],
+                        "tyreAgeLaps": r[6], "fuelInTankKg": r[7], "fuelUsedKg": r[8],
+                        "tyresWearPercent": [r[9], r[10], r[11], r[12]],
+                        "valid": bool(r[13]), "revision": r[14], "position": r[15],
+                        "ersAtLinePercent": r[16], "ersDeployedLapMJ": r[17],
+                        "treadTempC": r[18], "recordedAt": r[19],
+                        "invalid": bool(r[20]), "source": "db"})
+        return out
 
     def import_json(self, path, track_id=None, session_type="导入"):
         laps = json.load(open(path, encoding="utf-8"))
