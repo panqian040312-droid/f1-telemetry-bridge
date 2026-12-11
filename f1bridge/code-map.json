@@ -2173,7 +2173,7 @@
  },
  "garage.py": {
   "doc": "车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步",
-  "lines": 779,
+  "lines": 800,
   "funcs": [
    {
     "name": "track_name",
@@ -2198,21 +2198,21 @@
    },
    {
     "name": "list_tracks",
-    "line": 684,
+    "line": 705,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "track_report",
-    "line": 699,
+    "line": 720,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 747,
+    "line": 768,
     "args": 0,
     "doc": "",
     "private": false
@@ -2222,7 +2222,7 @@
    {
     "name": "Garage",
     "line": 155,
-    "methods": 16
+    "methods": 17
    }
   ],
   "imports": [],

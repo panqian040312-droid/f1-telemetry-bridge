@@ -516,7 +516,7 @@
   "files": [
    "garage.db"
   ],
-  "lines": 779
+  "lines": 800
  },
  "healthcheck.py": {
   "funcs": [

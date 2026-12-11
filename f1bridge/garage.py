@@ -285,6 +285,26 @@ class Garage:
                 "CREATE INDEX IF NOT EXISTS idx_fit_track ON stint_fits(track_id, compound)")
             self._migrate()
 
+    def _backfill_lap_versions(self):
+        """给迁移前就存在的圈补 valid/revision。
+
+        为什么必须补：ALTER TABLE 只能加列、默认值是 NULL。迁移后老圈的 valid 是 NULL，
+        而 /laps 与对账都按 `valid=1` 过滤 —— 结果就是"历史全都不见了"。
+        2026-12-11 实机迁移时踩到：166 行全部 valid=NULL。
+        """
+        try:
+            cur = self.db.execute(
+                "UPDATE laps SET valid=1 WHERE valid IS NULL")
+            n1 = cur.rowcount or 0
+            cur = self.db.execute(
+                "UPDATE laps SET revision=1 WHERE revision IS NULL")
+            n2 = cur.rowcount or 0
+            if n1 or n2:
+                self.db.commit()
+                print("[车库] 回填老圈版本：valid %d 行、revision %d 行" % (n1, n2))
+        except Exception as e:
+            print("[车库] 回填老圈版本失败：%s" % str(e)[:120])
+
     def _ensure_lap_unique(self):
         """给 laps 建 UNIQUE(session_id, lap)，建之前先把历史重复搬走。
 
@@ -364,6 +384,7 @@ class Garage:
         if ver < SCHEMA_VERSION:
             self.db.execute("PRAGMA user_version=%d" % SCHEMA_VERSION)
         self._ensure_lap_unique()
+        self._backfill_lap_versions()
         if added:
             print("[车库] 补齐 %d 列：%s" % (len(added), ", ".join(added[:6])
                                             + (" …" if len(added) > 6 else "")))
