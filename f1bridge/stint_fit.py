@@ -41,6 +41,10 @@ HDR = struct.Struct("<dH")
 
 
 # ---------------------------------------------------------------- 拟合
+FUEL_S_PER_KG = 0.03        # 每公斤油大约 0.03 s/圈（英特拉格斯实测 0.029–0.032）
+FUEL_KG_PER_LAP = 1.90
+
+
 def _fit(xs, ys):
     """最小二乘 y = a + b*x，返回 (a, b, r2)。点太少或 x 无变化时返回 None。"""
     n = len(xs)
@@ -121,7 +125,17 @@ def analyse(laps, min_laps=3):
             wf = _fit(ages, wears)
         else:
             wf = None
-        tf = _fit(ages, [x["ms"] / 1000.0 for x in stint])
+        # 扣掉油量：油箱越来越轻，圈速自然变快。不扣的话"掉速"会变成负数
+        # （2026-12-11 正赛拟合出来 -0.118 s/圈，看起来像胎越跑越快）。
+        # 有真实油量就用真实每圈油耗；没有（合成用例/老数据）退回常数估算。
+        fuels = [x.get("fuel") for x in stint]
+        if all(f is not None for f in fuels) and len(fuels) >= 3:
+            step = (fuels[0] - fuels[-1]) / max(1, len(fuels) - 1)
+            fuel = FUEL_S_PER_KG * step
+        else:
+            fuel = 0.0            # 没有油量就不猜，宁可少扣也不乱扣
+        corrected = [x["ms"] / 1000.0 + fuel * i for i, x in enumerate(stint)]
+        tf = _fit(ages, corrected)
         if tf is None and wf is None:
             continue
         results.append({

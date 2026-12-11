@@ -1165,7 +1165,8 @@ def _lap_event_fh():
 #
 # 红旗不在 MarshalZone 里（官方枚举只有 -1/0/1/2/3 = 未知/无/绿/蓝/黄），
 # 它走 Event 包的 `RDFL`。黄旗在 Session 包的 marshalZones 里（flag==3）。
-_FLAG = {"uid": None, "yellow": set(), "red_lap": None, "red_at": None}
+_FLAG = {"uid": None, "yellow": set(), "red_lap": None, "red_at": None,
+         "last": {}}          # (kind, zone) -> 上次记录时间，3 秒内不重复
 
 
 def _track_flags(parsed, pid):
@@ -1194,6 +1195,13 @@ def _track_flags(parsed, pid):
         if zones != old:
             added = sorted(zones - old)
             gone = sorted(old - zones)
+            now = time.time()
+            added = [z for z in added if now - (_FLAG["last"].get(("y", z)) or 0) > 3]
+            gone = [z for z in gone if now - (_FLAG["last"].get(("e", z)) or 0) > 3]
+            for z in added:
+                _FLAG["last"][("y", z)] = now
+            for z in gone:
+                _FLAG["last"][("e", z)] = now
             if added and GARAGE is not None:
                 GARAGE.add_event("yellow_flag", {"state": "start", "zones": added}, lap=lap)
             if gone and GARAGE is not None:

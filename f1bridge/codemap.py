@@ -55,7 +55,7 @@ CATEGORIES: list[tuple[str, list[str]]] = [
         "session_view.py", "telemetry_view.py", "practice.py", "quali.py",
         "corners.py", "drive.py", "incident.py", "pitentry.py", "racingline.py",
         "brakemap.py", "ers_map.py", "broadcast_audit.py", "udpcover.py", "trace.py",
-        "replay.py", "replaycap.py", "fitpage.py", "stint_fit.py",
+        "replay.py", "replaycap.py", "fitpage.py", "stint_fit.py", "race_report.py",
     ]),
     ("四、赛道图 / 卫星配准（拉斯维加斯那套）", [
         "lv_gates.py", "lv_clean.py", "lv_shape.py", "lv_sat.py", "lv_lap_html.py",

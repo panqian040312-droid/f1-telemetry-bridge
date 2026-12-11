@@ -241,7 +241,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2366
+  "lines": 2374
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -867,6 +867,20 @@
   ],
   "lines": 232
  },
+ "race_report.py": {
+  "funcs": [
+   "_t",
+   "build",
+   "main",
+   "pick_session",
+   "render"
+  ],
+  "routes": [],
+  "files": [
+   "garage.db"
+  ],
+  "lines": 234
+ },
  "racenet.py": {
   "funcs": [
    "_at",
@@ -1157,7 +1171,7 @@
   "files": [
    "garage.db"
   ],
-  "lines": 330
+  "lines": 344
  },
  "sup.py": {
   "funcs": [
