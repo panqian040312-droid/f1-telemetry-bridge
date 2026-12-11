@@ -238,7 +238,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2214
+  "lines": 2225
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -561,7 +561,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 812
+  "lines": 842
  },
  "lint.py": {
   "funcs": [
@@ -1020,7 +1020,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 273
+  "lines": 274
  },
  "selftest.py": {
   "funcs": [

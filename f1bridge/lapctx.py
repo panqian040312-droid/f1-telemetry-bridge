@@ -284,6 +284,8 @@ class LapTracker(object):
         self._pending_close = None
         self._last_closed_ms = None
         self._sticky_invalid = False
+        self._prev_age = None            # 上一圈记录的胎龄（推断下一圈用）
+        self._prev_compound = None
         self._last_st = None             # 上一包的 sessionTime，用来发现"时间往回跳"
         self._pending_rewind = False     # 游戏发了 FLBK 事件，下一帧重置圈内上下文
 
@@ -317,6 +319,12 @@ class LapTracker(object):
         fuel, fv, fl = self.ledger.get("fuel", boundary_ms=b)
         ctx.compound_at_start = comp
         ctx.tyre_age_at_start = age
+        # 胎龄的一格滞后：跨线瞬间 CarStatus 常常还是上一圈的读数，于是相邻两圈
+        # 记成同一个胎龄（正赛实测 2,2 / 10,10），分段拟合会被切碎。
+        # 只修"和上一圈相同"这一种；比上一圈小说明真换胎（复位），比上一圈大是游戏已更新。
+        if (age is not None and self._prev_age is not None
+                and comp == self._prev_compound and age == self._prev_age):
+            ctx.tyre_age_at_start = age + 1
         ctx.fuel_at_start = fuel
         if cv != VALID:
             ctx.stale.append("compound_at_start")
@@ -446,6 +454,9 @@ class LapTracker(object):
         if ctx.lap_ms:
             self._last_closed_ms = ctx.lap_ms
 
+        self._prev_age = ctx.tyre_age_at_start
+        self._prev_compound = ctx.compound_at_start
+
         rev = self.closed.get(n, 0) + 1
         self.closed[n] = rev
         self.revision[n] = rev
@@ -473,7 +484,13 @@ class LapTracker(object):
         fid = parsed.get("frameIdentifier")
         uid = parsed.get("sessionUID")
 
-        # 场次切换：UID 变了就收尾旧场子，重新开
+        # 场次切换：UID 变了就收尾旧场子，重新开。
+        # ⚠️ uid=0 是"没有场次 id"（菜单、车库、部分帧都会带），不是换场 ——
+        # 2026-12-11 拉斯维加斯正赛实测：一场里它出现了 72 次，每次都把圈跟踪
+        # 清空，正好落在跨线附近的两圈直接丢了（库里缺第 7、8 圈）。
+        if uid == 0:
+            uid = self.uid
+
         if uid is not None and uid != self.uid:
             evs.append(self._emit({"type": "SessionChanged", "uid": uid,
                                    "prev": self.uid}))
@@ -542,7 +559,7 @@ class LapTracker(object):
             if self.ctx is not None:
                 self.ctx.add_tread(t.get("tyresSurfaceTemperatureC"))
 
-        if st is not None:
+        if st is not None and st > 0:
             self._last_st = st
         return evs
 
@@ -561,8 +578,8 @@ class LapTracker(object):
         # 圈号根本不减。漏掉的后果是圈内累计（分段缓存、ERS 峰值、胎温均值）
         # 继续沿用上一遍的数据，重跑那圈的 S1/S2 与上一遍一模一样。
         rewound = bool(self._pending_rewind)
-        if (not rewound and st is not None and self._last_st is not None
-                and st < self._last_st - 0.5):
+        if (not rewound and st is not None and st > 0
+                and self._last_st is not None and st < self._last_st - 0.5):
             rewound = True
         if rewound:
             self._pending_rewind = False
@@ -667,6 +684,19 @@ def _synth_frame(t, n, lap_ms=None, **kw):
 
 def _st_future_and_rewind(check):
     """未来样本 + 同圈倒带两条边界用例（从 _selftest 里拆出来，避免超长函数）。"""
+    # 3b2) uid=0 不是换场（正赛实测 72 次，会丢圈）
+    tr = LapTracker()
+    for p in _synth_frame(100.0, 1, lap_ms=0):
+        tr.on_packet(p)                    # 第一帧会正常产生"开场次"事件，先吃掉
+    evs = []
+    for t in (100.5, 101.0, 101.5):
+        for p in _synth_frame(t, 1):
+            p_uid = dict(p)
+            p_uid["sessionUID"] = 0        # 菜单/车库包的 uid
+            evs.extend(tr.on_packet(p_uid))
+    check("uid=0 不触发换场", not any(e["type"] == "SessionChanged" for e in evs),
+          str([e["type"] for e in evs]))
+
     # 3c) 未来样本：边界之后太远的磨损不许记进本圈
     tr = LapTracker()
     evs = []

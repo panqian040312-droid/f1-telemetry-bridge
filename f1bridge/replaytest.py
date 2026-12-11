@@ -48,6 +48,7 @@ def _fresh_db(tag="case"):
     bridge.GARAGE = g
     bridge.LAPCTX = lapctx.LapTracker()
     bridge.STATE["sessionUID"] = UID
+    bridge._LAPEV_FH[0] = False       # 测试不往 logs/lap_events_*.jsonl 里写
     bridge.STATE["garage"] = {"success": 0, "failed": 0, "idempotent": 0,
                               "invalidated": 0, "lastCommitAt": None,
                               "lastError": None, "lastLap": None}

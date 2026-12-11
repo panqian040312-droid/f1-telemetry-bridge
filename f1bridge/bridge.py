@@ -1151,6 +1151,17 @@ def _persist_lap_event(ev):
     if kind not in ("LapClosed", "LapFinished", "LapInvalidated"):
         return
     meta = {"sessionUID": STATE.get("sessionUID")}
+    # 圈事件本身不带赛道信息，从最近的场次包里补 —— 否则 sessions.track_id 为空，
+    # stint_fit --track 31 这类按赛道筛的分析就没法用（2026-12-11 正赛就是这样）。
+    try:
+        with LOCK:
+            _sess = dict((STATE.get("scope") or {}).get("1") or {})
+        for k in ("trackId", "sessionType", "sessionLength", "weather",
+                  "trackTemperatureC", "airTemperatureC"):
+            if _sess.get(k) is not None:
+                meta[k] = _sess.get(k)
+    except Exception:
+        pass
     if kind == "LapInvalidated":
         res = GARAGE.invalidate_lap(ev.get("lap"), reason=ev.get("reason") or "flashback")
     else:
