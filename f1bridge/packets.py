@@ -121,6 +121,14 @@ ERS_MODE = {0: "无", 1: "中等", 2: "热圈", 3: "超车"}
 RESULT_STATUS = {0: "无效", 1: "未激活", 2: "比赛中", 3: "完赛",
                  4: "未完赛", 5: "取消资格", 6: "未分类", 7: "退赛"}
 # 官方规格：-1 = 未知, 0 = 无, 1 = 绿, 2 = 蓝, 3 = 黄（红旗不在这个字段里，看 numRedFlagPeriods）
+# 罚单类型（官方规格附录）。16 在新版里含义变了，实测发生在完赛车上，
+# 不硬套旧表，留"未映射"让它显眼。
+PENALTY_TYPE = {0: "通过维修区", 1: "停走罚", 2: "发车位罚退", 3: "罚单提醒",
+                4: "罚时", 5: "警告", 6: "取消资格", 7: "从维修区起步",
+                8: "停车超时", 9: "轮胎规则", 10: "本圈取消", 11: "本圈+下圈取消",
+                12: "本圈取消(无理由)", 13: "本圈+下圈取消(无理由)",
+                14: "本圈+上圈取消", 15: "本圈+上圈取消(无理由)"}
+
 FIA_FLAG = {-1: "未知", 0: "无", 1: "绿旗", 2: "蓝旗", 3: "黄旗"}
 
 # 赛段旗标：float zoneStart(0~1 圈内位置) + int8 flag，共 5 字节 × 21 段
@@ -436,7 +444,8 @@ def parse_event(data, player_idx=0):
         ptype, infr, veh, other, secs, lapn, places = struct.unpack_from("<7B", data, d)
         # m_time 是 uint8。实测 drive-through / 停走这类不按秒算的罚，
         # 这里会给 255（当成 -1 理解）。直接念出来就是"罚单 255 秒"，一眼假。
-        out.update(penaltyType=ptype, infringementType=infr,
+        out.update(penaltyType=ptype, penaltyTypeText=_enum(PENALTY_TYPE, ptype),
+                   infringementType=infr,
                    vehicleIdx=veh, otherVehicleIdx=other,
                    penaltySec=(None if secs >= 250 else secs),
                    lapNum=lapn, placesGained=places,

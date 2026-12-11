@@ -50,13 +50,13 @@
 | `manualtyre.py` | 144 | 对手轮胎手动录入（你能看到，就由你报，我们记）。 | — | listen.py, rivals.py |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
-| `packets.py` | 1008 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py |
+| `packets.py` | 1017 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py |
 | `panel.py` | 871 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
 | `pitentry.py` | 201 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
 | `practice.py` | 717 | 练习赛三组长距离 → 比赛策略 | atomicio | — |
 | `prefetch_tracks.py` | 122 | 一次性把所有赛道的卫星瓦片下到本地，以后谁都不用再联网。 | — | — |
 | `quali.py` | 232 | 排位赛分析：三节排位跑完，告诉你时间丢在哪一段、哪一圈。 | — | — |
-| `race_report.py` | 234 | 赛后报告：一场比赛发生了什么、跑得怎么样、胎怎么掉的。 | garage, stint_fit | — |
+| `race_report.py` | 236 | 赛后报告：一场比赛发生了什么、跑得怎么样、胎怎么掉的。 | garage, stint_fit | — |
 | `racenet.py` | 1025 | Racenet 取数：赛道几何、EA 标准行车线、任意一圈的真实走线。 | atomicio | racenet_all.py |
 | `racenet_all.py` | 255 | racenet_all —— 一次把每条赛道的「参考走线 + 最快走线」都取下来并生成页面。 | racenet | — |
 | `racingline.py` | 186 | racingline —— 由赛道中心线算一条「几何参考走线」。 | — | — |
@@ -300,6 +300,7 @@
 - `packets.py` · `FUEL_MIX`（0 项）：
 - `packets.py` · `ERS_MODE`（0 项）：
 - `packets.py` · `RESULT_STATUS`（0 项）：
+- `packets.py` · `PENALTY_TYPE`（0 项）：
 - `packets.py` · `VISUAL_TYRE`（0 项）：
 - `rawread.py` · `NAMES`（0 项）：
 - `replayprobe.py` · `PKG`（0 项）：
@@ -686,29 +687,29 @@
 
 ### `packets.py`
 
-- `ms_to_time()` L141 — 毫秒 -> 可读圈速；0 或无效返回 None
-- `sector_to_ms()` L150
-- `parse_header()` L158
-- `parse_session()` L170
-- `parse_lap_data()` L286
-- `parse_car_telemetry()` L327
-- `parse_car_status()` L350
-- `parse_car_damage()` L395
-- `parse_event()` L418 — 事件包（id=3）：只看两种。
-- `parse_session_history()` L485
-- `parse_grid_lap()` L541 — 22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。
-- `parse_grid_telemetry()` L566 — 22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。
-- `parse_grid_status()` L591 — 22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。
-- `parse_grid_damage()` L606 — 22 台车的磨损（四轮取最差）。
-- `parse_car_setups()` L667 — 调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。
-- `parse_final_classification()` L719 — 成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。
-- `parse_tyre_sets()` L749 — TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。
-- `parse_motion()` L783 — Motion（包 0）：玩家车的横向/纵向 g 值与姿态。
-- `parse_grid_motion()` L806 — 22 台车的世界坐标 —— 判"并排、贴身、谁把谁挤出线"只能靠它。
-- `parse_participants()` L829 — Participants（包 4）：22 台车是谁。
-- `parse_lap_positions()` L863 — LapPositions（包 15）：每一圈、每一台车的名次。
-- `parse_motion_ex()` L887 — Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。
-- `parse_packet()` L926 — 解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。
+- `ms_to_time()` L149 — 毫秒 -> 可读圈速；0 或无效返回 None
+- `sector_to_ms()` L158
+- `parse_header()` L166
+- `parse_session()` L178
+- `parse_lap_data()` L294
+- `parse_car_telemetry()` L335
+- `parse_car_status()` L358
+- `parse_car_damage()` L403
+- `parse_event()` L426 — 事件包（id=3）：只看两种。
+- `parse_session_history()` L494
+- `parse_grid_lap()` L550 — 22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。
+- `parse_grid_telemetry()` L575 — 22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。
+- `parse_grid_status()` L600 — 22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。
+- `parse_grid_damage()` L615 — 22 台车的磨损（四轮取最差）。
+- `parse_car_setups()` L676 — 调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。
+- `parse_final_classification()` L728 — 成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。
+- `parse_tyre_sets()` L758 — TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。
+- `parse_motion()` L792 — Motion（包 0）：玩家车的横向/纵向 g 值与姿态。
+- `parse_grid_motion()` L815 — 22 台车的世界坐标 —— 判"并排、贴身、谁把谁挤出线"只能靠它。
+- `parse_participants()` L838 — Participants（包 4）：22 台车是谁。
+- `parse_lap_positions()` L872 — LapPositions（包 15）：每一圈、每一台车的名次。
+- `parse_motion_ex()` L896 — Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。
+- `parse_packet()` L935 — 解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。
 
 ### `panel.py`
 
@@ -769,8 +770,8 @@
 
 - `pick_session()` L44
 - `build()` L56
-- `render()` L129
-- `main()` L210
+- `render()` L130
+- `main()` L212
 
 ### `racenet.py`
 

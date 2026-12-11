@@ -121,7 +121,8 @@ def build(g, sid, uid):
         except Exception:
             continue
         if d.get("vehicleIdx") == 4 or d.get("player"):
-            pens.append({"lap": lap, "type": d.get("type"), "sec": d.get("sec")})
+            pens.append({"lap": lap, "type": d.get("penaltyTypeText") or d.get("type"),
+                         "sec": d.get("sec")})
     out["playerPenalties"] = pens
     return out
 
@@ -195,7 +196,8 @@ def render(g, sess, data):
         L.append("## 四、你自己吃到的罚单")
         L.append("")
         for p in data["playerPenalties"]:
-            L.append("- 第 %s 圈：%s（%s）" % (p.get("lap"), p.get("type"), p.get("sec")))
+            L.append("- 第 %s 圈：%s%s" % (p.get("lap"), p.get("type"),
+                                          "，%s 秒" % p["sec"] if p.get("sec") else ""))
         L.append("")
 
     if data["invalidLaps"]:

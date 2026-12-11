@@ -3193,179 +3193,179 @@
  },
  "packets.py": {
   "doc": "F1 25 UDP 包结构定义与解析",
-  "lines": 1008,
+  "lines": 1017,
   "funcs": [
    {
     "name": "_enum",
-    "line": 130,
+    "line": 138,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "ms_to_time",
-    "line": 141,
+    "line": 149,
     "args": 1,
     "doc": "毫秒 -> 可读圈速；0 或无效返回 None",
     "private": false
    },
    {
     "name": "sector_to_ms",
-    "line": 150,
+    "line": 158,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_header",
-    "line": 158,
+    "line": 166,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_session",
-    "line": 170,
+    "line": 178,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_lap_data",
-    "line": 286,
+    "line": 294,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_telemetry",
-    "line": 327,
+    "line": 335,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_status",
-    "line": 350,
+    "line": 358,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_damage",
-    "line": 395,
+    "line": 403,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_event",
-    "line": 418,
+    "line": 426,
     "args": 2,
     "doc": "事件包（id=3）：只看两种。",
     "private": false
    },
    {
     "name": "parse_session_history",
-    "line": 485,
+    "line": 494,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_grid_lap",
-    "line": 541,
+    "line": 550,
     "args": 1,
     "doc": "22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。",
     "private": false
    },
    {
     "name": "parse_grid_telemetry",
-    "line": 566,
+    "line": 575,
     "args": 1,
     "doc": "22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。",
     "private": false
    },
    {
     "name": "parse_grid_status",
-    "line": 591,
+    "line": 600,
     "args": 1,
     "doc": "22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。",
     "private": false
    },
    {
     "name": "parse_grid_damage",
-    "line": 606,
+    "line": 615,
     "args": 1,
     "doc": "22 台车的磨损（四轮取最差）。",
     "private": false
    },
    {
     "name": "_setup_plausible",
-    "line": 650,
+    "line": 659,
     "args": 1,
     "doc": "一条调校数据像不像真的。文档算出来是 1129 字节、实测 1133，",
     "private": true
    },
    {
     "name": "parse_car_setups",
-    "line": 667,
+    "line": 676,
     "args": 1,
     "doc": "调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。",
     "private": false
    },
    {
     "name": "parse_final_classification",
-    "line": 719,
+    "line": 728,
     "args": 1,
     "doc": "成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。",
     "private": false
    },
    {
     "name": "parse_tyre_sets",
-    "line": 749,
+    "line": 758,
     "args": 1,
     "doc": "TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。",
     "private": false
    },
    {
     "name": "parse_motion",
-    "line": 783,
+    "line": 792,
     "args": 2,
     "doc": "Motion（包 0）：玩家车的横向/纵向 g 值与姿态。",
     "private": false
    },
    {
     "name": "parse_grid_motion",
-    "line": 806,
+    "line": 815,
     "args": 1,
     "doc": "22 台车的世界坐标 —— 判\"并排、贴身、谁把谁挤出线\"只能靠它。",
     "private": false
    },
    {
     "name": "parse_participants",
-    "line": 829,
+    "line": 838,
     "args": 1,
     "doc": "Participants（包 4）：22 台车是谁。",
     "private": false
    },
    {
     "name": "parse_lap_positions",
-    "line": 863,
+    "line": 872,
     "args": 1,
     "doc": "LapPositions（包 15）：每一圈、每一台车的名次。",
     "private": false
    },
    {
     "name": "parse_motion_ex",
-    "line": 887,
+    "line": 896,
     "args": 1,
     "doc": "Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。",
     "private": false
    },
    {
     "name": "parse_packet",
-    "line": 926,
+    "line": 935,
     "args": 1,
     "doc": "解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。",
     "private": false
@@ -3414,6 +3414,7 @@
    "FUEL_MIX": {},
    "ERS_MODE": {},
    "RESULT_STATUS": {},
+   "PENALTY_TYPE": {},
    "VISUAL_TYRE": {}
   },
   "has_main": false
@@ -3813,7 +3814,7 @@
  },
  "race_report.py": {
   "doc": "赛后报告：一场比赛发生了什么、跑得怎么样、胎怎么掉的。",
-  "lines": 234,
+  "lines": 236,
   "funcs": [
    {
     "name": "_t",
@@ -3838,14 +3839,14 @@
    },
    {
     "name": "render",
-    "line": 129,
+    "line": 130,
     "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 210,
+    "line": 212,
     "args": 0,
     "doc": "",
     "private": false
