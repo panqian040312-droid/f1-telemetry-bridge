@@ -240,7 +240,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2280
+  "lines": 2301
  },
  "broadcast_audit.py": {
   "funcs": [

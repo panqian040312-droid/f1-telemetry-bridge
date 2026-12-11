@@ -1168,12 +1168,21 @@ def _feed_side_channels(parsed, pid):
         except Exception:
             pass
     elif pid == 12:                    # 胎套包：对手装配配方 + 磨损 + 剩余寿命
+        ts = parsed.get("tyreSets") or {}
+        lap = ((STATE.get("scope") or {}).get("2", {}).get("lapData") or {}).get("currentLapNum") or 0
         try:
-            lap = ((STATE.get("scope") or {}).get("2", {}).get("lapData") or {}).get("currentLapNum") or 0
-            RIVALS.ingest_tyresets(parsed.get("tyreSets"), lap,
-                                   parsed.get("playerCarIndex"))
+            RIVALS.ingest_tyresets(ts, lap, parsed.get("playerCarIndex"))
         except Exception:
             pass
+        # 玩家自己那一份也存下来：游戏估的"还剩几圈"比拟合的准
+        if ts.get("carIdx") == parsed.get("playerCarIndex"):
+            for x in ts.get("sets") or []:
+                if x.get("fitted"):
+                    LIVE["ourTyres"] = {"compound": x.get("actual"),
+                                        "wear": x.get("wear"),
+                                        "lifeSpan": x.get("lifeSpanLaps"),
+                                        "usableLife": x.get("usableLifeLaps")}
+                    break
     elif pid == 4:                     # 参与者：把名字挂到对手跟踪上（AI 要念人名）
         try:
             for d in ((parsed.get("participants") or {}).get("drivers") or []):
@@ -1203,7 +1212,11 @@ def _persist_lap_event(ev):
     kind = ev.get("type")
     if kind not in ("LapClosed", "LapFinished", "LapInvalidated"):
         return
-    meta = {"sessionUID": STATE.get("sessionUID")}
+    # uid 以 lapctx 为准：它会把 0 看成"本帧没有场次 id"。
+    # 用 STATE 的话，菜单阶段的 0 会把整场圈记到一个 uid=0 的假场次里
+    # （2026-12-11 实测：回放时 23 圈全写进了 uid=0 那一场）。
+    _u = LAPCTX.uid or STATE.get("sessionUID")
+    meta = {"sessionUID": _u}
     # 圈事件本身不带赛道信息，从最近的场次包里补 —— 否则 sessions.track_id 为空，
     # stint_fit --track 31 这类按赛道筛的分析就没法用（2026-12-11 正赛就是这样）。
     try:
@@ -1340,7 +1353,9 @@ def _reject_packet(pid, parsed, data, key):
 def _update_live(parsed):
     """把这一包的实时字段并进 LIVE —— 策略判据读的就是它。"""
     LIVE["playerCarIndex"] = parsed.get("playerCarIndex")
-    STATE["sessionUID"] = parsed.get("sessionUID") or STATE.get("sessionUID")
+    _uid = parsed.get("sessionUID")
+    if _uid:                                   # 0 不算场次 id，别拿它覆盖真 uid
+        STATE["sessionUID"] = _uid
     # 只接受 dict：场次包里也有同名的规则字段，别把真实数据覆盖掉
     for k in ("lapData", "carTelemetry", "carStatus", "carDamage",
               "sessionHistory", "motionEx"):
@@ -1450,6 +1465,11 @@ def on_packet(data):
         STATE["scope"][key] = parsed
         STATE["raw"][key] = {"bytes": len(data), "hex": data[:64].hex()}
         _update_live(parsed)
+        if pid == 2:
+            try:
+                RIVALS.ingest(parsed.get("gridLap"), parsed.get("playerCarIndex"))
+            except Exception:
+                pass
         _nl = _track_lost(pid, parsed.get("frameIdentifier"), parsed.get("sessionUID"))
         _feed_side_channels(parsed, pid)
         _feed_lapctx(parsed)
@@ -1628,6 +1648,7 @@ def snapshot():
     s["lapctx"]["staleRecent"] = list(LAPCTX.stale_report)[-5:]
     s["lapctx"]["errors"] = STATE.get("lapctxErrors", 0)
     s["rivalsEst"] = rivals_estimate()
+    s["ourTyres"] = dict(LIVE.get("ourTyres") or {})
     # P0-3：落库对账（预期圈 vs 库内有效圈）+ 管线状态（队列/丢包/解析延迟）
     s["garage"] = garage_status()
     s["pipeline"] = pipeline_status()
