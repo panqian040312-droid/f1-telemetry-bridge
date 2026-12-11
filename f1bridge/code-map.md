@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-11 12:21　文件 71 个　函数 577 个
+生成时间：2026-12-11 12:24　文件 71 个　函数 582 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -20,7 +20,7 @@
 | `autofit.py` | 129 | 自动对齐：把官方 gates 中心线贴到卫星图的路网上，网格搜索最优经纬度+缩放。 | — | — |
 | `autofit2.py` | 130 | 用 OSM 路网做配准：把官方 gates 拟合到道路网络上。 | — | — |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 2101 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, speech, tray, ttslock | — |
+| `bridge.py` | 2214 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, speech, tray, ttslock | — |
 | `broadcast_audit.py` | 420 | 播报审计：这句话从"算出来"到"念出来"隔了多久，车又跑了多远。 | — | — |
 | `calc.py` | 205 | 让模型"临场算"——但它只出算式，数字由本地精确求值。 | ai_direct | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
@@ -36,10 +36,10 @@
 | `ers.py` | 402 | ERS 口径与能量账的**唯一实现**。所有工具都从这里取数，不要再各自 unpack 包 7。 | packets, rawread | verify_ers.py |
 | `ers_map.py` | 150 | 把拉斯维加斯一圈的遥测轨迹画成赛道图，标出 ERS 该放/该收的区段。 | — | — |
 | `fitpage.py` | 137 | fitpage —— 给已生成好的 HTML 注入「适应屏幕 / 实际大小」两档。 | — | — |
-| `garage.py` | 714 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, replay.py |
-| `healthcheck.py` | 283 | 启动自检：三条链到底通没通。 | sup, wheel | panel.py, voice.py |
+| `garage.py` | 736 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, replay.py |
+| `healthcheck.py` | 328 | 启动自检：三条链到底通没通。 | sup, wheel | panel.py, voice.py |
 | `incident.py` | 207 | 异常行为分析：把撞车、冲出去、异常停车这些事件单独拎出来看 | — | — |
-| `lapctx.py` | 698 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | — | bridge.py |
+| `lapctx.py` | 710 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | — | bridge.py |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
 | `listen.py` | 973 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
 | `lv_clean.py` | 182 | 拉斯维加斯赛道纯几何图（不依赖卫星底图）。 | — | — |
@@ -95,6 +95,7 @@
 | `/index.html` | `asr_test.py` |
 | `/recognize` | `asr_test.py` |
 | `/laps` | `bridge.py` |
+| `/laps/revisions` | `bridge.py` |
 | `/radio` | `bridge.py` |
 | `/raw` | `bridge.py` |
 | `/state` | `bridge.py` |
@@ -386,22 +387,24 @@
 
 ### `bridge.py`
 
-- `save_pits()` L114 — 原子写：走 atomicio（临时名带 pid/线程，被占用会自动重试）。
-- `pit_approach()` L128 — 离进站口还有多少米。不知道进站口在哪就返回 None（当成"还远"）。
-- `recent_incidents()` L196
-- `warn()` L251
-- `voice_loop()` L354 — 规则播报：只在事件发生时报，不刷屏。
-- `rivals_snapshot()` L751 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
-- `current_for_analysis()` L790
-- `lap_log()` L809 — 每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
-- `on_packet()` L1347
-- `snapshot()` L1465
-- `run_http()` L1609
-- `dump_loop()` L1617
-- `game_udp_settings()` L1645 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
-- `game_running()` L1678 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
-- `run_tray()` L1699 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
-- `main()` L1738
+- `save_pits()` L115 — 原子写：走 atomicio（临时名带 pid/线程，被占用会自动重试）。
+- `pit_approach()` L129 — 离进站口还有多少米。不知道进站口在哪就返回 None（当成"还远"）。
+- `recent_incidents()` L197
+- `warn()` L252
+- `voice_loop()` L355 — 规则播报：只在事件发生时报，不刷屏。
+- `rivals_snapshot()` L752 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
+- `current_for_analysis()` L791
+- `lap_log()` L810 — 每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
+- `on_packet()` L1370
+- `garage_status()` L1488 — 落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。
+- `pipeline_status()` L1523
+- `snapshot()` L1541
+- `run_http()` L1719
+- `dump_loop()` L1727
+- `game_udp_settings()` L1755 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
+- `game_running()` L1788 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
+- `run_tray()` L1809 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
+- `main()` L1848
 
 ### `broadcast_audit.py`
 
@@ -550,9 +553,9 @@
 
 - `track_name()` L70
 - `fmt()` L76
-- `list_tracks()` L619
-- `track_report()` L634
-- `main()` L682
+- `list_tracks()` L641
+- `track_report()` L656
+- `main()` L704
 
 ### `healthcheck.py`
 
@@ -562,8 +565,9 @@
 - `check_asr()` L118
 - `check_button()` L134
 - `check_ai()` L154
-- `voice_report()` L211 — 语音口令触发的一次简报（会被念出来，所以必须短）。
-- `run()` L248 — 跑一遍自检。log 是回显函数（面板把它指向日志框）。返回 (通的项数, 总项数)。
+- `check_persistence()` L212 — 数据落库完整性：预期圈集合 vs 库内有效圈集合。
+- `voice_report()` L256 — 语音口令触发的一次简报（会被念出来，所以必须短）。
+- `run()` L293 — 跑一遍自检。log 是回显函数（面板把它指向日志框）。返回 (通的项数, 总项数)。
 
 ### `incident.py`
 

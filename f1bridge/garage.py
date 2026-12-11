@@ -569,6 +569,28 @@ class Garage:
                 pass
             return {"success": False, "error": self.stats["lastError"], "lap": lap_no}
 
+    def revisions_for_uid(self, uid, lap=None):
+        """取本场被取代/被撤销的旧版本（给 /laps/revisions 用）。"""
+        if uid is None:
+            return []
+        uid = int(uid) & 0x7FFFFFFFFFFFFFFF
+        row = self.db.execute("SELECT id FROM sessions WHERE uid=?", (uid,)).fetchone()
+        if not row:
+            return []
+        sql = ("SELECT lap,revision_of,reason,archived_at,lap_ms,compound,tyre_age,fuel_kg,"
+               "wear_rl,wear_rr,wear_fl,wear_fr,source_id FROM lap_revisions "
+               "WHERE session_id=?")
+        args = [row[0]]
+        if lap is not None:
+            sql += " AND lap=?"
+            args.append(lap)
+        sql += " ORDER BY lap, id"
+        return [{"lap": r[0], "revisionOf": r[1], "reason": r[2], "archivedAt": r[3],
+                 "lapTimeMs": r[4], "compound": r[5], "tyreAgeLaps": r[6],
+                 "fuelInTankKg": r[7], "tyresWearPercent": [r[8], r[9], r[10], r[11]],
+                 "sourceId": r[12], "source": "revision"}
+                for r in self.db.execute(sql, args)]
+
     def laps_for_uid(self, uid, include_invalid=False):
         """按 sessionUID 取本场圈（默认只取当前有效版本）。/laps 用它恢复历史。"""
         if uid is None:

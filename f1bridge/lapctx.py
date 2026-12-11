@@ -244,7 +244,11 @@ class LapTracker(object):
         self.session_type = None
         self.lap = None                  # 当前圈号（LapData.currentLapNum）
         self.ctx = None
-        self.closed = {}                 # lap_number -> revision（本场已封存版本数）
+        self.closed = {}                 # lap_number -> revision（当前场次）
+        # 每场各自留一份已封存圈号。为什么不能只留 self.closed：
+        # 文件/比赛末尾 sessionUID 会跳变（回车库、换场），一 reset 就把"本场应该有几圈"
+        # 抹成 0，落库对账永远显示 expected=0（2026-12-11 实测踩到）。
+        self.by_uid = {}
         self.revision = {}               # lap_number -> 当前版本
         self.anomaly = False             # 回退超过一圈 → 保护模式
         self.last_event = None
@@ -340,6 +344,8 @@ class LapTracker(object):
             return None
         ctx.end_time = st
         ctx.end_frame = fid
+        if self.uid is not None:
+            self.by_uid.setdefault(self.uid, set()).add(n)
 
         # 圈速：用跨线那一帧的 LapData（就是刚完成那圈）
         ctx.lap_ms = self.ledger.f.get("last_lap_ms").value \
@@ -424,6 +430,12 @@ class LapTracker(object):
         return self._emit({"type": kind, "lap": n, "revision": rev,
                            "record": rec,
                            "stale": list(ctx.stale)})
+
+    def closed_laps(self, uid=None):
+        """某场已封存的圈号集合（不随 sessionUID 跳变丢失）。"""
+        if uid is None:
+            uid = self.uid
+        return sorted(self.by_uid.get(uid, set()))
 
     # ---- 主入口 ---------------------------------------------------
     def on_packet(self, parsed):

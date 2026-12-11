@@ -205,7 +205,52 @@ def check_ai(timeout=45):
 
 ITEMS = [("遥测桥", check_bridge), ("语音进程", check_voice),
          ("麦克风", check_mic), ("识别引擎", check_asr),
-         ("说话键", check_button), ("AI 调用", check_ai)]
+         ("说话键", check_button), ("AI 调用", check_ai),
+         ("数据落库", lambda: check_persistence())]
+
+
+def check_persistence():
+    """数据落库完整性：预期圈集合 vs 库内有效圈集合。
+
+    为什么不能只看"库里有 0 行"：跑了 20 圈只写进去 3 圈，那种检查依然绿灯。
+    所以这里做三件事：
+      ① 拿 /state 的 garage 对账（expected / persisted / missing）；
+      ② 看 persistenceErrors 与最后一笔 commit 时间；
+      ③ 看管线积压和丢包（队列满会让圈事件丢掉）。
+    """
+    if not sup.port_open(sup.BR_PORT):
+        return None, "桥没在跑，跳过"
+    st = _get_json("http://127.0.0.1:%d/state" % sup.BR_PORT)
+    if not st:
+        return None, "/state 没响应，跳过"
+    g = st.get("garage") or {}
+    pl = st.get("pipeline") or {}
+    if not g.get("available"):
+        return None, "车库没打开（GARAGE 未初始化）"
+    exp, per = g.get("expected") or 0, g.get("persisted") or 0
+    missing = g.get("missing") or []
+    failed = g.get("failed") or 0
+    an = pl.get("analysisErrors") or 0
+    drops = (pl.get("parseDropped") or 0) + (pl.get("rawDropped") or 0)
+    q = pl.get("parseQueued")
+    if exp == 0:
+        if failed:
+            return False, "还没跑完一圈，但已有 %d 次落库失败" % failed
+        return None, "还没跑完一圈（等第一圈跨线）"
+    if per < exp:
+        return False, ("缺 %d 圈：应落 %d 圈、实落 %d 圈（缺 %s）"
+                       % (exp - per, exp, per, missing[:8]))
+    if failed:
+        return False, "圈数对上了，但有 %d 次落库失败（看 /state.garage.lastError）" % failed
+    extra = []
+    if an:
+        extra.append("解析异常 %d" % an)
+    if drops:
+        extra.append("丢包 %d" % drops)
+    tail = ("｜" + "、".join(extra)) if extra else ""
+    return True, "%d 圈全部落库（%d 有效）%s%s" % (
+        per, g.get("validLaps") or per,
+        "" if q is None else "｜队列 %d" % q, tail)
 
 
 def voice_report(timeout=30):

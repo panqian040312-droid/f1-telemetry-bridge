@@ -23,6 +23,7 @@ F1 25 遥测桥
 """
 
 import argparse
+import collections
 import json
 import os
 import queue
@@ -1053,6 +1054,28 @@ LAPCTX = lapctx.LapTracker()
 #   legacy = 旧的 _garage_sync（依赖 LOG.laps 长度），留作对照
 #   both   = 两条都写（会互相覆盖成不同 revision，只用于对比实验）
 LAP_PERSIST = (os.getenv("F1_LAP_PERSIST") or "event").strip().lower()
+
+# 解析延迟：收包入队 → 解析完成的时间差（毫秒）。只留最近 600 个样本（约 10 秒 @60Hz），
+# 供 /state 报 P50/P95/P99。用 deque + 小锁，不进热路径的分配。
+_PARSE_Q = [None]          # main() 里造的解析队列，给 /state 的 pipeline 用
+_LAT = collections.deque(maxlen=600)
+_LAT_LOCK = threading.Lock()
+
+
+def _record_latency(ms):
+    with _LAT_LOCK:
+        _LAT.append(ms)
+
+
+def _latency_stats():
+    with _LAT_LOCK:
+        xs = sorted(_LAT)
+    if not xs:
+        return {"n": 0, "p50": None, "p95": None, "p99": None}
+    def pct(q):
+        i = min(len(xs) - 1, int(round(q * (len(xs) - 1))))
+        return round(xs[i], 1)
+    return {"n": len(xs), "p50": pct(0.50), "p95": pct(0.95), "p99": pct(0.99)}
 _LAPEV_FH = [None]          # logs/lap_events_*.jsonl，行缓冲（强杀只丢最后一行）
 _LAPEV_N = [0]
 
@@ -1462,6 +1485,59 @@ def on_packet(data):
 
 # ---------------------------------------------------------------- HTTP
 
+def garage_status():
+    """落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。
+
+    只认"当前有效版本"（valid=1）。被 Flashback 撤销但还没重跑完的圈会出现在
+    missing 里 —— 那是正常状态，不是丢数据。
+    """
+    if GARAGE is None:
+        return {"available": False}
+    uid = STATE.get("sessionUID")
+    st = dict(STATE.get("garage") or {})
+    try:
+        rows = GARAGE.laps_for_uid(uid, include_invalid=True)
+    except Exception as e:
+        rows = []
+        st["lastError"] = {"error": str(e)[:120]}
+    have = {r["lap"] for r in rows if r.get("valid")}
+    closed = LAPCTX.closed_laps(uid)
+    out = {
+        "available": True,
+        "sessionUID": uid,
+        "expected": len(closed),
+        "persisted": len(have),
+        "missing": [l for l in closed if l not in have],
+        "validLaps": len(have),
+        "mode": LAP_PERSIST,
+        "failed": st.get("failed", 0),
+        "success": st.get("success", 0),
+        "idempotent": st.get("idempotent", 0),
+        "flashbacks": st.get("invalidated", 0),
+        "lastCommitAt": st.get("lastCommitAt"),
+        "lastError": st.get("lastError"),
+    }
+    return out
+
+
+def pipeline_status():
+    q = _PARSE_Q[0]
+    lat = _latency_stats()
+    return {
+        "parseQueued": (q.qsize() if q is not None else None),
+        "rawQueued": _RAW_Q.qsize(),
+        "parseQueuedMax": (q.maxsize if q is not None else None),
+        "rawQueuedMax": _RAW_Q.maxsize,
+        "parseDropped": STATE.get("parseDropped", 0),
+        "rawDropped": _RAW_DROPS[0],
+        "packetErrors": STATE.get("packetErrors", 0),
+        "analysisErrors": STATE.get("lapctxErrors", 0),
+        "persistenceErrors": (STATE.get("garage") or {}).get("failed", 0),
+        "parseLatencyMs": lat,
+        "parseLatencyP95Ms": lat.get("p95"),
+    }
+
+
 def snapshot():
     with LOCK:
         s = dict(STATE)
@@ -1483,9 +1559,12 @@ def snapshot():
     s["lapsRecorded"] = len(LOG.laps)
     # P0-1：新链路（字段台账 + 圈事件）的可观测面。旧 LOG 仍在跑，作为对照。
     s["lapctx"] = dict(STATE.get("lapctx") or {})
-    s["lapctx"]["closedLaps"] = sorted(LAPCTX.closed)
+    s["lapctx"]["closedLaps"] = LAPCTX.closed_laps()
     s["lapctx"]["staleRecent"] = list(LAPCTX.stale_report)[-5:]
     s["lapctx"]["errors"] = STATE.get("lapctxErrors", 0)
+    # P0-3：落库对账（预期圈 vs 库内有效圈）+ 管线状态（队列/丢包/解析延迟）
+    s["garage"] = garage_status()
+    s["pipeline"] = pipeline_status()
     # 每场一个 UID：AI 会话 id 靠它区分场次，换场自动开新会话
     s["sessionUID"] = STATE.get("sessionUID")
     s["incidents"] = recent_incidents()
@@ -1579,7 +1658,38 @@ class Handler(BaseHTTPRequestHandler):
                     raw = dict(STATE["raw"])
                 return self._send(json.dumps(raw, ensure_ascii=False, indent=2), js)
             if p == "/laps":
-                return self._send(json.dumps(LOG.laps, ensure_ascii=False, indent=2), js)
+                uid = STATE.get("sessionUID")
+                rows = []
+                if GARAGE is not None and uid is not None:
+                    try:
+                        rows = GARAGE.laps_for_uid(uid)
+                    except Exception:
+                        rows = []
+                if rows:
+                    return self._send(json.dumps(rows, ensure_ascii=False, indent=2), js)
+                # 库不可用/本场还没落盘 → 退回内存，但标明数据不完整
+                mem = []
+                for l in LOG.laps:
+                    d = dict(l)
+                    d["source"] = "memory"
+                    d["incomplete"] = True
+                    mem.append(d)
+                return self._send(json.dumps(mem, ensure_ascii=False, indent=2), js)
+            if p.startswith("/laps/revisions"):
+                uid = STATE.get("sessionUID")
+                want = None
+                if "lap=" in p:
+                    try:
+                        want = int(p.split("lap=")[1].split("&")[0])
+                    except ValueError:
+                        want = None
+                rows = []
+                if GARAGE is not None and uid is not None:
+                    try:
+                        rows = GARAGE.revisions_for_uid(uid, want)
+                    except Exception:
+                        rows = []
+                return self._send(json.dumps(rows, ensure_ascii=False, indent=2), js)
             if p == "/strategy":
                 return self._send(json.dumps(LOG.strategy(current_for_analysis()),
                                              ensure_ascii=False, indent=2), js)
@@ -1960,16 +2070,18 @@ def main():
     # 用户要求："解析可以慢，关键先保证数据链路畅通无阻。"
     # 队列满时丢解析（记数），转发一条不丢 —— 以前解析和转发同线程，
     # 解析慢会拖住下一轮 recvfrom，60 Hz 下积压成丢包。
-    PARSE_Q = queue.Queue(maxsize=20000)   # 20000 包 ≈ 22 MB，约 60 秒积压
+    PARSE_Q = queue.Queue(maxsize=20000)
+    _PARSE_Q[0] = PARSE_Q   # 20000 包 ≈ 22 MB，约 60 秒积压
 
     def parse_loop():
         while not stop.is_set():
             try:
-                data = PARSE_Q.get(timeout=0.5)
+                item = PARSE_Q.get(timeout=0.5)
             except queue.Empty:
                 continue
-            if data is None:
+            if item is None:
                 break
+            t_enq, data = item
             try:
                 on_packet(data)
             except Exception as e:
@@ -1978,6 +2090,7 @@ def main():
                     nerr = STATE["packetErrors"]
                 if nerr <= 5:
                     warn("处理包出错（已跳过，继续收）：%s" % str(e)[:120])
+            _record_latency((time.time() - t_enq) * 1000.0)
             # 🔴 2026-12-10：主动让出 GIL。解析线程和收包线程共享同一把 GIL，
             #    连续解析会让收包线程拿不到 CPU，实测造成 184 次 0.05–1.2 秒的断流
             #    （广播模式下收到 60 Hz，但平均只有 15.5 Hz）。每次让 0.5 ms，
@@ -1999,7 +2112,7 @@ def main():
                     warn("转发到 %s:%d 失败: %s" % (t[0], t[1], e))
             # 解析入队即返回，不阻塞下一轮收包；队列满了丢解析保转发
             try:
-                PARSE_Q.put_nowait(data)
+                PARSE_Q.put_nowait((time.time(), data))
             except queue.Full:
                 with LOCK:
                     STATE["parseDropped"] = STATE.get("parseDropped", 0) + 1

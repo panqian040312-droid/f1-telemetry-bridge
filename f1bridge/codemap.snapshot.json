@@ -188,12 +188,14 @@
    "_garage_sync",
    "_hold_window",
    "_lap_event_fh",
+   "_latency_stats",
    "_msgbox",
    "_on_lap_event",
    "_on_penalty",
    "_persist_lap_event",
    "_radio_log",
    "_raw_put",
+   "_record_latency",
    "_reject_packet",
    "_reset_lost",
    "_run",
@@ -206,9 +208,11 @@
    "dump_loop",
    "game_running",
    "game_udp_settings",
+   "garage_status",
    "lap_log",
    "main",
    "on_packet",
+   "pipeline_status",
    "pit_approach",
    "recent_incidents",
    "rivals_snapshot",
@@ -221,6 +225,7 @@
   ],
   "routes": [
    "/laps",
+   "/laps/revisions",
    "/radio",
    "/raw",
    "/state",
@@ -233,7 +238,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2101
+  "lines": 2214
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -511,7 +516,7 @@
   "files": [
    "garage.db"
   ],
-  "lines": 714
+  "lines": 736
  },
  "healthcheck.py": {
   "funcs": [
@@ -522,6 +527,7 @@
    "check_bridge",
    "check_button",
    "check_mic",
+   "check_persistence",
    "check_voice",
    "run",
    "voice_report"
@@ -530,7 +536,7 @@
   "files": [
    "ptt.txt"
   ],
-  "lines": 283
+  "lines": 328
  },
  "incident.py": {
   "funcs": [
@@ -553,7 +559,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 698
+  "lines": 710
  },
  "lint.py": {
   "funcs": [
