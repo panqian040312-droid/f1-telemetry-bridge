@@ -1,0 +1,131 @@
+{
+ "available": true,
+ "reason": "",
+ "trackId": 31,
+ "totalLaps": 50,
+ "startCompound": "C3",
+ "pitLossS": 22.0,
+ "modelVersion": "stint-fit.v2",
+ "candidates": [
+  {
+   "stops": 1,
+   "pitLaps": [
+    23
+   ],
+   "stints": [
+    {
+     "compound": "C3",
+     "laps": 23
+    },
+    {
+     "compound": "C5",
+     "laps": 27
+    }
+   ],
+   "degCostS": 0.0,
+   "pitCostS": 22.0,
+   "totalCostS": 22.0,
+   "clampedLaps": 50,
+   "feasible": true,
+   "whyInfeasible": null
+  },
+  {
+   "stops": 2,
+   "pitLaps": [
+    16,
+    33
+   ],
+   "stints": [
+    {
+     "compound": "C3",
+     "laps": 16
+    },
+    {
+     "compound": "C5",
+     "laps": 17
+    },
+    {
+     "compound": "C3",
+     "laps": 17
+    }
+   ],
+   "degCostS": 0.0,
+   "pitCostS": 44.0,
+   "totalCostS": 44.0,
+   "clampedLaps": 50,
+   "feasible": true,
+   "whyInfeasible": null
+  },
+  {
+   "stops": 3,
+   "pitLaps": [
+    12,
+    24,
+    37
+   ],
+   "stints": [
+    {
+     "compound": "C3",
+     "laps": 12
+    },
+    {
+     "compound": "C5",
+     "laps": 12
+    },
+    {
+     "compound": "C3",
+     "laps": 13
+    },
+    {
+     "compound": "C5",
+     "laps": 13
+    }
+   ],
+   "degCostS": 0.0,
+   "pitCostS": 66.0,
+   "totalCostS": 66.0,
+   "clampedLaps": 50,
+   "feasible": true,
+   "whyInfeasible": null
+  }
+ ],
+ "best": {
+  "stops": 1,
+  "pitLaps": [
+   23
+  ],
+  "stints": [
+   {
+    "compound": "C3",
+    "laps": 23
+   },
+   {
+    "compound": "C5",
+    "laps": 27
+   }
+  ],
+  "degCostS": 0.0,
+  "pitCostS": 22.0,
+  "totalCostS": 22.0,
+  "clampedLaps": 50,
+  "feasible": true,
+  "whyInfeasible": null
+ },
+ "window": [
+  4,
+  46
+ ],
+ "marginalPitFrom": null,
+ "notes": [
+  "这些配方没有可用模型，不参与枚举：C0/C1/C2/C4/C6/半雨胎/全雨胎",
+  "配方 C3/C5 用的是临时桩（tyre_model.py 未落地，只读 fits/），不是正式接口",
+  "本场可用的配方只有 C3/C5",
+  "起跑配方 C3 寿命 23.7 圈 < 赛程 50 圈 → 0 停物理不可行",
+  "边际判据不触发：起跑胎每圈最多多损失 0.00 s（× 剩余圈）始终没超过一次进站 22.0 s。该判据只看同一套胎继续跑，不含换配方的收益",
+  "负退化已钳位：起跑配方 C3 的瞬时掉速 max(0,·)，最优方案里被钳位 50 圈（拟合 b=-0.129）—— 不许把负退化当免费圈速",
+  "配方 C3 在最优方案里跑到第 23 圈，超出标定胎龄 1–15 → 属外推",
+  "配方 C5 在最优方案里跑到第 27 圈，超出标定胎龄 1–6 → 属外推",
+  "3 停已实现（有候选）：max_stops≤3，4 段且相邻配方不同，最小段长 4 圈",
+  "成本口径：逐圈离散求和；pitCostS = 停站次数 × pit_loss_s；过 cliff 的圈 ×2"
+ ]
+}
