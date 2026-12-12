@@ -54,7 +54,7 @@ CATEGORIES: list[tuple[str, list[str]]] = [
     ("三、赛后分析 / 复盘工具（人工跑）", [
         "session_view.py", "telemetry_view.py", "practice.py", "quali.py",
         "corners.py", "drive.py", "incident.py", "pitentry.py", "racingline.py",
-        "brakemap.py", "ers_map.py", "broadcast_audit.py", "udpcover.py", "trace.py",
+        "brakemap.py", "ers_map.py", "ers_advice.py", "broadcast_audit.py", "udpcover.py", "trace.py",
         "replay.py", "replaycap.py", "fitpage.py", "stint_fit.py", "race_report.py",
     ]),
     ("四、赛道图 / 卫星配准（拉斯维加斯那套）", [

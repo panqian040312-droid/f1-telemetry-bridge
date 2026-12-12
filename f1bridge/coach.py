@@ -593,17 +593,15 @@ def ers_warning(st, strat, laps=None):
     if any((l.get("weatherId") or 0) >= 3 for l in recent):
         return None
     avg, low = sum(vals) / len(vals), min(vals)
-    if low < 30:                      # 22% 太敏感，30% 才值得开口
+    if low < 45:                     # 只有真的很高才开口（正赛不该催人放电）
         return None
     cap_mj = ERS_MAX_J / 1e6
     left_mj = avg / 100.0 * cap_mj
-    base_mj = 0.20 * cap_mj          # 留 20% 作为基准余量
-    waste = max(0.0, left_mj - base_mj)
-    if waste < 0.3:                  # 不到 0.3 MJ 不值得打断你
-        return None
-    # 1 MJ 全功率（120 kW）约 8.3 秒；分摊到直道大概是 0.15–0.25 s/圈
-    return ("最近三圈跨线还剩 %.0f%%（最少 %.0f%%），折合每圈约 %.1f 兆焦没用掉 —— "
-            "直道上可以再狠一点，用光不罚速。" % (avg, low, waste))
+    # 正赛口径：电是防守资源，不是白拿的单圈时间。
+    # 留 25% 给"后车进 1 秒"那一下，比多这 0.1 秒值钱；抽干还会掉出弯扭矩。
+    return ("跨线还剩 %.0f%%（约 %.1f 兆焦）。别为了单圈抽干："
+            "长直道按需放，最后一段直道末端留 25%% 防守；"
+            "被追到 1 秒内时，那点电就是你的 DRSE 保险。" % (avg, left_mj))
 
 
 def tyre_integrity(st, strat=None):

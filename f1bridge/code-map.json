@@ -1345,7 +1345,7 @@
  },
  "coach.py": {
   "doc": "策略决策：出事的那一刻，该做什么。",
-  "lines": 1029,
+  "lines": 1027,
   "funcs": [
    {
     "name": "is_dry",
@@ -1559,56 +1559,56 @@
    },
    {
     "name": "tyre_integrity",
-    "line": 609,
+    "line": 607,
     "args": 2,
     "doc": "胎体损伤 / 起泡 —— 但**不能按绝对值报**。",
     "private": false
    },
    {
     "name": "yellow_flag",
-    "line": 639,
+    "line": 637,
     "args": 2,
     "doc": "黄旗该怎么报 —— 关键是\"你在不在黄旗区里\"，不是报一个玩家看不懂的赛段编号。",
     "private": false
    },
    {
     "name": "ers_plan",
-    "line": 674,
+    "line": 672,
     "args": 2,
     "doc": "给一份\"电怎么花\"的方案 —— 这是车手主动问的那件事，不是告警。",
     "private": false
    },
    {
     "name": "chase_warning",
-    "line": 731,
+    "line": 729,
     "args": 3,
     "doc": "trend：每圈追近多少秒（正数 = 在追近）。",
     "private": false
    },
    {
     "name": "find_rival",
-    "line": 761,
+    "line": 759,
     "args": 2,
     "doc": "按名次找\"紧挨着前面那台车\"，返回 (他的圈数据, 他的轮胎)。",
     "private": false
    },
    {
     "name": "pit_call",
-    "line": 783,
+    "line": 781,
     "args": 2,
     "doc": "undercut / overcut 值不值得做。返回一句话或 None。",
     "private": false
    },
    {
     "name": "rival_strategy",
-    "line": 834,
+    "line": 832,
     "args": 4,
     "doc": "预测前车还要不要停 —— 就是虚拟工程师说的\"他会停一站/两站\"。",
     "private": false
    },
    {
     "name": "data_gap_note",
-    "line": 896,
+    "line": 894,
     "args": 4,
     "doc": "算不出来的时候，**明确说算不出来、还要等什么**。",
     "private": false
@@ -2156,6 +2156,50 @@
   "udp": {
    "ERS_MODE": {}
   },
+  "has_main": true
+ },
+ "ers_advice.py": {
+  "doc": "ERS 该在哪段用、哪段留 —— 按赛道位置给结论，不是报余量。",
+  "lines": 216,
+  "funcs": [
+   {
+    "name": "analyse",
+    "line": 48,
+    "args": 2,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "zones",
+    "line": 111,
+    "args": 2,
+    "doc": "把相邻的\"全油门槽\"合并成连续区段。",
+    "private": false
+   },
+   {
+    "name": "advise",
+    "line": 138,
+    "args": 3,
+    "doc": "分三类：优先放（长直道）/ 可以放（中段）/ 留着（刹车区）。",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 151,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [
+   "packets"
+  ],
+  "routes": [],
+  "is_http": false,
+  "files": [],
+  "tables": [],
+  "udp": {},
   "has_main": true
  },
  "ers_map.py": {

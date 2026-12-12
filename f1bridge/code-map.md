@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-12 16:05　文件 76 个　函数 627 个
+生成时间：2026-12-12 16:14　文件 77 个　函数 631 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -26,7 +26,7 @@
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
 | `check-apikey.py` | 93 | 检查 apikey.txt 格式对不对 —— 只看格式，不显示内容 | — | — |
 | `check-index.py` | 173 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
-| `coach.py` | 1029 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
+| `coach.py` | 1027 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
 | `codemap.py` | 645 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
 | `context.py` | 470 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py |
 | `corners.py` | 250 | 把一圈切成弯：每个弯的弯心、刹车点、刹车距离、挡位、进出弯速度。 | — | — |
@@ -34,6 +34,7 @@
 | `drive.py` | 357 | 逐帧跑法分析：锁死、跑出赛道、逐圈速度对比 | — | — |
 | `driving.py` | 82 | 一圈的驾驶操作账本：用来回答"这圈为什么慢"。 | — | bridge.py |
 | `ers.py` | 402 | ERS 口径与能量账的**唯一实现**。所有工具都从这里取数，不要再各自 unpack 包 7。 | packets, rawread | verify_ers.py |
+| `ers_advice.py` | 216 | ERS 该在哪段用、哪段留 —— 按赛道位置给结论，不是报余量。 | packets | — |
 | `ers_map.py` | 150 | 把拉斯维加斯一圈的遥测轨迹画成赛道图，标出 ERS 该放/该收的区段。 | — | — |
 | `fitpage.py` | 137 | fitpage —— 给已生成好的 HTML 注入「适应屏幕 / 实际大小」两档。 | — | — |
 | `garage.py` | 800 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, race_report.py, replay.py, replaytest.py, stint_fit.py |
@@ -50,7 +51,7 @@
 | `manualtyre.py` | 144 | 对手轮胎手动录入（你能看到，就由你报，我们记）。 | — | listen.py, rivals.py |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
-| `packets.py` | 1017 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py |
+| `packets.py` | 1017 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py |
 | `panel.py` | 871 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
 | `pitentry.py` | 201 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
 | `practice.py` | 717 | 练习赛三组长距离 → 比赛策略 | atomicio | — |
@@ -481,14 +482,14 @@
 - `temps()` L539 — (最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None
 - `cold_warning()` L548 — 安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。
 - `ers_warning()` L578 — ERS 只讲你看不到的东西：跨线那一刻还剩多少电。
-- `tyre_integrity()` L609 — 胎体损伤 / 起泡 —— 但**不能按绝对值报**。
-- `yellow_flag()` L639 — 黄旗该怎么报 —— 关键是"你在不在黄旗区里"，不是报一个玩家看不懂的赛段编号。
-- `ers_plan()` L674 — 给一份"电怎么花"的方案 —— 这是车手主动问的那件事，不是告警。
-- `chase_warning()` L731 — trend：每圈追近多少秒（正数 = 在追近）。
-- `find_rival()` L761 — 按名次找"紧挨着前面那台车"，返回 (他的圈数据, 他的轮胎)。
-- `pit_call()` L783 — undercut / overcut 值不值得做。返回一句话或 None。
-- `rival_strategy()` L834 — 预测前车还要不要停 —— 就是虚拟工程师说的"他会停一站/两站"。
-- `data_gap_note()` L896 — 算不出来的时候，**明确说算不出来、还要等什么**。
+- `tyre_integrity()` L607 — 胎体损伤 / 起泡 —— 但**不能按绝对值报**。
+- `yellow_flag()` L637 — 黄旗该怎么报 —— 关键是"你在不在黄旗区里"，不是报一个玩家看不懂的赛段编号。
+- `ers_plan()` L672 — 给一份"电怎么花"的方案 —— 这是车手主动问的那件事，不是告警。
+- `chase_warning()` L729 — trend：每圈追近多少秒（正数 = 在追近）。
+- `find_rival()` L759 — 按名次找"紧挨着前面那台车"，返回 (他的圈数据, 他的轮胎)。
+- `pit_call()` L781 — undercut / overcut 值不值得做。返回一句话或 None。
+- `rival_strategy()` L832 — 预测前车还要不要停 —— 就是虚拟工程师说的"他会停一站/两站"。
+- `data_gap_note()` L894 — 算不出来的时候，**明确说算不出来、还要等什么**。
 
 ### `codemap.py`
 
@@ -552,6 +553,13 @@
 - `rows()` L278 — 把 Book 里的段转成给人看的行（字典列表）。
 - `self_check()` L309 — 不碰存档、不碰网络的自检。改 packets.py / 本文件的偏移表之后必须跑。
 - `main()` L346
+
+### `ers_advice.py`
+
+- `analyse()` L48
+- `zones()` L111 — 把相邻的"全油门槽"合并成连续区段。
+- `advise()` L138 — 分三类：优先放（长直道）/ 可以放（中段）/ 留着（刹车区）。
+- `main()` L151
 
 ### `ers_map.py`
 
