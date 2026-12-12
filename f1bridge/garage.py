@@ -152,6 +152,26 @@ def _sig_equal(a, b):
     return True
 
 
+def _compound_text(v):
+    """圈记录的 `compound` 落库前统一成文本。
+
+    2026-12-12：`lapctx` 的 `compound` 从"视觉 id"改成"实际配方 id"（16/17/18），
+    如果原样写进 TEXT 列就是字符串 '18' —— 能和旧库的 'C3' 混着读，但人看不懂、
+    赛后报告会印出 "18"。这里只做一件事：**整数 → 规范名**（18 → "C3"）。
+    字符串原样保留（旧库的 'C3'、'软'），不做推测性转换。
+    """
+    if v is None or isinstance(v, str):
+        return v
+    if isinstance(v, int) and not isinstance(v, bool):
+        try:
+            import tyre_labels
+            name = tyre_labels.actual_name(v)
+        except Exception:                     # noqa: BLE001
+            name = None
+        return name or str(v)
+    return str(v)
+
+
 class Garage:
     def __init__(self, path=DEFAULT_DB):
         self.path = path
@@ -472,7 +492,8 @@ class Garage:
             "s1_ms": lap.get("sector1Ms"), "s2_ms": lap.get("sector2Ms"),
             "s3_ms": lap.get("sector3Ms"),
             "invalid": 1 if lap.get("invalid") else 0,
-            "compound": lap.get("compound"), "tyre_age": lap.get("tyreAgeLaps"),
+            "compound": _compound_text(lap.get("compound")),
+            "tyre_age": lap.get("tyreAgeLaps"),
             "fuel_kg": lap.get("fuelInTankKg"), "fuel_used": lap.get("fuelUsedKg"),
             "wear_rl": w[0], "wear_rr": w[1], "wear_fl": w[2], "wear_fr": w[3],
             "pit_status": lap.get("pitStatus"), "position": lap.get("position"),

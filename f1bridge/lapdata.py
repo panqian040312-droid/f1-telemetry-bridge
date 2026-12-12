@@ -239,12 +239,13 @@ def _scan_raw(raw, max_packets=None):
     return out
 
 
-def _load_from_raw(raw, track_id=None, max_packets=None):
+def _load_from_raw(raw, track_id=None, max_packets=None, snapshot=False):
     path = os.path.abspath(raw)
-    key = (path, os.path.getmtime(path), os.path.getsize(path), max_packets)
+    key = (path, os.path.getmtime(path), os.path.getsize(path), max_packets, snapshot)
     laps = _RAW_CACHE.get(key)
     if laps is None:
-        laps = _scan_raw(path, max_packets)
+        laps = _scan_raw_snapshot(path, max_packets) if snapshot \
+            else _scan_raw(path, max_packets)
         if len(_RAW_CACHE) >= _RAW_CACHE_MAX:
             _RAW_CACHE.pop(next(iter(_RAW_CACHE)))
         _RAW_CACHE[key] = laps
@@ -253,15 +254,116 @@ def _load_from_raw(raw, track_id=None, max_packets=None):
     return laps
 
 
+def _scan_raw_snapshot(path, max_packets=None):
+    """离线取数用：直接按包重建"圈尾快照"，不经过 lapctx 的边界时效判定。
+
+    为什么不走 lapctx
+    -----------------
+    lapctx 的台账要求字段在"跨线那一帧"附近有时效窗口内的样本，否则记 None。
+    实测同一份拉斯维加斯一练 raw（`raw_20261209_222629`）：
+        lapctx 路径 32 圈，fuel 只有 8 圈有值（25%）、胎龄 24/32；
+        本函数     23 圈，fuel / 胎龄 / C 号 全部 100%。
+    离线拟合要的是"这一圈结束时车是什么状态"，所以这里取本圈最后一个有效样本：
+    油量/磨损/C 号取最后、胎龄取本圈最小（胎只会变老，回退就是换胎）。
+
+    这条与实时链路（lapctx）**故意不同**，差异本身就是已知缺陷，登记在
+    `交接文档` 的 backlog 里；不要以为这里修好了实时就会好。
+    """
+    import packets as pk
+    out = []
+    st = {"uid": None, "seq": -1, "track": None, "lap": None, "ms": 0,
+          "age": None, "fuel": None, "cmp": None, "vis": None, "wear": None,
+          "pit": False, "inv": False, "skip": False}
+    n = 0
+    with open(path, "rb") as f:
+        while max_packets is None or n < max_packets:
+            h = f.read(RAW_HDR.size)
+            if len(h) < RAW_HDR.size:
+                break
+            _t, ln = RAW_HDR.unpack(h)
+            data = f.read(ln)
+            if len(data) < ln:
+                break
+            n += 1
+            pid, parsed = pk.parse_packet(data)
+            if not parsed:
+                continue
+            uid = parsed.get("sessionUID")
+            if uid and st["uid"] and uid != st["uid"]:
+                st.update(uid=uid, seq=st["seq"] + 1, lap=None, ms=0, age=None,
+                          skip=False, fuel=None, cmp=None, vis=None, wear=None,
+                          pit=False, inv=False)
+            elif st["uid"] is None and uid:
+                st.update(uid=uid, seq=st["seq"] + 1)
+            if pid == 1:
+                st["track"] = parsed.get("trackId", st["track"])
+            elif pid == 2:
+                ld = parsed.get("lapData") or {}
+                cur = ld.get("currentLapNum")
+                if not cur:
+                    continue
+                if st["lap"] is None or cur < st["lap"]:
+                    # 圈号回退 = Flashback 重开这一段，重开的那圈不是真实的一圈
+                    st.update(lap=cur, ms=0, age=None, fuel=None, cmp=None, vis=None,
+                              wear=None, pit=False, inv=False,
+                              skip=st["lap"] is not None)
+                elif cur > st["lap"]:
+                    # 2026-12-12：以前这里要求 `age is not None` 才落这一圈，结果
+                    # 换胎圈/首圈/包序异常的圈被整条丢掉（实测一场正赛只剩 13 圈）。
+                    # 现在只跳 Flashback 重开的那圈；字段缺就留 None，交给下游剔除 ——
+                    # 「圈存在但字段缺」和「圈不存在」是两件事，不能混。
+                    if not st["skip"]:
+                        out.append(_snapshot_lap(st))
+                    st.update(lap=cur, ms=ld.get("lastLapTimeMs") or 0, age=None,
+                              fuel=None, cmp=None, vis=None, wear=None,
+                              pit=False, inv=False, skip=False)
+                else:
+                    st["ms"] = ld.get("lastLapTimeMs") or st["ms"]
+                if ld.get("pitStatus") not in (None, "在赛道"):
+                    st["pit"] = True
+                st["inv"] = st["inv"] or bool(ld.get("currentLapInvalid"))
+            elif pid == 7:
+                cs = parsed.get("carStatus") or {}
+                a = cs.get("tyresAgeLaps")
+                if a is not None and (st["age"] is None or a < st["age"]):
+                    st["age"] = a
+                if cs.get("fuelInTankKg") is not None:
+                    st["fuel"] = cs.get("fuelInTankKg")
+                if cs.get("actualTyreCompoundId") is not None:
+                    st["cmp"] = cs.get("actualTyreCompoundId")
+                if cs.get("visualTyreCompoundId") is not None:
+                    st["vis"] = cs.get("visualTyreCompoundId")
+            elif pid == 10:
+                dm = parsed.get("carDamage") or {}
+                if dm.get("tyresWearPercent"):
+                    st["wear"] = dm["tyresWearPercent"]
+    return [x for x in out if x["lapTimeMs"]]
+
+
+def _snapshot_lap(st):
+    w = st["wear"] or []
+    return _make_lap(
+        session=max(st["seq"], 0), sessionUID=st["uid"], lap=st["lap"],
+        lapTimeMs=st["ms"], compoundId=st["cmp"], visualId=st["vis"],
+        tyreAgeLaps=st["age"], fuelKg=st["fuel"], fuelAtStartKg=None,
+        pitStatus="进站中" if st["pit"] else "在赛道", invalid=st["inv"],
+        wear=w, trackId=st["track"], compoundRaw=None, source="raw-snapshot")
+
+
 # ---------------------------------------------------------------- 公共入口
-def load_laps(db_path=None, raw=None, track_id=None):
+def load_laps(db_path=None, raw=None, track_id=None, snapshot=False):
     """统一取数入口。`raw` 优先；否则读 `db_path`。`track_id` 可筛。
 
     返回 list[dict]，字段见模块 docstring（G0 §7 契约 + `compoundRaw`/`fuelAtStartKg`
     等辅助键）。
+
+    `snapshot=True`（只在 raw 时有意义）：走"圈尾快照"扫描器，不经过 lapctx 的
+    边界时效判定。**离线拟合/标定默认该用它** —— 实测同一份 raw 里 fuel 覆盖率
+    从 25% 提到 100%（原因见 `_scan_raw_snapshot`）。实时链路仍走 lapctx，两者
+    故意不同。
     """
     if raw:
-        return _load_from_raw(raw, track_id)
+        return _load_from_raw(raw, track_id, snapshot=snapshot)
     if not db_path:
         raise ValueError("需要 db_path 或 raw 之一")
     return _load_from_db(db_path, track_id)

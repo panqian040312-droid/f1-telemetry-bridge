@@ -184,12 +184,16 @@ def t11_fuel_corrected_once():
 
 
 def t12_adapter_contract():
-    """适配层契约：lapdata.load_laps 的签名与返回字段必须能被直接吃下。"""
-    def load_laps(db_path=None, raw=None, track_id=None):     # 与 A 的签名一致
+    """适配层契约：lapdata.load_laps 的签名与返回字段必须能被直接吃下。
+
+    2026-12-12 集成：`load_laps` 多了一个 `snapshot=` 参数（raw 走圈尾快照扫描，
+    见 `lapdata._scan_raw_snapshot`），所以桩要跟着收下这个 kwarg。
+    """
+    def load_laps(db_path=None, raw=None, track_id=None, snapshot=False):
         return synth(8, alpha=0.05)
 
     params = list(inspect.signature(load_laps).parameters)
-    assert params == ["db_path", "raw", "track_id"], params
+    assert params == ["db_path", "raw", "track_id", "snapshot"], params
     old = sf.load_laps
     try:
         sf.load_laps = load_laps

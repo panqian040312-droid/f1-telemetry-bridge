@@ -5,7 +5,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "922d538",
+      "commit": "239bae5",
       "trackId": 16,
       "compoundId": 19,
       "compoundUnknown": false,
@@ -64,14 +64,16 @@
         "estimatedCliffAge": 37.75409836065574,
         "reason": "样本最大胎龄 6.0 未到拐点 37.8，不外推"
       },
+      "ageJumps": 0,
       "exclusions": {
         "invalid": 0,
         "pit": 0,
         "outlier": 0,
         "ageGap": 0,
+        "ageJump": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:41:25",
+      "computedAt": "2026-12-12 21:48:54",
       "anomaly": true,
       "compound": 19,
       "compound_cn": "C2",
@@ -93,7 +95,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "922d538",
+      "commit": "239bae5",
       "trackId": 16,
       "compoundId": 18,
       "compoundUnknown": false,
@@ -122,14 +124,16 @@
       "residual": null,
       "cliffDetected": null,
       "cliff": {},
+      "ageJumps": 0,
       "exclusions": {
         "invalid": 0,
         "pit": 0,
         "outlier": 0,
         "ageGap": 0,
+        "ageJump": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:41:25",
+      "computedAt": "2026-12-12 21:48:54",
       "shortfall": {
         "laps": 1,
         "ageSpan": 0,
@@ -156,7 +160,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "922d538",
+      "commit": "239bae5",
       "trackId": 16,
       "compoundId": 19,
       "compoundUnknown": false,
@@ -215,14 +219,16 @@
         "estimatedCliffAge": 29.97137014314928,
         "reason": "样本最大胎龄 8.0 未到拐点 30.0，不外推"
       },
+      "ageJumps": 0,
       "exclusions": {
         "invalid": 0,
         "pit": 0,
         "outlier": 0,
         "ageGap": 0,
+        "ageJump": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:41:25",
+      "computedAt": "2026-12-12 21:48:54",
       "anomaly": true,
       "compound": 19,
       "compound_cn": "C2",
@@ -244,7 +250,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "922d538",
+      "commit": "239bae5",
       "trackId": 16,
       "compoundId": 18,
       "compoundUnknown": false,
@@ -303,14 +309,16 @@
         "estimatedCliffAge": 17.807714450201495,
         "reason": "样本最大胎龄 11.0 未到拐点 17.8，不外推"
       },
+      "ageJumps": 0,
       "exclusions": {
         "invalid": 0,
         "pit": 0,
         "outlier": 0,
         "ageGap": 0,
+        "ageJump": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:41:25",
+      "computedAt": "2026-12-12 21:48:54",
       "anomaly": false,
       "compound": 18,
       "compound_cn": "C3",
@@ -332,7 +340,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "922d538",
+      "commit": "239bae5",
       "trackId": 16,
       "compoundId": 17,
       "compoundUnknown": false,
@@ -391,14 +399,16 @@
         "estimatedCliffAge": 17.74949083503055,
         "reason": "样本最大胎龄 10.0 未到拐点 17.7，不外推"
       },
+      "ageJumps": 0,
       "exclusions": {
         "invalid": 0,
         "pit": 0,
         "outlier": 0,
         "ageGap": 0,
+        "ageJump": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:41:25",
+      "computedAt": "2026-12-12 21:48:54",
       "anomaly": true,
       "compound": 17,
       "compound_cn": "C4",
@@ -420,7 +430,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "922d538",
+      "commit": "239bae5",
       "trackId": 16,
       "compoundId": 18,
       "compoundUnknown": false,
@@ -479,14 +489,16 @@
         "estimatedCliffAge": 24.955555555555552,
         "reason": "样本最大胎龄 6.0 未到拐点 25.0，不外推"
       },
+      "ageJumps": 0,
       "exclusions": {
         "invalid": 0,
         "pit": 0,
         "outlier": 1,
         "ageGap": 0,
+        "ageJump": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:41:25",
+      "computedAt": "2026-12-12 21:48:54",
       "anomaly": true,
       "compound": 18,
       "compound_cn": "C3",
@@ -508,12 +520,12 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "922d538",
+      "commit": "239bae5",
       "trackId": 16,
       "compoundId": 7,
       "compoundUnknown": false,
       "compoundName": "半雨胎",
-      "visualId": 7,
+      "visualId": null,
       "sessions": [
         22
       ],
@@ -567,14 +579,16 @@
         "estimatedCliffAge": 37.464000000000006,
         "reason": "样本最大胎龄 13.0 未到拐点 37.5，不外推"
       },
+      "ageJumps": 0,
       "exclusions": {
         "invalid": 0,
         "pit": 0,
         "outlier": 1,
         "ageGap": 0,
+        "ageJump": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:41:25",
+      "computedAt": "2026-12-12 21:48:54",
       "anomaly": false,
       "compound": 7,
       "compound_cn": "半雨胎",
@@ -596,12 +610,12 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "922d538",
+      "commit": "239bae5",
       "trackId": 16,
       "compoundId": 8,
       "compoundUnknown": false,
       "compoundName": "全雨胎",
-      "visualId": 8,
+      "visualId": null,
       "sessions": [
         22
       ],
@@ -625,14 +639,16 @@
       "residual": null,
       "cliffDetected": null,
       "cliff": {},
+      "ageJumps": 0,
       "exclusions": {
         "invalid": 0,
         "pit": 0,
         "outlier": 1,
         "ageGap": 0,
+        "ageJump": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:41:25",
+      "computedAt": "2026-12-12 21:48:54",
       "shortfall": {
         "laps": 3,
         "ageSpan": 2,
@@ -659,7 +675,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "922d538",
+      "commit": "239bae5",
       "trackId": 16,
       "compoundId": 18,
       "compoundUnknown": false,
@@ -718,14 +734,16 @@
         "estimatedCliffAge": 23.851063829787233,
         "reason": "样本最大胎龄 6.0 未到拐点 23.9，不外推"
       },
+      "ageJumps": 0,
       "exclusions": {
         "invalid": 0,
         "pit": 0,
         "outlier": 1,
         "ageGap": 0,
+        "ageJump": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:41:25",
+      "computedAt": "2026-12-12 21:48:54",
       "anomaly": true,
       "compound": 18,
       "compound_cn": "C3",
@@ -747,12 +765,12 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "922d538",
+      "commit": "239bae5",
       "trackId": 16,
       "compoundId": 7,
       "compoundUnknown": false,
       "compoundName": "半雨胎",
-      "visualId": 7,
+      "visualId": null,
       "sessions": [
         28
       ],
@@ -806,14 +824,16 @@
         "estimatedCliffAge": 48.843142585292924,
         "reason": "样本最大胎龄 27.0 未到拐点 48.8，不外推"
       },
+      "ageJumps": 1,
       "exclusions": {
         "invalid": 0,
         "pit": 0,
         "outlier": 1,
         "ageGap": 0,
+        "ageJump": 1,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:41:25",
+      "computedAt": "2026-12-12 21:48:54",
       "anomaly": true,
       "compound": 7,
       "compound_cn": "半雨胎",

@@ -2357,7 +2357,7 @@
  },
  "garage.py": {
   "doc": "车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步",
-  "lines": 800,
+  "lines": 821,
   "funcs": [
    {
     "name": "track_name",
@@ -2381,22 +2381,29 @@
     "private": true
    },
    {
+    "name": "_compound_text",
+    "line": 155,
+    "args": 1,
+    "doc": "圈记录的 `compound` 落库前统一成文本。",
+    "private": true
+   },
+   {
     "name": "list_tracks",
-    "line": 705,
+    "line": 726,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "track_report",
-    "line": 720,
+    "line": 741,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 768,
+    "line": 789,
     "args": 0,
     "doc": "",
     "private": false
@@ -2405,11 +2412,13 @@
   "classes": [
    {
     "name": "Garage",
-    "line": 155,
+    "line": 175,
     "methods": 17
    }
   ],
-  "imports": [],
+  "imports": [
+   "tyre_labels"
+  ],
   "routes": [],
   "is_http": true,
   "files": [
@@ -2583,39 +2592,53 @@
  },
  "lapctx.py": {
   "doc": "圈上下文 / 字段台账 / 圈事件状态机（P0-1）。",
-  "lines": 876,
+  "lines": 914,
   "funcs": [
    {
+    "name": "_actual_name",
+    "line": 37,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_visual_color",
+    "line": 41,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
     "name": "_synth_pkt",
-    "line": 676,
+    "line": 713,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_pkt_only_lap",
-    "line": 682,
+    "line": 719,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_synth_frame",
-    "line": 690,
+    "line": 727,
     "args": 3,
     "doc": "一帧三种包。注意：真实的 60 Hz 下同一帧里三个包时间几乎相同，",
     "private": true
    },
    {
     "name": "_st_future_and_rewind",
-    "line": 719,
+    "line": 757,
     "args": 1,
     "doc": "未来样本 + 同圈倒带两条边界用例（从 _selftest 里拆出来，避免超长函数）。",
     "private": true
    },
    {
     "name": "_selftest",
-    "line": 768,
+    "line": 806,
     "args": 0,
     "doc": "用合成序列验证四条关键路径。不依赖任何外部数据。",
     "private": true
@@ -2624,30 +2647,153 @@
   "classes": [
    {
     "name": "Sample",
-    "line": 74,
+    "line": 87,
     "methods": 1
    },
    {
     "name": "Ledger",
-    "line": 86,
+    "line": 99,
     "methods": 4
    },
    {
     "name": "LapContext",
-    "line": 163,
+    "line": 176,
     "methods": 5
    },
    {
     "name": "LapTracker",
-    "line": 262,
+    "line": 283,
     "methods": 10
    }
   ],
-  "imports": [],
+  "imports": [
+   "tyre_labels"
+  ],
   "routes": [],
   "is_http": false,
   "files": [],
   "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "lapdata.py": {
+  "doc": "统一取数适配层（Round 1 公共入口）：把\"库里的圈\"和\"raw 里的圈\"变成同一种 dict。",
+  "lines": 553,
+  "funcs": [
+   {
+    "name": "normalize_compound",
+    "line": 73,
+    "args": 1,
+    "doc": "把**任意写法的 compound 原始值**归一到契约口径。",
+    "private": false
+   },
+   {
+    "name": "_visual_id_from_db",
+    "line": 101,
+    "args": 1,
+    "doc": "库里的 compound 若是视觉名，还原视觉 id；是 C 号/数字则 None（不许猜颜色）。",
+    "private": true
+   },
+   {
+    "name": "_make_lap",
+    "line": 108,
+    "args": 0,
+    "doc": "按契约拼一条圈记录。所有字段都显式列出，缺就是 None。",
+    "private": true
+   },
+   {
+    "name": "_load_from_db",
+    "line": 137,
+    "args": 2,
+    "doc": "只读打开（URI mode=ro），**绝不**做 schema 迁移、绝不写库。",
+    "private": true
+   },
+   {
+    "name": "_scan_raw",
+    "line": 180,
+    "args": 2,
+    "doc": "真正扫 raw：走 bridge.on_packet + lapctx 的圈事件，不写库、不写盘。",
+    "private": true
+   },
+   {
+    "name": "_load_from_raw",
+    "line": 242,
+    "args": 4,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_scan_raw_snapshot",
+    "line": 257,
+    "args": 2,
+    "doc": "离线取数用：直接按包重建\"圈尾快照\"，不经过 lapctx 的边界时效判定。",
+    "private": true
+   },
+   {
+    "name": "_snapshot_lap",
+    "line": 343,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "load_laps",
+    "line": 354,
+    "args": 4,
+    "doc": "统一取数入口。`raw` 优先；否则读 `db_path`。`track_id` 可筛。",
+    "private": false
+   },
+   {
+    "name": "_raw_dirs",
+    "line": 377,
+    "args": 0,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "find_raw",
+    "line": 386,
+    "args": 1,
+    "doc": "在已知位置里找一个 raw 文件；找不到返回 None。",
+    "private": false
+   },
+   {
+    "name": "find_snapshot_db",
+    "line": 395,
+    "args": 0,
+    "doc": "G0 的库快照（db+wal 拷出来 checkpoint 过的那份）；找不到就退回同目录 garage.db。",
+    "private": false
+   },
+   {
+    "name": "_selftest",
+    "line": 414,
+    "args": 0,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_main",
+    "line": 529,
+    "args": 1,
+    "doc": "",
+    "private": true
+   }
+  ],
+  "classes": [],
+  "imports": [
+   "bridge",
+   "lapctx",
+   "packets",
+   "tyre_labels"
+  ],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "garage.db"
+  ],
+  "tables": [
+   "laps"
+  ],
   "udp": {},
   "has_main": true
  },
@@ -3313,179 +3459,179 @@
  },
  "packets.py": {
   "doc": "F1 25 UDP 包结构定义与解析",
-  "lines": 1017,
+  "lines": 1061,
   "funcs": [
    {
     "name": "_enum",
-    "line": 138,
+    "line": 145,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "ms_to_time",
-    "line": 149,
+    "line": 156,
     "args": 1,
     "doc": "毫秒 -> 可读圈速；0 或无效返回 None",
     "private": false
    },
    {
     "name": "sector_to_ms",
-    "line": 158,
+    "line": 165,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_header",
-    "line": 166,
+    "line": 173,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_session",
-    "line": 178,
+    "line": 185,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_lap_data",
-    "line": 294,
+    "line": 301,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_telemetry",
-    "line": 335,
+    "line": 342,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_status",
-    "line": 358,
+    "line": 365,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_damage",
-    "line": 403,
+    "line": 413,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_event",
-    "line": 426,
+    "line": 436,
     "args": 2,
     "doc": "事件包（id=3）：只看两种。",
     "private": false
    },
    {
     "name": "parse_session_history",
-    "line": 494,
+    "line": 504,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_grid_lap",
-    "line": 550,
+    "line": 560,
     "args": 1,
     "doc": "22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。",
     "private": false
    },
    {
     "name": "parse_grid_telemetry",
-    "line": 575,
+    "line": 585,
     "args": 1,
     "doc": "22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。",
     "private": false
    },
    {
     "name": "parse_grid_status",
-    "line": 600,
+    "line": 610,
     "args": 1,
     "doc": "22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。",
     "private": false
    },
    {
     "name": "parse_grid_damage",
-    "line": 615,
+    "line": 625,
     "args": 1,
     "doc": "22 台车的磨损（四轮取最差）。",
     "private": false
    },
    {
     "name": "_setup_plausible",
-    "line": 659,
+    "line": 676,
     "args": 1,
     "doc": "一条调校数据像不像真的。文档算出来是 1129 字节、实测 1133，",
     "private": true
    },
    {
     "name": "parse_car_setups",
-    "line": 676,
+    "line": 693,
     "args": 1,
     "doc": "调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。",
     "private": false
    },
    {
     "name": "parse_final_classification",
-    "line": 728,
+    "line": 745,
     "args": 1,
     "doc": "成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。",
     "private": false
    },
    {
     "name": "parse_tyre_sets",
-    "line": 758,
+    "line": 775,
     "args": 1,
     "doc": "TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。",
     "private": false
    },
    {
     "name": "parse_motion",
-    "line": 792,
+    "line": 836,
     "args": 2,
     "doc": "Motion（包 0）：玩家车的横向/纵向 g 值与姿态。",
     "private": false
    },
    {
     "name": "parse_grid_motion",
-    "line": 815,
+    "line": 859,
     "args": 1,
     "doc": "22 台车的世界坐标 —— 判\"并排、贴身、谁把谁挤出线\"只能靠它。",
     "private": false
    },
    {
     "name": "parse_participants",
-    "line": 838,
+    "line": 882,
     "args": 1,
     "doc": "Participants（包 4）：22 台车是谁。",
     "private": false
    },
    {
     "name": "parse_lap_positions",
-    "line": 872,
+    "line": 916,
     "args": 1,
     "doc": "LapPositions（包 15）：每一圈、每一台车的名次。",
     "private": false
    },
    {
     "name": "parse_motion_ex",
-    "line": 896,
+    "line": 940,
     "args": 1,
     "doc": "Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。",
     "private": false
    },
    {
     "name": "parse_packet",
-    "line": 935,
+    "line": 979,
     "args": 1,
     "doc": "解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。",
     "private": false
@@ -4348,7 +4494,7 @@
  },
  "racestrategy.py": {
   "doc": "开赛推演：用对手的起跑胎 + 我们的实测退化，算他几停、大概第几圈进。",
-  "lines": 312,
+  "lines": 347,
   "funcs": [
    {
     "name": "load_rates",
@@ -4400,29 +4546,43 @@
     "private": true
    },
    {
-    "name": "predict",
+    "name": "_plan_cost",
     "line": 166,
     "args": 4,
-    "doc": "按\"这套胎能撑多久\"给停站窗口 —— 不是按纯时间最优。",
+    "doc": "一套方案的累计时间成本：各 stint 退化积分 + 每次进站(损失+掉位置)。",
+    "private": true
+   },
+   {
+    "name": "predict",
+    "line": 173,
+    "args": 5,
+    "doc": "纯物理预测：这套起跑胎 + 我们的实测退化，他该怎么停。",
+    "private": false
+   },
+   {
+    "name": "predict_next_stop",
+    "line": 234,
+    "args": 6,
+    "doc": "实时：他还撑得住吗、大概第几圈进。",
     "private": false
    },
    {
     "name": "read_start_compounds",
-    "line": 219,
+    "line": 255,
     "args": 2,
     "doc": "从 TyreSets（包 12）读每车在开赛几圈时装的是什么胎。",
     "private": false
    },
    {
     "name": "selftest",
-    "line": 248,
+    "line": 284,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 269,
+    "line": 305,
     "args": 0,
     "doc": "",
     "private": false
@@ -5325,82 +5485,236 @@
   "has_main": false
  },
  "stint_fit.py": {
-  "doc": "轮胎退化拟合（P1，赛后历史分析）。",
-  "lines": 344,
+  "doc": "轮胎退化拟合 v2（P1，赛后历史分析）。",
+  "lines": 881,
   "funcs": [
    {
-    "name": "_fit",
-    "line": 48,
-    "args": 2,
-    "doc": "最小二乘 y = a + b*x，返回 (a, b, r2)。点太少或 x 无变化时返回 None。",
-    "private": true
-   },
-   {
-    "name": "_stints",
-    "line": 67,
+    "name": "_median",
+    "line": 92,
     "args": 1,
-    "doc": "按\"同一套胎\"切段：compound 变化或胎龄不递增就断开。",
+    "doc": "",
     "private": true
    },
    {
-    "name": "_clean",
-    "line": 87,
+    "name": "_mean",
+    "line": 100,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "compound_id_from_name",
+    "line": 104,
+    "args": 1,
+    "doc": "'C3'/'半雨胎' → C 号；'软'/'硬'（视觉名）→ None（未知，不许猜）。",
+    "private": false
+   },
+   {
+    "name": "visual_id_from_name",
+    "line": 123,
+    "args": 1,
+    "doc": "视觉配方：数字或 '软/中/硬/半雨/全雨'；C 号不算视觉，返回 None。",
+    "private": false
+   },
+   {
+    "name": "compound_label",
+    "line": 136,
     "args": 2,
-    "doc": "剔除规则。返回 (保留段, 剔除统计)。",
+    "doc": "给出 C 号。**不给颜色**：颜色只走 `tyre_labels.tyre_label()`。",
+    "private": false
+   },
+   {
+    "name": "read_laps",
+    "line": 160,
+    "args": 3,
+    "doc": "走 A 的适配层 `lapdata.load_laps`。",
+    "private": false
+   },
+   {
+    "name": "read_raw_files",
+    "line": 172,
+    "args": 1,
+    "doc": "一份比赛常被切成几个 raw 文件：圈号接得上就并成同一场，接不上就整体偏移。",
+    "private": false
+   },
+   {
+    "name": "_norm_lap",
+    "line": 191,
+    "args": 1,
+    "doc": "契约 dict（§7）或旧字段（ms/age/compound/fuel/pit）→ 内部统一视图。",
+    "private": true
+   },
+   {
+    "name": "_prepare",
+    "line": 244,
+    "args": 1,
+    "doc": "归一 → 去重（同圈只留最后一版）→ 标 invalid/pit。",
+    "private": true
+   },
+   {
+    "name": "_segment",
+    "line": 267,
+    "args": 1,
+    "doc": "按\"同一套胎\"切段。返回 (段区间列表, 剔除计数)。",
+    "private": true
+   },
+   {
+    "name": "_drop_outliers",
+    "line": 333,
+    "args": 1,
+    "doc": "段内离群：偏离该段圈速中位 > 8% 的圈（失误/交通），返回 (保留, 去掉几圈)。",
+    "private": true
+   },
+   {
+    "name": "_solve3",
+    "line": 343,
+    "args": 2,
+    "doc": "3 阶高斯消元（列主元），奇异返回 None。",
+    "private": true
+   },
+   {
+    "name": "_fit_linear",
+    "line": 362,
+    "args": 3,
+    "doc": "y = a + b·x。ys 是共享的修正后序列（油量只扣一次，见 fit_stint）。",
+    "private": true
+   },
+   {
+    "name": "_fit_quadratic",
+    "line": 376,
+    "args": 3,
+    "doc": "y = c + α·x + β·x²；Δt(age) = α·age + β·age²。",
+    "private": true
+   },
+   {
+    "name": "_predict",
+    "line": 388,
+    "args": 3,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_r2",
+    "line": 394,
+    "args": 5,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_holdout_err",
+    "line": 401,
+    "args": 5,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_fuel_series",
+    "line": 409,
+    "args": 1,
+    "doc": "返回 (fuel_ref, 逐圈油量, info)。缺油量按段内线性插值补；补不了给 None。",
+    "private": true
+   },
+   {
+    "name": "_fuel_correct",
+    "line": 434,
+    "args": 3,
+    "doc": "t_corr = t_obs + k_fuel·(fuel_ref − fuel_at_lap)，单位 s（k: s/kg，fuel: kg）。",
+    "private": true
+   },
+   {
+    "name": "_confidence",
+    "line": 445,
+    "args": 6,
+    "doc": "置信度规则（明文）：",
+    "private": true
+   },
+   {
+    "name": "fit_stint",
+    "line": 473,
+    "args": 7,
+    "doc": "一段（同一套胎）→ 一个结果 dict。",
+    "private": false
+   },
+   {
+    "name": "_choose",
+    "line": 577,
+    "args": 4,
+    "doc": "线性 vs 二次：只用留出 MAE 决定，训练 R² 不作依据。",
+    "private": true
+   },
+   {
+    "name": "_cliff",
+    "line": 603,
+    "args": 3,
+    "doc": "cliff 可行性评估：只有样本真覆盖到磨损拐点才报，否则 false / null。",
+    "private": true
+   },
+   {
+    "name": "_with_legacy",
+    "line": 626,
+    "args": 5,
+    "doc": "补上旧调用方（race_report / stint_fits 表）要的扁平键。",
     "private": true
    },
    {
     "name": "analyse",
-    "line": 114,
-    "args": 2,
-    "doc": "输入统一格式的圈列表，输出每个 (配方, 段) 的拟合结果。",
+    "line": 655,
+    "args": 5,
+    "doc": "输入契约 dict（或旧的 ms/age/compound 写法），返回 (结果列表, 剔除计数)。",
     "private": false
    },
    {
-    "name": "laps_from_db",
-    "line": 157,
-    "args": 2,
+    "name": "_commit_sha",
+    "line": 683,
+    "args": 0,
     "doc": "",
-    "private": false
+    "private": true
    },
    {
-    "name": "laps_from_raw",
-    "line": 181,
-    "args": 1,
-    "doc": "直接从 raw 现算：用 lapctx 的圈事件，不写库。",
+    "name": "write_fits_json",
+    "line": 693,
+    "args": 3,
+    "doc": "版本化落盘：v2_<trackId>_<YYYYMMDD>.json；同名已存在就加时分秒，绝不覆盖。",
     "private": false
    },
    {
     "name": "_selftest",
-    "line": 226,
+    "line": 710,
     "args": 0,
     "doc": "",
     "private": true
    },
    {
     "name": "main",
-    "line": 270,
-    "args": 0,
+    "line": 763,
+    "args": 1,
     "doc": "",
     "private": false
+   },
+   {
+    "name": "_write_db",
+    "line": 850,
+    "args": 5,
+    "doc": "写 stint_fits：列名与 garage.add_stint_fit 完全一致，不增不减。",
+    "private": true
    }
   ],
   "classes": [],
   "imports": [
-   "bridge",
    "garage",
-   "lapctx"
+   "lapdata",
+   "tyre_labels"
   ],
   "routes": [],
   "is_http": false,
   "files": [
-   "garage.db"
+   "garage.db",
+   "json"
   ],
-  "tables": [
-   "laps"
-  ],
+  "tables": [],
   "udp": {
-   "COMPOUND_CN": {}
+   "COMPOUND_NAME": {},
+   "VISUAL_NAME": {}
   },
   "has_main": true
  },
@@ -5992,6 +6306,72 @@
   "tables": [],
   "udp": {},
   "has_main": false
+ },
+ "tyre_labels.py": {
+  "doc": "轮胎配方与颜色的标签层（纯函数，无 IO、无第三方依赖）。",
+  "lines": 215,
+  "funcs": [
+   {
+    "name": "as_int_id",
+    "line": 57,
+    "args": 1,
+    "doc": "把 id 规整成 int；拿不到就 None。接受 int / 数字字符串（库里是 TEXT）。",
+    "private": false
+   },
+   {
+    "name": "actual_name",
+    "line": 72,
+    "args": 1,
+    "doc": "actual 配方 id → 名字。16->\"C5\" … 22->\"C6\", 7->\"半雨胎\", 8->\"全雨胎\", 其它/None->None。",
+    "private": false
+   },
+   {
+    "name": "visual_color",
+    "line": 77,
+    "args": 1,
+    "doc": "visual id → 颜色。16->\"红\", 17->\"黄\", 18->\"白\", 7->\"绿\", 8->\"蓝\", 其它/None->None。",
+    "private": false
+   },
+   {
+    "name": "tyre_label",
+    "line": 87,
+    "args": 2,
+    "doc": "配方 + 视觉 → 展示用的标签字典。",
+    "private": false
+   },
+   {
+    "name": "actual_id_of",
+    "line": 109,
+    "args": 1,
+    "doc": "把各种写法的**物理配方**还原成 C 号 id；还原不出来 None。",
+    "private": false
+   },
+   {
+    "name": "visual_id_of",
+    "line": 127,
+    "args": 1,
+    "doc": "把各种写法的**视觉**还原成 visual id；还原不出来 None。",
+    "private": false
+   },
+   {
+    "name": "_selftest",
+    "line": 145,
+    "args": 0,
+    "doc": "",
+    "private": true
+   }
+  ],
+  "classes": [],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [],
+  "tables": [],
+  "udp": {
+   "ACTUAL_NAME": {},
+   "VISUAL_COLOR": {}
+  },
+  "has_main": true
  },
  "udpcover.py": {
   "doc": "UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。",

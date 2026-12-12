@@ -134,16 +134,19 @@ def visual_id_from_name(name):
 
 
 def compound_label(cid, vid=None):
-    """给出 C 号。**不给颜色**：先问 A 的 tyre_labels，问不到就退回 C 号本身。"""
+    """给出 C 号。**不给颜色**：颜色只走 `tyre_labels.tyre_label()`。
+
+    2026-12-12 集成修正：原先用 `getattr` 猜函数名（compound_name/…），
+    而 `tyre_labels` 实际导出的是 `actual_name` —— 猜不中就永远退回 `str(cid)`，
+    豆表里会印出 "18"。改为直接调 `actual_name`，失败才退回本地表。
+    """
     if cid is not None and tyre_labels is not None:
-        for attr in ("compound_name", "name_of_compound", "compound_cn", "tyre_name"):
-            fn = getattr(tyre_labels, attr, None)
-            if not callable(fn):
-                continue
+        fn = getattr(tyre_labels, "actual_name", None)
+        if callable(fn):
             try:
                 got = fn(cid)
             except Exception:
-                continue
+                got = None
             if isinstance(got, str) and got:
                 return got
     if cid is not None:
@@ -155,9 +158,15 @@ def compound_label(cid, vid=None):
 
 # ---------------------------------------------------------------- 取数
 def read_laps(db_path=None, raw=None, track_id=None):
-    """走 A 的适配层；未合并时退回临时适配器（签名/字段一致）。"""
-    fn = load_laps if load_laps is not None else _fallback_load_laps
-    return fn(db_path=db_path, raw=raw, track_id=track_id)
+    """走 A 的适配层 `lapdata.load_laps`。
+
+    2026-12-12 集成：本文件里的临时适配器已删除。raw 一律用 `snapshot=True`
+    （圈尾快照扫描），因为走 lapctx 的路径实测 fuel 只有 25% 覆盖率
+    （同一份 raw：8/32 圈），直接后果就是"扣油量"整条链路静默失效。
+    """
+    if load_laps is None:
+        raise RuntimeError("缺少 lapdata.load_laps —— 本模块已改为强依赖适配层")
+    return load_laps(db_path=db_path, raw=raw, track_id=track_id, snapshot=True)
 
 
 def read_raw_files(paths):
@@ -178,139 +187,6 @@ def read_raw_files(paths):
     return out
 
 
-def _fallback_load_laps(db_path=None, raw=None, track_id=None):
-    """临时适配器：签名字段与 lapdata.load_laps 完全一致，合并后整段作废。"""
-    if raw:
-        return _fallback_raw_laps(raw)
-    return _fallback_db_laps(db_path, track_id)
-
-
-def _fallback_db_laps(db_path, track_id):
-    """临时：库里的圈（只读打开）。带 fuel_kg 与 sessions.track_id。"""
-    import sqlite3
-    uri = "file:%s?mode=ro" % str(db_path).replace("\\", "/")
-    con = sqlite3.connect(uri, uri=True, timeout=5)
-    sql = ("SELECT l.session_id,l.lap,l.lap_ms,l.compound,l.tyre_age,l.fuel_kg,"
-           "l.pit_status,l.invalid,l.wear_rl,l.wear_rr,l.wear_fl,l.wear_fr,s.track_id "
-           "FROM laps l JOIN sessions s ON s.id=l.session_id")
-    args = []
-    if track_id is not None:
-        sql += " WHERE s.track_id=?"
-        args.append(track_id)
-    sql += " ORDER BY l.session_id, l.lap"
-    out = []
-    for r in con.execute(sql, args):
-        cid = compound_id_from_name(r[3])
-        out.append({
-            "session": r[0], "sessionUID": None, "lap": r[1], "lapTimeMs": r[2],
-            "compoundId": cid, "compoundName": COMPOUND_NAME.get(cid),
-            "visualId": visual_id_from_name(r[3]), "visualColor": None,
-            "tyreAgeLaps": r[4], "fuelKg": r[5], "pitStatus": r[6],
-            "invalid": bool(r[7]),
-            "wearRL": r[8], "wearRR": r[9], "wearFL": r[10], "wearFR": r[11],
-            "trackId": r[12],
-        })
-    con.close()
-    return out
-
-
-def _fallback_raw_laps(path):
-    """临时：直接扫 raw（只读），按"圈尾快照"重建每圈（契约 §7 的字段语义）。
-
-    为什么不用 lapctx：它的台账按"边界时效"给值，跨线那一帧的 CarStatus 常被判
-    滞后，于是 fuelKg/tyreAgeLaps 大面积为 None（实测一份 537 MB 的一练只有 6/32
-    圈有油量）。契约要的是圈尾读数，这里就取"本圈最后一个有效样本"：
-    油量/磨损/C 号取最后、胎龄取本圈最小（胎只会变老）。
-    """
-    import packets as pk
-    out = []
-    st = {"uid": None, "seq": -1, "track": None, "lap": None, "ms": 0,
-          "age": None, "fuel": None, "cmp": None, "vis": None, "wear": None,
-          "pit": False, "inv": False, "skip": False}
-    for data in _frames(path):
-        pid, parsed = pk.parse_packet(data)
-        if not parsed:
-            continue
-        uid = parsed.get("sessionUID")
-        if uid and st["uid"] and uid != st["uid"]:
-            st.update(uid=uid, seq=st["seq"] + 1, lap=None, ms=0, age=None, skip=False,
-                      fuel=None, cmp=None, vis=None, wear=None, pit=False, inv=False)
-        elif st["uid"] is None and uid:
-            st.update(uid=uid, seq=st["seq"] + 1)
-        if pid == 1:
-            st["track"] = parsed.get("trackId", st["track"])
-        elif pid == 2:
-            ld = parsed.get("lapData") or {}
-            n = ld.get("currentLapNum")
-            if not n:
-                continue
-            if st["lap"] is None or n < st["lap"]:
-                # 圈号回退 = Flashback 重开这一段，重开的那圈不是真实的一圈
-                st.update(lap=n, ms=0, age=None, fuel=None, cmp=None, vis=None,
-                          wear=None, pit=False, inv=False,
-                          skip=st["lap"] is not None)
-            elif n > st["lap"]:
-                if not st["skip"] and st["age"] is not None:
-                    out.append(_lap_record(st))
-                st.update(lap=n, ms=ld.get("lastLapTimeMs") or 0, age=None,
-                          fuel=None, cmp=None, vis=None, wear=None,
-                          pit=False, inv=False, skip=False)
-            else:
-                st["ms"] = ld.get("lastLapTimeMs") or st["ms"]
-            if ld.get("pitStatus") not in (None, "在赛道"):
-                st["pit"] = True
-            st["inv"] = st["inv"] or bool(ld.get("currentLapInvalid"))
-        elif pid == 7:
-            cs = parsed.get("carStatus") or {}
-            a = cs.get("tyresAgeLaps")
-            if a is not None and (st["age"] is None or a < st["age"]):
-                st["age"] = a
-            if cs.get("fuelInTankKg") is not None:
-                st["fuel"] = cs.get("fuelInTankKg")
-            if cs.get("actualTyreCompoundId") is not None:
-                st["cmp"] = cs.get("actualTyreCompoundId")
-            if cs.get("visualTyreCompoundId") is not None:
-                st["vis"] = cs.get("visualTyreCompoundId")
-        elif pid == 10:
-            dm = parsed.get("carDamage") or {}
-            if dm.get("tyresWearPercent"):
-                st["wear"] = dm["tyresWearPercent"]
-    out = [x for x in out if x["lapTimeMs"]]
-    return out
-
-
-def _lap_record(st):
-    w = st["wear"] or []
-    cid = st["cmp"]
-    return {
-        "session": max(st["seq"], 0), "sessionUID": st["uid"], "lap": st["lap"],
-        "lapTimeMs": st["ms"],
-        "compoundId": cid, "compoundName": COMPOUND_NAME.get(cid),
-        "visualId": st["vis"], "visualColor": None,
-        "tyreAgeLaps": st["age"], "fuelKg": st["fuel"],
-        "pitStatus": "进站中" if st["pit"] else "在赛道",
-        "invalid": st["inv"],
-        "wearRL": w[0] if len(w) > 0 else None,
-        "wearRR": w[1] if len(w) > 1 else None,
-        "wearFL": w[2] if len(w) > 2 else None,
-        "wearFR": w[3] if len(w) > 3 else None,
-        "trackId": st["track"],
-    }
-
-
-def _frames(path):
-    with open(path, "rb") as f:
-        while True:
-            head = f.read(10)
-            if len(head) < 10:
-                break
-            _t, ln = HDR.unpack(head)
-            data = f.read(ln)
-            if len(data) < ln:
-                break
-            yield data
-
-
 # ---------------------------------------------------------------- 归一 + 剔除
 def _norm_lap(r):
     """契约 dict（§7）或旧字段（ms/age/compound/fuel/pit）→ 内部统一视图。"""
@@ -322,9 +198,21 @@ def _norm_lap(r):
         age = r.get("age")
     cid = r.get("compoundId")
     if cid is None:
-        cid = compound_id_from_name(r.get("compound"))
+        raw_comp = r.get("compound")
+        # 新版 lapctx 记录：`compound` 是 actual id（数字），颜色单独放在
+        # `compoundVisual` 里 —— 这种记录才是"配方已知"的。旧记录里同一个数字
+        # 是视觉 id，语义相反，所以只在新记录（带 compoundVisual 键）上采信。
+        if isinstance(raw_comp, int) and not isinstance(raw_comp, bool) \
+                and "compoundVisual" in r:
+            cid = raw_comp
+        elif isinstance(raw_comp, str) and "compoundVisual" in r:
+            cid = tyre_labels.actual_id_of(raw_comp) if tyre_labels else None
+        else:
+            cid = compound_id_from_name(raw_comp)
     vid = r.get("visualId")
     if vid is None:
+        vid = visual_id_from_name(r.get("compoundVisual"))
+    if vid is None and "compoundVisual" not in r:
         vid = visual_id_from_name(r.get("compound"))
     fuel = r.get("fuelKg")
     if fuel is None:
@@ -379,12 +267,24 @@ def _prepare(laps):
 def _segment(rows):
     """按"同一套胎"切段。返回 (段区间列表, 剔除计数)。
 
-    断开条件：换场次 / 换配方（视觉名也区分）/ 胎龄不连续 / 进站圈。
+    断开条件：换场次 / 换**物理配方** / 胎龄不连续 / 进站圈。
+    物理配方 = `cid`（actual C 号）。**颜色不参与切段**：C3 在巴西是黄、在
+    维加斯是白，若按 (cid, vid) 切，同一条 stint 会因为颜色标签被劈成两段
+    （2026-12-12 子 Agent C 的 P0-2 实测：只改 visual，结果条数从 1 变 2）。
+    只有 cid 未知（历史库里存的是"软/中/硬"）时，才退回用视觉名做分段键，
+    且这类段一律带 `compoundUnknown`，不进参数库。
     invalid 与离群圈只是不参与拟合，不改变胎龄连续性，所以不断段。
     """
     segs, drop = [], {"invalid": 0, "pit": 0, "outlier": 0, "ageGap": 0,
                       "ageJump": 0, "dup": 0}
     cur, prev = None, None
+    jump_at = []                     # 胎龄跳变（记录缺圈）发生的位置，按段归因
+
+    def _key(l):
+        """分段键：配方已知用 C 号，未知才退回视觉名。"""
+        if l["cid"] is not None:
+            return ("cid", l["cid"])
+        return ("vis", l["vid"])
     for i, l in enumerate(rows):
         if l["_drop"] == "dup":          # 重录的旧版：不是一圈，不参与任何判断
             drop["dup"] += 1
@@ -395,7 +295,10 @@ def _segment(rows):
         if prev is not None:
             if l["session"] != prev["session"]:
                 brk = "session"
-            elif (l["cid"], l["vid"]) != (prev["cid"], prev["vid"]):
+            elif l["track"] is not None and prev["track"] is not None \
+                    and l["track"] != prev["track"]:
+                brk = "track"            # 不同赛道绝不许拼（跨场次误用）
+            elif _key(l) != _key(prev):
                 brk = "compound"
             elif l["age"] is None or prev["age"] is None:
                 brk = "ageUnknown"
@@ -403,6 +306,7 @@ def _segment(rows):
                 brk = "ageGap"           # 回退/不动：换胎或重开，必须断开
             elif l["age"] > prev["age"] + 1:
                 drop["ageJump"] += 1     # 记录缺圈，胎没换：不断段，年龄就是回归的 x
+                jump_at.append(i)
             elif prev["_drop"] == "pit":
                 brk = "pit"
         if brk and cur:
@@ -421,6 +325,8 @@ def _segment(rows):
         prev = l
     if cur:
         segs.append(cur)
+    for sg in segs:                  # 把跳变归到具体这一段，别再只报全局计数
+        sg["jumps"] = sum(1 for j in jump_at if sg["i0"] <= j <= sg["i1"])
     return segs, drop
 
 
@@ -564,7 +470,8 @@ def _confidence(n, span, mae, res_std, fuel_mode, anomaly):
 
 
 # ---------------------------------------------------------------- 单段拟合
-def fit_stint(seg, track_id=None, source="db", commit=None, outlier_n=0, age_gap_n=0):
+def fit_stint(seg, track_id=None, source="db", commit=None, outlier_n=0, age_gap_n=0,
+              age_jump_n=0):
     """一段（同一套胎）→ 一个结果 dict。
 
     参数
@@ -604,8 +511,9 @@ def fit_stint(seg, track_id=None, source="db", commit=None, outlier_n=0, age_gap
         "insufficient": False, "linear": None, "quadratic": None,
         "chosen": "none", "chosenReason": "", "confidence": "none",
         "residual": None, "cliffDetected": None, "cliff": {},
+        "ageJumps": age_jump_n,
         "exclusions": {"invalid": 0, "pit": 0, "outlier": outlier_n,
-                       "ageGap": age_gap_n, "dup": 0},
+                       "ageGap": age_gap_n, "ageJump": age_jump_n, "dup": 0},
         "computedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
     if n < MIN_FIT_LAPS or span < MIN_AGE_SPAN:
@@ -658,6 +566,10 @@ def fit_stint(seg, track_id=None, source="db", commit=None, outlier_n=0, age_gap
     entry["anomaly"] = anomaly
     entry["confidence"] = _confidence(n, span, entry[kind]["holdoutMAE"],
                                       entry["residual"]["std"], fuel_mode, anomaly)
+    if age_jump_n and entry["confidence"] == "high":
+        # 段内有胎龄缺圈（记录丢了但胎没换）：x 轴上还有洞，降一档，别装满分
+        entry["confidence"] = "mid"
+        entry["chosenReason"] += "；段内有 %d 处胎龄缺圈，置信度降为 mid" % age_jump_n
     entry["cliffDetected"], entry["cliff"] = _cliff(seg, n, span)
     return _with_legacy(entry, chosen, model, seg, fuel_ref)
 
@@ -760,7 +672,8 @@ def analyse(laps, min_laps=3, track_id=None, source="db", commit=None):
                 excl[rows[i]["_drop"]] += 1
         ent = fit_stint(kept, track_id=track_id, source=source, commit=commit,
                         outlier_n=out_n,
-                        age_gap_n=1 if seg.get("open") == "ageGap" else 0)
+                        age_gap_n=1 if seg.get("open") == "ageGap" else 0,
+                        age_jump_n=seg.get("jumps") or 0)
         for k, v in excl.items():
             ent["exclusions"][k] = v
         results.append(ent)

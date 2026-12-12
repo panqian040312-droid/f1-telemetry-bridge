@@ -543,6 +543,7 @@
  },
  "garage.py": {
   "funcs": [
+   "_compound_text",
    "_sig_equal",
    "fmt",
    "list_tracks",
@@ -554,7 +555,7 @@
   "files": [
    "garage.db"
   ],
-  "lines": 800
+  "lines": 821
  },
  "healthcheck.py": {
   "funcs": [
@@ -591,15 +592,40 @@
  },
  "lapctx.py": {
   "funcs": [
+   "_actual_name",
    "_pkt_only_lap",
    "_selftest",
    "_st_future_and_rewind",
    "_synth_frame",
-   "_synth_pkt"
+   "_synth_pkt",
+   "_visual_color"
   ],
   "routes": [],
   "files": [],
-  "lines": 876
+  "lines": 914
+ },
+ "lapdata.py": {
+  "funcs": [
+   "_load_from_db",
+   "_load_from_raw",
+   "_main",
+   "_make_lap",
+   "_raw_dirs",
+   "_scan_raw",
+   "_scan_raw_snapshot",
+   "_selftest",
+   "_snapshot_lap",
+   "_visual_id_from_db",
+   "find_raw",
+   "find_snapshot_db",
+   "load_laps",
+   "normalize_compound"
+  ],
+  "routes": [],
+  "files": [
+   "garage.db"
+  ],
+  "lines": 553
  },
  "lint.py": {
   "funcs": [
@@ -801,7 +827,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 1017
+  "lines": 1061
  },
  "panel.py": {
   "funcs": [
@@ -981,6 +1007,7 @@
  },
  "racestrategy.py": {
   "funcs": [
+   "_plan_cost",
    "_prior",
    "best_one_stop",
    "best_two_stop",
@@ -989,6 +1016,7 @@
    "load_rates",
    "main",
    "predict",
+   "predict_next_stop",
    "read_start_compounds",
    "selftest",
    "stint_cost"
@@ -998,7 +1026,7 @@
    "ai_stops_%d.json",
    "stints.json"
   ],
-  "lines": 312
+  "lines": 347
  },
  "racingline.py": {
   "funcs": [
@@ -1208,20 +1236,43 @@
  },
  "stint_fit.py": {
   "funcs": [
-   "_clean",
-   "_fit",
+   "_choose",
+   "_cliff",
+   "_commit_sha",
+   "_confidence",
+   "_drop_outliers",
+   "_fit_linear",
+   "_fit_quadratic",
+   "_fuel_correct",
+   "_fuel_series",
+   "_holdout_err",
+   "_mean",
+   "_median",
+   "_norm_lap",
+   "_predict",
+   "_prepare",
+   "_r2",
+   "_segment",
    "_selftest",
-   "_stints",
+   "_solve3",
+   "_with_legacy",
+   "_write_db",
    "analyse",
-   "laps_from_db",
-   "laps_from_raw",
-   "main"
+   "compound_id_from_name",
+   "compound_label",
+   "fit_stint",
+   "main",
+   "read_laps",
+   "read_raw_files",
+   "visual_id_from_name",
+   "write_fits_json"
   ],
   "routes": [],
   "files": [
-   "garage.db"
+   "garage.db",
+   "json"
   ],
-  "lines": 344
+  "lines": 881
  },
  "sup.py": {
   "funcs": [
@@ -1353,6 +1404,20 @@
    "tts.lock"
   ],
   "lines": 69
+ },
+ "tyre_labels.py": {
+  "funcs": [
+   "_selftest",
+   "actual_id_of",
+   "actual_name",
+   "as_int_id",
+   "tyre_label",
+   "visual_color",
+   "visual_id_of"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 215
  },
  "udpcover.py": {
   "funcs": [
