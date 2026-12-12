@@ -1345,7 +1345,7 @@
  },
  "coach.py": {
   "doc": "策略决策：出事的那一刻，该做什么。",
-  "lines": 1071,
+  "lines": 1163,
   "funcs": [
    {
     "name": "is_dry",
@@ -1614,22 +1614,36 @@
     "private": false
    },
    {
+    "name": "traffic_after_pit",
+    "line": 835,
+    "args": 2,
+    "doc": "估算进站后的落点与会被谁堵。",
+    "private": false
+   },
+   {
     "name": "pit_call",
-    "line": 825,
+    "line": 883,
     "args": 2,
     "doc": "undercut / overcut 值不值得做。返回一句话或 None。",
     "private": false
    },
    {
+    "name": "pit_traffic",
+    "line": 948,
+    "args": 2,
+    "doc": "你问\"进站会不会被堵\"时回答：会落到谁后面、被堵多久。",
+    "private": false
+   },
+   {
     "name": "rival_strategy",
-    "line": 876,
+    "line": 968,
     "args": 4,
     "doc": "预测前车还要不要停 —— 就是虚拟工程师说的\"他会停一站/两站\"。",
     "private": false
    },
    {
     "name": "data_gap_note",
-    "line": 938,
+    "line": 1030,
     "args": 4,
     "doc": "算不出来的时候，**明确说算不出来、还要等什么**。",
     "private": false
@@ -5965,7 +5979,7 @@
  },
  "voice.py": {
   "doc": "F1 25 语音助手 —— 比赛中说一句，它念出回答",
-  "lines": 1025,
+  "lines": 1035,
   "funcs": [
    {
     "name": "parse_hotkey",
@@ -6039,42 +6053,42 @@
    },
    {
     "name": "relay_to_ai",
-    "line": 738,
+    "line": 748,
     "args": 2,
     "doc": "本地答不了 -> 把问题和当前遥测快照存下来，等 AI 回答。",
     "private": false
    },
    {
     "name": "one_turn",
-    "line": 757,
+    "line": 767,
     "args": 4,
     "doc": "",
     "private": false
    },
    {
     "name": "watch_ai_answer",
-    "line": 773,
+    "line": 783,
     "args": 2,
     "doc": "AI 把答案写进 AI_answer.txt，这里检测到变化就念出来。",
     "private": false
    },
    {
     "name": "main",
-    "line": 792,
+    "line": 802,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 992,
+    "line": 1002,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 1004,
+    "line": 1014,
     "args": 0,
     "doc": "",
     "private": true

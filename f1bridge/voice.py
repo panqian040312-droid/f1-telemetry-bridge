@@ -593,6 +593,16 @@ def build_answer(q):
             return (plan, True)
         return ("这一场游戏没给电量数据（不是 0 就是没读出来），等我把数值读出来再给你分配。", True)
 
+    # 进站交通 —— "进去会不会被堵 / 会不会掉位置"
+    if has("会不会被堵", "进站会不会", "掉位置", "会不会掉", "出来在谁后面"):
+        import coach as coach_mod
+        stt = {"carStatus": status, "session": sess, "gridLap": full.get("gridLap") or [],
+               "lapData": (scope.get("2") or {}).get("lapData") or {},
+               "rivalsEst": full.get("rivalsEst") or []}
+        ans = coach_mod.pit_traffic(stt, st)
+        if ans:
+            return (ans, True)
+
     # 进攻 / 防守 —— 用户明确说过：问攻防时才讲 ERS 怎么用
     if has("进攻", "攻击", "防守", "守住", "怎么防", "防他", "能不能超"):
         import coach as coach_mod

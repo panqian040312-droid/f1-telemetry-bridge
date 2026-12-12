@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-12 16:25　文件 79 个　函数 641 个
+生成时间：2026-12-12 16:29　文件 79 个　函数 643 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -26,7 +26,7 @@
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
 | `check-apikey.py` | 93 | 检查 apikey.txt 格式对不对 —— 只看格式，不显示内容 | — | — |
 | `check-index.py` | 173 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
-| `coach.py` | 1071 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
+| `coach.py` | 1163 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
 | `codemap.py` | 645 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
 | `context.py` | 470 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py |
 | `corners.py` | 250 | 把一圈切成弯：每个弯的弯心、刹车点、刹车距离、挡位、进出弯速度。 | — | — |
@@ -86,7 +86,7 @@
 | `ttslock.py` | 69 | 同一个喇叭，两套程序都想说话——得排队。 | — | bridge.py, voice.py |
 | `udpcover.py` | 229 | UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。 | — | — |
 | `verify_ers.py` | 14 | 兼容入口。**口径与实现全部收在 `ers.py`**，这里只做转发，不再重复解析。 | ers | — |
-| `voice.py` | 1025 | F1 25 语音助手 —— 比赛中说一句，它念出回答 | atomicio, coach, healthcheck, speech, ttslock | listen.py |
+| `voice.py` | 1035 | F1 25 语音助手 —— 比赛中说一句，它念出回答 | atomicio, coach, healthcheck, speech, ttslock | listen.py |
 | `wheel.py` | 236 | 直接读方向盘/手柄上的物理按键，不需要 JoyToKey 之类的映射软件。 | — | healthcheck.py, listen.py |
 
 ## 二、对外接口
@@ -492,9 +492,11 @@
 - `yellow_flag()` L738 — 黄旗该怎么报 —— 关键是"你在不在黄旗区里"，不是报一个玩家看不懂的赛段编号。
 - `chase_warning()` L773 — trend：每圈追近多少秒（正数 = 在追近）。
 - `find_rival()` L803 — 按名次找"紧挨着前面那台车"，返回 (他的圈数据, 他的轮胎)。
-- `pit_call()` L825 — undercut / overcut 值不值得做。返回一句话或 None。
-- `rival_strategy()` L876 — 预测前车还要不要停 —— 就是虚拟工程师说的"他会停一站/两站"。
-- `data_gap_note()` L938 — 算不出来的时候，**明确说算不出来、还要等什么**。
+- `traffic_after_pit()` L835 — 估算进站后的落点与会被谁堵。
+- `pit_call()` L883 — undercut / overcut 值不值得做。返回一句话或 None。
+- `pit_traffic()` L948 — 你问"进站会不会被堵"时回答：会落到谁后面、被堵多久。
+- `rival_strategy()` L968 — 预测前车还要不要停 —— 就是虚拟工程师说的"他会停一站/两站"。
+- `data_gap_note()` L1030 — 算不出来的时候，**明确说算不出来、还要等什么**。
 
 ### `codemap.py`
 
@@ -1044,10 +1046,10 @@
 - `sec()` L473
 - `is_check_phrase()` L479 — 是不是"做一次联通检查"的口令。
 - `build_answer()` L504 — 返回 (回答文本, 是否答得了)。答不了就交给 AI。
-- `relay_to_ai()` L738 — 本地答不了 -> 把问题和当前遥测快照存下来，等 AI 回答。
-- `one_turn()` L757
-- `watch_ai_answer()` L773 — AI 把答案写进 AI_answer.txt，这里检测到变化就念出来。
-- `main()` L792
+- `relay_to_ai()` L748 — 本地答不了 -> 把问题和当前遥测快照存下来，等 AI 回答。
+- `one_turn()` L767
+- `watch_ai_answer()` L783 — AI 把答案写进 AI_answer.txt，这里检测到变化就念出来。
+- `main()` L802
 
 ### `wheel.py`
 

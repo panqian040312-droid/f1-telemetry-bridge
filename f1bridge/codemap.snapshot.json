@@ -349,6 +349,7 @@
    "lap_note",
    "penalty_plan",
    "pit_call",
+   "pit_traffic",
    "plan_blocks_pit",
    "rain_eta",
    "rain_start",
@@ -358,13 +359,14 @@
    "safety_car",
    "session_kind",
    "temps",
+   "traffic_after_pit",
    "tyre_critical",
    "tyre_integrity",
    "yellow_flag"
   ],
   "routes": [],
   "files": [],
-  "lines": 1071
+  "lines": 1163
  },
  "codemap.py": {
   "funcs": [
@@ -1385,7 +1387,7 @@
    "_phrases.json",
    "转接文件   AI_question.json / AI_answer.txt"
   ],
-  "lines": 1025
+  "lines": 1035
  },
  "wheel.py": {
   "funcs": [

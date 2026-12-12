@@ -822,6 +822,64 @@ def find_rival(st, strat):
     return rival, tyre
 
 
+# ---------------------------------------------------------------- 出站交通
+#
+# undercut/overcut 只算"两圈赚多少秒"是不够的：赚 2 秒，但出站落在慢车后面
+# 被堵 3 圈，等于白进。真实工程师进站前必看三件事：
+#   ① 出站会落到谁后面（后车在我进站的 20 秒里会不会超过去）
+#   ② 那个人是不是还在用旧胎（旧胎 → 我能咬住；新胎 → 我出站就被拉开）
+#   ③ 后面还有几台车会一起掉到我前面（连环堵）
+PIT_LOSS_S = 22.0        # 进站净损失（通道 + 限速 + 停站），拉斯维加斯实测 ~21–23 s
+
+
+def traffic_after_pit(st, loss_s=PIT_LOSS_S):
+    """估算进站后的落点与会被谁堵。
+
+    单纯的"gap < loss 就掉位置"不成立：**同圈也进站的车同样损失 20 秒**，
+    他不会从我前面过去。真正会过去的是"还在场上跑、且这套胎还能撑"的车。
+    所以逐个判断：后车如果 3 圈内就要进站 → 不算；还能跑 >3 圈 → 算他会过去。
+
+    rivalsEst 里没有对手数据时，退化成"全部算会过去"（保守）。
+    """
+    gl = st.get("gridLap") or []
+    me = (st.get("lapData") or {}).get("position")
+    if not gl or not me:
+        return None
+    mine = next((g for g in gl if g.get("position") == me), None)
+    if not mine:
+        return None
+    my_lead = mine.get("leaderMs")
+    if my_lead is None:
+        return None
+
+    # 对手"I 还能跑几圈"（来自 TyreSets 的 lifeSpan，或圈速推算）
+    est = {e.get("position"): e for e in (st.get("rivalsEst") or [])
+           if e.get("position")}
+    behind, staying = [], []
+    for g in gl:
+        lm, pos = g.get("leaderMs"), g.get("position")
+        if lm is None or pos is None or pos <= me:
+            continue
+        gap = (lm - my_lead) / 1000.0
+        if gap < 0 or gap > loss_s:
+            continue
+        e = est.get(pos) or {}
+        life = e.get("lapsLeftGuess")
+        # 3 圈内要进站的车 → 他也在丢 20 秒，不会超我
+        if life is not None and life <= 3:
+            continue
+        behind.append((gap, pos, life))
+    if not behind:
+        return {"gapBehind": None, "dropped": 0, "margin": None, "blocked": False}
+    behind.sort()
+    gap_b, pos_b, life_b = behind[0]
+    # 出站时他领先我多少：我损失 loss_s，他这段时间继续跑
+    margin = loss_s - gap_b
+    return {"gapBehind": round(gap_b, 1), "dropped": len(behind),
+            "margin": round(margin, 1), "blocked": margin < 1.5,
+            "nearestPos": pos_b, "nearestLife": life_b}
+
+
 def pit_call(st, strat):
     """undercut / overcut 值不值得做。返回一句话或 None。
 
@@ -864,13 +922,47 @@ def pit_call(st, strat):
         return None                        # 他的胎比我们还新，undercut 没意义
 
     gain = FRESH_GAIN_PER_LAP * 2          # 出站后两圈的收益
+    tr = traffic_after_pit(st) or {}
+    blocked = tr.get("blocked")
+    behind_txt = ""
+    if tr.get("dropped"):
+        behind_txt = "，但会掉到 %d 台车后面（最近 %.1f 秒）" % (
+            tr["dropped"], tr.get("gapBehind") or 0)
+
+    # 出站就贴人鼻子 → 赚的时间全被脏空气吃掉，不进
+    if blocked and gap <= gain:
+        return call("Undercut is marginal",
+                    "离他 %.1f 秒能赚 %.1f 秒，但出站会贴在第 %s 名后面 %.1f 秒，"
+                    "脏空气吃掉收益 —— 这圈别进，等干净窗口。"
+                    % (gap, gain, tr.get("nearestPos"), tr.get("margin") or 0))
     if gap <= gain:
-        return call("Undercut, undercut", "离他 %.1f 秒。进，两圈赚 %.1f 秒。"
-                    % (gap, gain))
+        return call("Undercut, undercut", "离他 %.1f 秒。进，两圈赚 %.1f 秒%s。"
+                    % (gap, gain, behind_txt))
     if gap <= 3.5:
-        return call("Undercut is marginal", "离他 %.1f 秒，只赚 %.1f 秒。赌就进。"
-                    % (gap, gain))
+        return call("Undercut is marginal",
+                    "离他 %.1f 秒，只赚 %.1f 秒%s。赌就进。"
+                    % (gap, gain, behind_txt))
     return None
+
+
+def pit_traffic(st, strat):
+    """你问"进站会不会被堵"时回答：会落到谁后面、被堵多久。"""
+    tr = traffic_after_pit(st)
+    if not tr:
+        return None
+    if not tr.get("dropped"):
+        return ("出站空着：后面最近的也差 %.1f 秒，进站不会掉位置。"
+                % (tr.get("gapBehind") or 0) if tr.get("gapBehind") else "出站空着，不会掉位置。")
+    if tr["blocked"]:
+        life = tr.get("nearestLife")
+        who = ("他那套胎只剩 %s 圈，出站就贴着一台慢车，脏空气会把新胎优势吃掉一半"
+               % life) if life is not None and life <= 4 else \
+              ("出站就贴着他，脏空气会把新胎优势吃掉一半")
+        return ("会掉到第 %s 名后面 %.1f 秒 —— %s，建议等窗口。"
+                % (tr.get("nearestPos"), tr.get("margin") or 0, who))
+    return ("会掉到第 %s 名后面 %.1f 秒，总共 %d 台车从我前面过去，"
+            "但距离还算干净，能接受。"
+            % (tr.get("nearestPos"), tr.get("margin") or 0, tr["dropped"]))
 
 
 def rival_strategy(st, strat, history=None, wear_hist=None):
