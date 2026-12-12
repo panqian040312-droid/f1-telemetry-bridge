@@ -15,11 +15,19 @@ F1 25 给 AI 车的 `m_actualTyreCompound` 基本恒为 0，SessionHistory 里�
      这是排除法，不是猜。
   3. **还要不要再停一次**：laps_used + 剩余圈数 vs 该配方的寿命。
 
+标的从哪来（第二轮改）
+----------------------
+寿命与掉速**先问 `tyre_model`**：只要游戏 TyreSets 给了实际 C 号、且这条赛道有
+`fits/*.json` 标定，就用拟合出来的参数（`degradeSource="model"`）。
+拿不到标定（没有 C 号、或这条赛道没拟合过）才退回下面两张固定表，
+并在结果里打 `estimated=True` + `estimateNote` —— 不许让调用方以为那是实测值。
+
 置信度一律标出来：`推算`（不是读出）。样本 <3 圈、或圈速本身在抖，就给"低"。
 
 用法
     python rivals.py --selftest
     python rivals.py --raw raw/xxx.bin        # 赛后：整场逐车推算
+    python rivals.py --raw raw/xxx.bin --track 31
 """
 import struct
 
@@ -28,10 +36,18 @@ try:
 except Exception:          # 单独跑 rivals.py 时也能用
     manualtyre = None
 
+try:
+    import tyre_model
+except Exception:          # 标定接口缺失时整体退回固定常数（不炸实时链路）
+    tyre_model = None
+
+# ⚠️ 下面两张表是**兜底常数**，不是数据。有标定就必须走 tyre_model。
 # 实测寿命（拉斯维加斯 15°C，来自 stints.json 与正赛回归）：
 # 到 75% 磨损的圈数、以及该配方每圈掉速（秒）
 LIFE_75_LAPS = {"软": 12, "黄": 19, "白": 25}
 DEGR_S_PER_LAP = {"软": 0.45, "黄": 0.30, "白": 0.05}
+# 兜底用哪一条"未知配方"的默认值：黄胎
+FALLBACK_COMPOUND = "黄"
 PIT_JUMP_MS = 15000          # 逐帧：比上一圈多 15 s → 判进站圈
 HIST_PIT_MS = 22000          # 历史包没有 pitStatus，只能靠"异常长的一圈"，
                              # 阈值要更严：18–20 s 的慢圈常是打滑/出赛道，不是进站
@@ -39,6 +55,33 @@ HIST_PIT_MS = 22000          # 历史包没有 pitStatus，只能靠"异常长�
 # 于是所有车看起来都在"变快"，配方判据全错（2026-12-11 首版实测：全部 -1.2 s/圈）。
 FUEL_S_PER_KG = 0.03
 FUEL_KG_PER_LAP = 1.94
+# 允许从正在跑的 bridge 里只读当前赛道 id（bridge 里构造 RivalTracker 时没传赛道，
+# 改不了它，所以这里只读 STATE；拿不到就 None，走固定常数兜底）。
+LIVE_TRACK_FALLBACK = True
+
+
+def _live_track_id():
+    """只读 bridge 的当前场次赛道 id；单独跑 rivals.py / 没导入 bridge 时返回 None。"""
+    if not LIVE_TRACK_FALLBACK:
+        return None
+    try:
+        import sys
+        br = sys.modules.get("bridge")
+        if br is None:
+            return None
+        scope = (getattr(br, "STATE", None) or {}).get("scope") or {}
+        sess = dict(scope.get("1") or {})
+        return sess.get("trackId")
+    except Exception:          # STATE 结构变了也不许影响推算
+        return None
+
+
+def _life_of(model):
+    """模型算不出寿命（样本覆盖不够时它就是 None）就不硬凑，交给兜底常数。"""
+    try:
+        return tyre_model.life_laps(model) if model is not None else None
+    except Exception:          # 标定文件异常不许打断推算
+        return None
 
 
 def _median(xs):
@@ -52,9 +95,38 @@ def _median(xs):
 class RivalTracker(object):
     """按车跟踪：每圈圈速、进站次数、当前这套胎的起点。"""
 
-    def __init__(self, max_laps=30):
+    def __init__(self, max_laps=30, track_id=None):
         self.cars = {}          # idx -> {"laps": [(lapno, ms)], "stops": [], "name": None}
         self.max_laps = max_laps
+        self.track_id = track_id   # 当前赛道；None = 未知（标定就不许用）
+
+    def set_track(self, track_id):
+        """场次包到了之后补一句赛道 id；只在换了场次时才有意义。"""
+        if track_id is not None:
+            self.track_id = track_id
+
+    def _track(self, track_id=None):
+        """explicit > set_track/构造参数 > bridge.STATE > None。"""
+        if track_id is not None:
+            return track_id
+        if self.track_id is not None:
+            return self.track_id
+        return _live_track_id()
+
+    def _model_for(self, compound, track_id=None):
+        """按**实际 C 号**取标定；颜色（软/黄/白）不参与，推不出 C 号就不取。"""
+        if tyre_model is None or not compound:
+            return None
+        tid = self._track(track_id)
+        if tid is None:
+            return None
+        try:
+            m = tyre_model.get_model(tid, compound)
+        except Exception:          # 标定文件坏了也不许打断推算
+            return None
+        if not m or not m.get("available") or m.get("kind") in (None, "none"):
+            return None
+        return m
 
     def set_name(self, idx, name):
         c = self.cars.setdefault(idx, {"laps": [], "stops": [], "name": None})
@@ -157,7 +229,7 @@ class RivalTracker(object):
         c["stops"].sort()
 
     # ---- 推算 ----------------------------------------------------
-    def estimate(self, idx, current_lap, total_laps, uid=None):
+    def estimate(self, idx, current_lap, total_laps, uid=None, track_id=None):
         c = self.cars.get(idx)
         if not c or len(c["laps"]) < 3:
             return None
@@ -215,12 +287,47 @@ class RivalTracker(object):
                 conf = "手动"
                 why = "你第 %d 圈报的（%d 圈前）" % (man.get("lap") or 0, man.get("ageLaps") or 0)
 
+        # 标定优先：只有 TyreSets 给了实际 C 号（新换的胎）才知道物理配方。
+        # 颜色推不出 C 号 —— 圈速排除法只给颜色，所以那条路径永远走兜底常数。
+        model = self._model_for(ts["compound"], track_id) if ts_fresh else None
+        degrade = None
+        if model is not None:
+            degrade = tyre_model.degrade_per_lap(model, used)
+        degrade_source = "model" if degrade is not None else "const"
+        if degrade is None:
+            degrade = DEGR_S_PER_LAP.get(comp, DEGR_S_PER_LAP[FALLBACK_COMPOUND])
+
         if ts_fresh and ts.get("lifeSpan") is not None:
             left = max(0, int(ts["lifeSpan"]))
+            life_source = "game"
         else:
-            life = LIFE_75_LAPS.get(comp, 19)
-            left = max(0, life - used)
+            life = None
+            life_rel = _life_of(model)
+            if life_rel:
+                life = life_rel
+                left = max(0, int(round(life - used)))
+                life_source = "model"
+            else:
+                left = max(0, LIFE_75_LAPS.get(comp, LIFE_75_LAPS[FALLBACK_COMPOUND]) - used)
+                life_source = "const"
         remain = max(0, (total_laps or 0) - (current_lap or 0))
+        # estimated：这条结果里有没有用到固定常数或旧标定（都不是本轮实测/拟合）。
+        # 调用方看到 True 就该把"还剩几圈 / 掉速"当参考值，不是结论。
+        estimated = "const" in (degrade_source, life_source) \
+            or bool(model is not None and model.get("legacy"))
+        note = []
+        if degrade_source == "const":
+            note.append("掉速用固定常数 %.2f s/圈（%s）" % (degrade, comp))
+        elif model is not None and model.get("legacy"):
+            note.append("掉速取 stints.json 旧标定 %.3f s/圈（非本轮拟合）" % degrade)
+        else:
+            note.append("掉速取标定 %s" % (model.get("modelVersion") if model else "?"))
+        if life_source == "const":
+            note.append("寿命用固定常数 %s 圈（%s）"
+                        % (LIFE_75_LAPS.get(comp, LIFE_75_LAPS[FALLBACK_COMPOUND]), comp))
+        elif life_source == "model":
+            note.append("寿命取%s %.1f 圈"
+                        % ("旧标定" if model.get("legacy") else "标定", life_rel))
         return {
             "carIdx": idx, "name": c["name"] or ("车 %d" % idx),
             "position": c.get("pos"),
@@ -231,12 +338,21 @@ class RivalTracker(object):
             "lapsLeftGuess": left, "lapsRemaining": remain,
             "needsAnotherStop": left < remain,
             "lastStopLap": last_stop or None,
+            # ---- 第二轮新增：标定 vs 兜底可追溯 ----
+            "estimated": estimated,
+            "estimateNote": "；".join(note),
+            "degradeSPerLap": round(degrade, 4),
+            "degradeSource": degrade_source,
+            "lifeSource": life_source,
+            "modelVersion": (model.get("modelVersion") if model else None),
+            "modelConfidence": (model.get("confidence") if model else None),
+            "modelAnomaly": (model.get("anomaly") if model else None),
         }
 
-    def estimate_all(self, current_lap, total_laps, uid=None):
+    def estimate_all(self, current_lap, total_laps, uid=None, track_id=None):
         out = []
         for idx in sorted(self.cars):
-            e = self.estimate(idx, current_lap, total_laps, uid)
+            e = self.estimate(idx, current_lap, total_laps, uid, track_id)
             if e:
                 out.append(e)
         return out
@@ -325,9 +441,72 @@ def _selftest():
     e = tr.estimate(3, 10, 25)
     check("软胎 10 圈、剩 15 圈 → 还要再停", e and e["needsAnotherStop"] is True, str(e))
 
+    _selftest_models(check, frames)
+
     print("\n结果：%d 通过，%d 失败" % (ok, bad))
     return 0 if bad == 0 else 1
 
+
+def _selftest_models(check, _frames):
+    """第二轮：标定优先、常数兜底必须打 estimated。
+
+    用临时目录造一份"假 fits"，证明有标定时走模型、没有时说清楚是估算。
+    不碰正式 fits/，也不读正式 stints.json。
+    """
+    if tyre_model is None:
+        return
+    import json
+    import os
+    import shutil
+    import tempfile
+    tmp_root = tempfile.mkdtemp(prefix="rivals_selftest_")
+    tmp_fits = os.path.join(tmp_root, "fits")
+    os.makedirs(tmp_fits)
+    fake = {"trackId": 7, "modelVersion": "stint-fit.v2", "fits": [{
+        "modelVersion": "stint-fit.v2", "trackId": 7, "compoundId": 18,
+        "compoundName": "C3", "confidence": "mid", "nLaps": 30,
+        "ageRange": [0, 40], "chosen": "linear",
+        "linear": {"a": 80.0, "b": 0.5},
+        "quadratic": {"alpha": 0.2, "beta": 0.01, "c": 80.0},
+        "cliff": {"wearPctPerLap": 2.0},
+        "source": "fake", "commit": "test", "computedAt": "2026-12-12 00:00:00",
+    }]}
+    with open(os.path.join(tmp_fits, "v2_7_test.json"), "w", encoding="utf-8") as f:
+        json.dump(fake, f, ensure_ascii=False)
+    old_dir = tyre_model.FITS_DIR
+    tyre_model.FITS_DIR = tmp_fits
+    try:
+        tr = RivalTracker(track_id=7)
+        for f in _frames([97500 + 100 * i for i in range(6)]):
+            tr.ingest(f)
+        tr.ingest_tyresets({"carIdx": 3, "sets": [
+            {"fitted": True, "actual": "C3", "visual": "白", "wear": 12,
+             "lifeSpanLaps": None, "usableLifeLaps": 20}]}, current_lap=6)
+        e = tr.estimate(3, 6, 25)
+        check("有标定 → 掉速取模型（0.5 s/圈）",
+              e and e["degradeSource"] == "model" and abs(e["degradeSPerLap"] - 0.5) < 1e-9,
+              str(e and (e["degradeSource"], e["degradeSPerLap"])))
+        check("有标定 → 不再标 estimated", e and e["estimated"] is False, str(e and e["estimated"]))
+        check("有标定 → 寿命取模型（75/2.0 = 37.5 圈）",
+              e and e["lifeSource"] == "model" and e["lapsLeftGuess"] == 32,
+              str(e and (e["lifeSource"], e["lapsLeftGuess"])))
+
+        tr2 = RivalTracker(track_id=99)      # 没有标定的赛道
+        for f in _frames([97500 + 100 * i for i in range(6)]):
+            tr2.ingest(f)
+        tr2.ingest_tyresets({"carIdx": 3, "sets": [
+            {"fitted": True, "actual": "C3", "visual": "白", "wear": 12,
+             "lifeSpanLaps": None}]}, current_lap=6)
+        e2 = tr2.estimate(3, 6, 25)
+        check("没标定 → 用常数且 estimated=True",
+              e2 and e2["estimated"] is True and e2["degradeSource"] == "const",
+              str(e2 and (e2["estimated"], e2["degradeSource"])))
+        e3 = tr2.estimate(3, 6, 25, None, 7)   # 显式传赛道 → 又能用标定
+        check("显式传 track_id 能覆盖实例默认值",
+              e3 and e3["degradeSource"] == "model", str(e3 and e3["degradeSource"]))
+    finally:
+        tyre_model.FITS_DIR = old_dir
+        shutil.rmtree(tmp_root, ignore_errors=True)
 
 def _run_raw(path):
     import os
@@ -335,12 +514,15 @@ def _run_raw(path):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import packets as pk
     HDR = struct.Struct("<dH")
-    tr = RivalTracker()
     names = {}
     cur, tot = 0, 0
     stop_at = 0
     if "--at-lap" in sys.argv:
         stop_at = int(sys.argv[sys.argv.index("--at-lap") + 1])
+    # 赛道 id：优先命令行，其次场次包（包 1 里有 trackId），都没有就不许用标定
+    track = int(sys.argv[sys.argv.index("--track") + 1]) \
+        if "--track" in sys.argv else None
+    tr = RivalTracker(track_id=track)
     with open(path, "rb") as f:
         while True:
             h = f.read(10)
@@ -364,6 +546,7 @@ def _run_raw(path):
             elif len(data) > 6 and data[6] == 1:
                 s = pk.parse_session(data)
                 tot = s.get("totalLaps") or tot
+                tr.set_track(s.get("trackId"))
             elif len(data) > 6 and data[6] == 4:
                 part = pk.parse_participants(data) or {}
                 for d in (part.get("drivers") or []):
@@ -376,14 +559,19 @@ def _run_raw(path):
     if not rows:
         print("对手数据不足")
         return 1
+    print("赛道 %s（标定：%s）" % (tr.track_id or "未知", "可用" if tr.track_id else "无，走固定常数"))
     print("%-3s %-16s %-4s %-4s %-8s %-6s %-10s %s" % (
         "名次", "车手", "胎龄", "停站", "掉速", "推算", "还剩", "结论"))
     for r in sorted(rows, key=lambda x: (x.get("position") or 99, x["carIdx"])):
-        print("%-3s %-16s %-4d %-4d %-8.3f %-6s %-10s %s" % (
+        print("%-3s %-16s %-4d %-4d %-8.3f %-6s %-10s %s%s" % (
             r.get("position") or "-", (r["name"] or "")[:16], r["lapsUsed"], r["stops"],
             r["paceLossSPerLap"], r["compoundGuess"] + "(" + r["confidence"] + ")",
             "%d/%d" % (r["lapsLeftGuess"], r["lapsRemaining"]),
-            "还要再停" if r["needsAnotherStop"] else "撑得完"))
+            "还要再停" if r["needsAnotherStop"] else "撑得完",
+            "  [估算]" if r.get("estimated") else ""))
+    for r in rows:
+        if r.get("estimateNote"):
+            print("  · 车 %-2s %s" % (r["carIdx"], r["estimateNote"]))
     return 0
 
 
