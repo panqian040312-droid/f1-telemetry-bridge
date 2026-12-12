@@ -30,6 +30,18 @@
 """
 import time
 
+import tyre_labels
+
+
+# 薄包装：to_record() 里直接用，省得每圈重复查表对象
+def _actual_name(cid):
+    return tyre_labels.actual_name(cid)
+
+
+def _visual_color(vid):
+    return tyre_labels.visual_color(vid)
+
+
 # ---------------------------------------------------------------- 字段时效
 UNSEEN = "unseen"                  # 还没收到
 VALID = "valid"
@@ -43,6 +55,7 @@ DEFAULT_LAG_MS = {
     # 60 Hz 下 CarStatus 每帧（16.7 ms）；旧 raw 有 30 Hz 的（33.3 ms），
     # 阈值取 4 帧 = 70 ms，两种采样率都够用，又不至于把"断流"放过去。
     "compound": 70.0,
+    "compound_visual": 70.0,   # 和 compound 同一个包（CarStatus），时效必须一致
     "tyre_age": 70.0,
     "fuel": 70.0,
     "ers_mj": 70.0,
@@ -63,7 +76,7 @@ DEFAULT_LAG_MS = {
 # 超过这个量就认定样本属于下一圈，整条字段作废（返回 None + future），
 # 绝不用它冒充本圈值。取值是"该字段的一个发送周期"：
 FUTURE_TOL_MS = {
-    "compound": 35.0, "tyre_age": 35.0, "fuel": 35.0,
+    "compound": 35.0, "compound_visual": 35.0, "tyre_age": 35.0, "fuel": 35.0,
     "ers_mj": 35.0, "ers_at_line": 35.0, "position": 35.0,
     "wear": 150.0, "tread": 150.0, "brake_temp": 150.0,
     "track_temp": 500.0, "air_temp": 500.0, "weather": 500.0,
@@ -172,7 +185,8 @@ class LapContext(object):
         self.end_frame = None
 
         # 圈首基准（决定"这圈用的是哪套胎、从哪里出发"）
-        self.compound_at_start = None
+        self.compound_at_start = None          # 实际配方 id（16/17/18…，C 号）
+        self.compound_visual_at_start = None   # 视觉配方 id（16/17/18/7/8），只管颜色
         self.tyre_age_at_start = None
         self.fuel_at_start = None
 
@@ -231,7 +245,14 @@ class LapContext(object):
             "sector3Ms": (self.lap_ms - self.s1 - self.s2
                           if self.lap_ms and self.s1 and self.s2
                           and self.lap_ms > self.s1 + self.s2 else None),
+            # 配方台账：`compound` 只放**实际**配方 id（C 号），视觉 id 单独一列。
+            # 以前这里装的是视觉配方 → 落库后和老的 "C3" 混在一起，颜色被当成配方用。
             "compound": self.compound_at_start,
+            "compoundId": self.compound_at_start,
+            "compoundVisual": self.compound_visual_at_start,
+            "compoundName": _actual_name(self.compound_at_start),
+            "visualColor": _visual_color(self.compound_visual_at_start),
+            "compoundUnknown": self.compound_at_start is None,
             "tyreAgeLaps": self.tyre_age_at_start,
             "fuelAtStartKg": self.fuel_at_start,
             "fuelInTankKg": self.fuel_at_end,
@@ -315,9 +336,11 @@ class LapTracker(object):
         ctx = LapContext(n, st, fid, self.uid)
         b = boundary if boundary is not None else st
         comp, cv, cl = self.ledger.get("compound", boundary_ms=b)
+        vis, _, _ = self.ledger.get("compound_visual", boundary_ms=b)
         age, av, al = self.ledger.get("tyre_age", boundary_ms=b)
         fuel, fv, fl = self.ledger.get("fuel", boundary_ms=b)
         ctx.compound_at_start = comp
+        ctx.compound_visual_at_start = vis
         ctx.tyre_age_at_start = age
         # 胎龄的一格滞后：跨线瞬间 CarStatus 常常还是上一圈的读数，于是相邻两圈
         # 记成同一个胎龄（正赛实测 2,2 / 10,10），分段拟合会被切碎。
@@ -353,6 +376,10 @@ class LapTracker(object):
             if ok == VALID:
                 ctx.compound_at_start = v
                 ctx.notes.append("配方取自本圈首个有效样本")
+        if ctx.compound_visual_at_start is None:
+            v, ok, _ = self.ledger.get("compound_visual", boundary_ms=st)
+            if ok == VALID:
+                ctx.compound_visual_at_start = v
         if ctx.tyre_age_at_start is None:
             v, ok, _ = self.ledger.get("tyre_age", boundary_ms=st)
             if ok == VALID:
@@ -533,8 +560,18 @@ class LapTracker(object):
 
         elif pid == 7:
             s = parsed.get("carStatus") or {}
-            self.ledger.put("compound", s.get("visualTyreCompound")
-                            or s.get("actualTyreCompound"), st, fid)
+            # 🔴 2026-12-12：这里以前存的是 `visualTyreCompound`（视觉名"中/硬"），
+            #    于是圈记录的 `compound` 是**颜色**而不是配方 —— 落库后与老的 "C3"
+            #    混在一起，拟合分组被染色。现在 `compound` 只取实际配方 id，
+            #    视觉 id 另记 `compound_visual`（只给展示用，永不参与拟合分组）。
+            _act = tyre_labels.actual_id_of(s.get("actualTyreCompoundId"))
+            if _act is None:
+                _act = tyre_labels.actual_id_of(s.get("actualTyreCompound"))
+            self.ledger.put("compound", _act, st, fid)
+            _vis = tyre_labels.visual_id_of(s.get("visualTyreCompoundId"))
+            if _vis is None:
+                _vis = tyre_labels.visual_id_of(s.get("visualTyreCompound"))
+            self.ledger.put("compound_visual", _vis, st, fid)
             self.ledger.put("tyre_age", s.get("tyresAgeLaps"), st, fid)
             self.ledger.put("fuel", s.get("fuelInTankKg"), st, fid)
             self.ledger.put("ers_at_line", s.get("ersStorePercent"), st, fid)
@@ -702,7 +739,8 @@ def _synth_frame(t, n, lap_ms=None, **kw):
         fid = int(ts * 60)
         if 7 not in skip:
             out.append(_synth_pkt(7, ts, fid,
-                           carStatus={"visualTyreCompound": 16,
+                           carStatus={"actualTyreCompoundId": 16,
+                                      "visualTyreCompound": 16,
                                       "tyresAgeLaps": max(n - 1, 0),
                                       "fuelInTankKg": 50.0 - n - k * 0.01,
                                       "ersStorePercent": 60,
