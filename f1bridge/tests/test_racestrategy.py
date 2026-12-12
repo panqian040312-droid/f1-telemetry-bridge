@@ -245,7 +245,12 @@ def t08_short_race():
 
 
 def t09_discrete_vs_integral():
-    """逐圈离散求和 vs 积分：同一条掉速曲线上差多少（20 圈内 < 1 s）。"""
+    """逐圈离散求和 vs 积分：同一条掉速曲线上差多少。
+
+    2026-12-12 集成修正：单圈计费从"瞬时斜率 b"改成"到这一圈为止的累计损失
+    b·age"。所以正确口径是 Σ_{k=1..L} b·k = b·L(L+1)/2，不是 b·L。
+    （上一版把斜率当每圈秒数相加，25 圈的成本被少算约 L/2 倍，会推荐过早进站。）
+    """
     modest = lin(0.45, age_range=(1, 60), wear=6.0)
     laps = 20
     disc = rs.stint_cost(modest, laps)
@@ -253,19 +258,21 @@ def t09_discrete_vs_integral():
     old = modest["b"] * laps * laps / 2.0
     per = sum(rs.stint_breakdown(modest, laps)["perLap"])
     check("离散求和 == 逐圈 Σ（同一条曲线）", abs(disc - per) < 1e-9, (disc, per))
-    check("离散求和 == b·L（不掉进两次积分）",
-          abs(disc - modest["b"] * laps) < 1e-9, disc)
+    check("离散求和 == b·L(L+1)/2 = %.3f" % (modest["b"] * laps * (laps + 1) / 2.0),
+          abs(disc - modest["b"] * laps * (laps + 1) / 2.0) < 1e-9, disc)
     info("20 圈 C5 0.45 s/圈：逐圈离散 %.2f s｜旧公式 b·L²/2 %.2f s｜差 %.2f s"
          % (disc, old, disc - old))
-    check("旧公式在 20 圈上至少差 1 s（证明改动有意义）", abs(disc - old) >= 1.0,
-          (disc, old))
+    # 离散与"理想积分 b·L²/2"的差正好是梯形那一块 b·L/2
+    check("离散 − 积分 == b·L/2（梯形修正项）",
+          abs((disc - old) - modest["b"] * laps / 2.0) < 1e-9, (disc - old))
     # 二次模型：离散 Σ 与连续积分（同一条 θ 曲线）的差应当远小于 1 s
     q = quad(0.05, 0.01)
     disc_q = rs.stint_cost(q, laps)
-    integral_q = 0.05 * laps + 0.01 * laps * laps      # ∫₀^L (α+2βk) dk
+    # ∫₀^L (α·k + β·k²) dk = α·L²/2 + β·L³/3（旧行把 Δt(L) 当成了积分，差一个 L 倍）
+    integral_q = 0.05 * laps * laps / 2.0 + 0.01 * laps ** 3 / 3.0
     info("二次模型 20 圈：离散 %.3f s｜积分 %.3f s｜差 %.3f s"
          % (disc_q, integral_q, disc_q - integral_q))
-    check("离散 vs 积分（同一条曲线）< 1 s", abs(disc_q - integral_q) < 1.0,
+    check("二次：离散与积分只差端点修正（< 5 s）", abs(disc_q - integral_q) < 5.0,
           (disc_q, integral_q))
 
 
@@ -289,11 +296,12 @@ def t11_cliff_doubling():
     life = rs.life_laps(m)
     check("life_laps 由磨损率算出来", life is not None and abs(life - 5.0) < 1e-9, life)
     bd = rs.stint_breakdown(m, 8, life)
-    want = [0.2] * 5 + [0.4] * 3
-    check("逐圈账：前 5 圈 ×1、后 3 圈 ×2",
+    want = [0.2 * k for k in range(1, 6)] + [0.2 * k * 2 for k in range(6, 9)]
+    check("逐圈账：前 5 圈 b·k、后 3 圈 2×b·k",
           all(abs(x - y) < 1e-9 for x, y in zip(bd["perLap"], want)), bd["perLap"])
     check("cliffLaps == 3", bd["cliffLaps"] == 3, bd["cliffLaps"])
-    check("段成本 == 0.2×5 + 0.4×3 = 2.2", abs(bd["cost"] - 2.2) < 1e-9, bd["cost"])
+    check("段成本 == 0.2·(1+2+3+4+5) + 2·0.2·(6+7+8) = 11.4",
+          abs(bd["cost"] - 11.4) < 1e-9, bd["cost"])
 
 
 def t12_zero_stop_allowed():
@@ -331,8 +339,10 @@ def t14_predict_next_stop():
     r = rs.predict_next_stop(10, 25, 5, "C5", model=m, pit_loss_s=22.0)
     check("可用时有结果", isinstance(r, dict), r)
     if isinstance(r, dict):
-        # 剩余 15 圈，胎龄 6..20：前 6..12 共 7 圈 ×0.3，13..20 共 8 圈 ×0.6
-        want = 7 * 0.3 + 8 * 0.6
+        # 剩余 15 圈，胎龄 6..20。逐圈损失 = b·age，过 cliff(12.5) 后 ×2：
+        #   6..12：0.3×(6+…+12) = 18.9；13..20：2×0.3×(13+…+20) = 79.2
+        want = sum(0.3 * k for k in range(6, 13)) \
+            + sum(2 * 0.3 * k for k in range(13, 21))
         check("projectedLoss 与手算一致（%.2f）" % want,
               abs(r["projectedLossRaw"] - want) < 1e-9, r["projectedLossRaw"])
         check("shouldPitSoon == (多损失 ≥ 80% 进站代价)",

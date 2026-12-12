@@ -237,10 +237,14 @@ def predict_loss(model, age_from, age_to):
     return _IMPL.predict_loss(model, age_from, age_to)
 
 
-def life_laps(model, cliff_wear_pct=CLIFF_WEAR_PCT):
-    """到 cliff（默认 75% 磨损）的圈数。拿不到就 None —— 不许拿旧常数兜。"""
+def life_laps(model, cliff_wear_pct=CLIFF_WEAR_PCT, strict=True):
+    """到 cliff（默认 75% 磨损）的圈数。拿不到就 None —— 不许拿旧常数兜。
+
+    `strict=False` 只给"零停门槛"用：那里另有"全程必须在标定胎龄内"的硬判据，
+    不需要再用 1.5 倍外推闸卡一次（两道闸叠在一起会把合法零停也杀掉）。
+    """
     try:
-        v = _IMPL.life_laps(model, cliff_wear_pct=cliff_wear_pct)
+        v = _IMPL.life_laps(model, cliff_wear_pct=cliff_wear_pct, strict=strict)
     except _MODEL_ERRORS:
         return None
     if v is None:
@@ -278,12 +282,41 @@ def _raw_slope(model, age):
     return None if v is None else float(v)
 
 
-def _lap_charge(model, age, life):
-    """单圈计费。返回 (charge, clamped, cliffed)；模型无值 → (None, False, False)。
+def _delta_t(model, age):
+    """Δ t(age) − Δ t(0)：到这一圈为止，**累计**比新胎慢多少秒。
 
-    charge = max(0, 斜率)，age > life 时再 × CLIFF_MULT。负值钳到 0 并打 clamped。
+    线性 Δt = a + b·age（a 是拟合基准，跨方案互相抵消，这里只用 b·age）；
+    二次 Δt = α·age + β·age²。取不到模型 → None。
+
+    🔴 2026-12-12 集成修正：上一版把 `degrade_per_lap()`（**瞬时斜率**，线性时就是
+    常数 b）当成"这一圈要付的秒数"来逐圈相加，于是 25 圈的成本被算成 b×25，
+    而真正的时间账是 Σ b·k = b·L(L+1)/2 —— 少了约 L/2 倍。后果很实际：0.45 s/圈
+    的红胎被算得"跑 25 圈只亏 11 秒"，于是推荐 6 圈就进站（真正的最优在 10–12 圈）。
+    单圈计费必须用 Δt(age)，不是斜率。
     """
-    d = _raw_slope(model, age)
+    if not isinstance(model, dict):
+        return None
+    kind = model.get("kind")
+    age = float(age)
+    b = _as_num(model.get("b"))
+    alpha = _as_num(model.get("alpha"))
+    beta = _as_num(model.get("beta"))
+    if kind == "quadratic" and alpha is not None and beta is not None:
+        return alpha * age + beta * age * age
+    if b is not None:
+        return b * age
+    if alpha is not None:                          # 二次但没有 kind
+        return alpha * age + (beta or 0.0) * age * age
+    d = _raw_slope(model, age)                     # 最后兜底：按斜率当常量
+    return None if d is None else d * age
+
+
+def _lap_charge(model, age, life):
+    """单圈计时损失。返回 (charge, clamped, cliffed)；模型无值 → (None, False, False)。
+
+    charge = max(0, Δt(age))，age > life 时再 × CLIFF_MULT。负值钳到 0 并打 clamped。
+    """
+    d = _delta_t(model, age)
     if d is None:
         return None, False, False
     clamped = d < 0
@@ -434,14 +467,62 @@ def _pick_compounds(start, available_compounds, models, notes):
 
 
 # ---------------------------------------------------------------- 主入口
+def _as_num(v):
+    """数字就返回 float，其它（含 bool/None/字符串）返回 None。"""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    return float(v)
+
+
+def comps_of(start, available_compounds, models):
+    """本场可用的配方列表（按软硬排序）。"""
+    return _pick_compounds(start, available_compounds, models, [])
+
+
+def _resolve_models(comps, start, track_id, models, conditions, fits_dir,
+                    assume_deg_s_per_lap):
+    """把每个配方解析成模型 dict。返回 (model_map, life_map, missing, stubbed, start_why)。
+
+    从 `plan_race` 里拆出来的（它原来 130 行，超过 lint 的 120 行闸）。
+    `models` 给了就走注入（测试用），否则调 `tyre_model.get_model`。
+    """
+    model_map, life_map, missing, stubbed = {}, {}, [], []
+    start_why = ""
+    assume = _as_num(assume_deg_s_per_lap)
+    for c in comps:
+        m = (models or {}).get(c) if models is not None else \
+            get_model(track_id, c, conditions=conditions, fits_dir=fits_dir)
+        ok, why = _model_ok(m)
+        if not ok:
+            missing.append(c)
+            if c == start:
+                start_why = why
+            continue
+        if assume and assume > 0 and (_as_num(m.get("b")) or 0) <= 0 \
+                and m.get("kind") == "linear":
+            m = dict(m)
+            m["b"] = assume
+            m["_assumed"] = True
+        model_map[c] = m
+        life_map[c] = life_laps(m)
+        if m.get("_stub"):
+            stubbed.append(c)
+    return model_map, life_map, missing, stubbed, start_why
+
+
 def plan_race(total_laps, start_compound, track_id, *, pit_loss_s=DEFAULT_PIT_LOSS_S,
               available_compounds=None, max_stops=MAX_STOPS, min_stint=MIN_STINT,
-              models=None, fits_dir=None, conditions=None):
+              models=None, fits_dir=None, conditions=None,
+              assume_deg_s_per_lap=None):
     """算这一场该怎么停：0..max_stops 每种停站次数的最优方案 + 窗口 + 边际站。
 
     `models` 是给测试用的注入口（{配方名: 模型 dict}），不走 IO；不给就调
     `get_model(track_id, 配方)`。整个函数除了取模型那一步，不碰文件、不读库。
     `available=False` 一律"拒绝出结果"，不套别的赛道、不套旧标定。
+
+    `assume_deg_s_per_lap`：当实测斜率 ≤0（被油量与赛道演化污染，见第一轮报告）时，
+    允许按给定正斜率再算一份对照方案，结果里 `assumedDegSPerLap` 会标出来。
+    这是"如果真实胎耗按经验值"的敏感性，**不是实测值**，不许当成预测。
     """
     notes = []
     try:
@@ -481,22 +562,10 @@ def plan_race(total_laps, start_compound, track_id, *, pit_loss_s=DEFAULT_PIT_LO
                             "非法配方名 %r：只认 %s（'软/中/硬'是视觉名，推不出物理配方）"
                             % (start_compound, "/".join(COMPOUND_ORDER)))
 
-    comps = _pick_compounds(start, available_compounds, models, notes)
-    model_map, life_map, missing, stubbed = {}, {}, [], []
-    start_why = ""
-    for c in comps:
-        m = (models or {}).get(c) if models is not None else \
-            get_model(track_id, c, conditions=conditions, fits_dir=fits_dir)
-        ok, why = _model_ok(m)
-        if not ok:
-            missing.append(c)
-            if c == start:
-                start_why = why
-            continue
-        model_map[c] = m
-        life_map[c] = life_laps(m)
-        if m.get("_stub"):
-            stubbed.append(c)
+    model_map, life_map, missing, stubbed, start_why = _resolve_models(
+        comps_of(start, available_compounds, models), start, track_id, models,
+        conditions, fits_dir, assume_deg_s_per_lap)
+    comps = comps_of(start, available_compounds, models)
 
     if start not in model_map:
         return _unavailable(track_id, total, start, pit_loss_s,
@@ -630,6 +699,8 @@ def _zero_stop_block(start, total, model_map, life_map, min_stint):
          是这轮最该防的那种"负退化变免费圈速"。
     """
     life = life_map.get(start)
+    if life is None:                 # 严格档判不出，退一步看"不算外推闸"的寿命
+        life = life_laps(model_map.get(start) or {}, strict=False)
     if total < min_stint:
         return "0 停的唯一段只有 %d 圈，短于 min_stint=%d" % (total, min_stint)
     if life is None:
@@ -875,13 +946,14 @@ def selftest():
     m = {"available": True, "kind": "linear", "b": 0.05, "a": 96.0,
          "modelVersion": "selftest", "ageRange": [0, 25], "_stub": True,
          "wearPctPerLap": 3.0}
-    per_lap = 20 * 0.05
-    old = 0.05 * 20 * 20 / 2.0
-    print("  同一条掉速曲线 20 圈：逐圈离散 %.3f s vs 旧公式(b·L²/2) %.3f s"
-          % (per_lap, old))
-    rows.append(("stint_cost 是逐圈 Σ，不是再积一次分",
-                 abs(stint_cost(m, 20) - per_lap) < 1e-9,
-                 (stint_cost(m, 20), per_lap)))
+    # 逐圈损失 = b·age（Δ t 到该圈为止），所以 20 圈成本 = b·Σk = b·210
+    want = 0.05 * 20 * 21 / 2.0
+    old = 0.05 * 20 * 20 / 2.0            # 连续积分 b·L²/2：少算端点那半圈
+    print("  同一条掉速曲线 20 圈：逐圈 Σ %.3f s vs 连续积分 %.3f s（差 b·L/2）"
+          % (want, old))
+    rows.append(("stint_cost 是逐圈 Σ Δt(age)，不是斜率×圈数",
+                 abs(stint_cost(m, 20) - want) < 1e-9,
+                 (stint_cost(m, 20), want)))
     return _selftest_report(rows)
 
 

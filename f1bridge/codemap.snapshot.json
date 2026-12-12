@@ -1007,26 +1007,48 @@
  },
  "racestrategy.py": {
   "funcs": [
-   "_plan_cost",
-   "_prior",
-   "best_one_stop",
-   "best_two_stop",
+   "_as_num",
+   "_candidate",
+   "_canon_compound",
+   "_compound_seqs",
+   "_delta_t",
+   "_enumerate",
+   "_lap_charge",
+   "_marginal",
+   "_model_ok",
+   "_pick_compounds",
+   "_plan_notes",
+   "_plan_quality",
+   "_rank",
+   "_raw_slope",
+   "_resolve_models",
+   "_save",
+   "_selftest_report",
+   "_slope_from_fields",
+   "_split_options",
+   "_unavailable",
+   "_window",
+   "_zero_stop_block",
+   "comps_of",
+   "degrade_per_lap",
+   "get_model",
    "learn_ai_stops",
    "life_laps",
-   "load_rates",
    "main",
-   "predict",
+   "plan_race",
+   "predict_loss",
    "predict_next_stop",
    "read_start_compounds",
    "selftest",
+   "stint_breakdown",
    "stint_cost"
   ],
   "routes": [],
   "files": [
    "ai_stops_%d.json",
-   "stints.json"
+   "json"
   ],
-  "lines": 347
+  "lines": 1030
  },
  "racingline.py": {
   "funcs": [
@@ -1140,13 +1162,18 @@
  },
  "rivals.py": {
   "funcs": [
+   "_life_of",
+   "_live_track_id",
    "_median",
    "_run_raw",
-   "_selftest"
+   "_selftest",
+   "_selftest_models"
   ],
   "routes": [],
-  "files": [],
-  "lines": 397
+  "files": [
+   "v2_7_test.json"
+  ],
+  "lines": 585
  },
  "selftest.py": {
   "funcs": [
@@ -1418,6 +1445,39 @@
   "routes": [],
   "files": [],
   "lines": 215
+ },
+ "tyre_model.py": {
+  "funcs": [
+   "_age_range",
+   "_blank_model",
+   "_cond_note",
+   "_dir_stamp",
+   "_entry_kind",
+   "_entry_stamp",
+   "_entry_wear",
+   "_fill_life",
+   "_fits_path",
+   "_from_entry",
+   "_legacy_model",
+   "_life",
+   "_load_fits",
+   "_load_legacy",
+   "_norm_conditions",
+   "_rank",
+   "_resolve",
+   "_selftest",
+   "_to_float",
+   "degrade_per_lap",
+   "get_model",
+   "life_laps",
+   "list_models",
+   "predict_loss"
+  ],
+  "routes": [],
+  "files": [
+   "stints.json"
+  ],
+  "lines": 617
  },
  "udpcover.py": {
   "funcs": [

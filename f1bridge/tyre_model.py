@@ -488,21 +488,25 @@ def degrade_per_lap(model, age):
     return None
 
 
-def life_laps(model, cliff_wear_pct=75.0):
+def life_laps(model, cliff_wear_pct=75.0, strict=True):
     """跑到 cliff_wear_pct% 磨损大约几圈。没有磨损参数/外推太远 → None。
 
     外推判据：寿命 > 1.5 × ageRange 上限 → None（并在 lifeReason 里说明）。
     这条是防"6 圈样本报出 25 圈寿命"的唯一保险。
+
+    `strict=False`：只跳过"1.5 倍"这道外推闸，**照旧要求有磨损率与胎龄覆盖**。
+    给"零停可行性"这类自己另有覆盖判据的调用方用 —— 否则寿命与外推闸会
+    互相打架：样本覆盖 40 圈、寿命 75 圈，明明全程在覆盖内，却被判成"没有寿命"。
     """
     if not model:
         return None
-    val, reason = _life(model, cliff_wear_pct)
+    val, reason = _life(model, cliff_wear_pct, strict=strict)
     model["lifeLaps"] = val
     model["lifeReason"] = reason
     return val
 
 
-def _life(model, cliff_wear_pct):
+def _life(model, cliff_wear_pct, strict=True):
     pct = _to_float(cliff_wear_pct)
     if pct is None:
         return None, "cliff 磨损比例不是数字"
@@ -521,9 +525,13 @@ def _life(model, cliff_wear_pct):
     upper = _to_float(ar[1])
     if upper is None or upper <= 0:
         return None, "胎龄覆盖上限无效"
-    if calc > LIFE_EXTRAPOLATION_FACTOR * upper:
+    if strict and calc > LIFE_EXTRAPOLATION_FACTOR * upper:
         return None, ("不外推：算出 %g 圈，样本只覆盖到 %g 圈（超过 %.1f 倍）"
                       % (calc, upper, LIFE_EXTRAPOLATION_FACTOR))
+    if not strict and calc > LIFE_EXTRAPOLATION_FACTOR * upper:
+        return calc, ("按每圈磨损 %g%% 折算 = %g 圈（超出样本覆盖 %g 圈的 %.1f 倍，"
+                      "已按调用方要求不做外推闸；调用方须自行确认覆盖）"
+                      % (wear, calc, upper, LIFE_EXTRAPOLATION_FACTOR))
     return calc, "按每圈磨损 %g%% 折算（样本覆盖到 %g 圈）" % (wear, upper)
 
 
