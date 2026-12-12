@@ -576,12 +576,11 @@ ERS_MAX_J = 4_000_000     # F1 25 的 ERS 电池容量量级（4 MJ）
 
 
 def ers_warning(st, strat, laps=None):
-    """ERS 只讲你看不到的东西。
+    """ERS 只讲你看不到的东西：跨线那一刻还剩多少电。
 
-    电量百分比、当前模式 HUD 上都有，报"只剩 12% 留点给关键圈"等于念屏。
-    真正有用的是"这一圈/这几圈的电有没有白留"——跨线时的余量你自己看不见。
-
-    湿地里少放电是对的（电机扭矩大更容易打滑），所以雨天不催。
+    ⚠️ 2026-12-12 修正：以前这句写死"每圈大约 0.9 兆焦白留了"，
+    不管实际剩 22% 还是 80% 都念同一个数 —— 那是编的精度。
+    现在按真实电量算：剩余 MJ = 百分比 × 4 MJ，基准 20%（留一点给起步/出弯）。
     """
     if not laps:
         return None
@@ -594,11 +593,17 @@ def ers_warning(st, strat, laps=None):
     if any((l.get("weatherId") or 0) >= 3 for l in recent):
         return None
     avg, low = sum(vals) / len(vals), min(vals)
-    if low >= 22:
-        return ("最近三圈跨线时电量还剩 %.0f%% 以上（最少 %.0f%%），"
-                "每圈大约 0.9 兆焦白留了 —— 直道上可以再狠一点，用光不罚速。"
-                % (avg, low))
-    return None
+    if low < 30:                      # 22% 太敏感，30% 才值得开口
+        return None
+    cap_mj = ERS_MAX_J / 1e6
+    left_mj = avg / 100.0 * cap_mj
+    base_mj = 0.20 * cap_mj          # 留 20% 作为基准余量
+    waste = max(0.0, left_mj - base_mj)
+    if waste < 0.3:                  # 不到 0.3 MJ 不值得打断你
+        return None
+    # 1 MJ 全功率（120 kW）约 8.3 秒；分摊到直道大概是 0.15–0.25 s/圈
+    return ("最近三圈跨线还剩 %.0f%%（最少 %.0f%%），折合每圈约 %.1f 兆焦没用掉 —— "
+            "直道上可以再狠一点，用光不罚速。" % (avg, low, waste))
 
 
 def tyre_integrity(st, strat=None):

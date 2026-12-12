@@ -361,7 +361,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 1024
+  "lines": 1029
  },
  "codemap.py": {
   "funcs": [
@@ -570,7 +570,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 872
+  "lines": 876
  },
  "lint.py": {
   "funcs": [

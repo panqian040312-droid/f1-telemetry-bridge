@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-11 20:29　文件 76 个　函数 627 个
+生成时间：2026-12-12 16:05　文件 76 个　函数 627 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -26,7 +26,7 @@
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
 | `check-apikey.py` | 93 | 检查 apikey.txt 格式对不对 —— 只看格式，不显示内容 | — | — |
 | `check-index.py` | 173 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
-| `coach.py` | 1024 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
+| `coach.py` | 1029 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
 | `codemap.py` | 645 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
 | `context.py` | 470 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py |
 | `corners.py` | 250 | 把一圈切成弯：每个弯的弯心、刹车点、刹车距离、挡位、进出弯速度。 | — | — |
@@ -39,7 +39,7 @@
 | `garage.py` | 800 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, race_report.py, replay.py, replaytest.py, stint_fit.py |
 | `healthcheck.py` | 328 | 启动自检：三条链到底通没通。 | sup, wheel | panel.py, voice.py |
 | `incident.py` | 207 | 异常行为分析：把撞车、冲出去、异常停车这些事件单独拎出来看 | — | — |
-| `lapctx.py` | 872 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | — | bridge.py, replaytest.py, stint_fit.py |
+| `lapctx.py` | 876 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | — | bridge.py, replaytest.py, stint_fit.py |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
 | `listen.py` | 1007 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, manualtyre, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
 | `lv_clean.py` | 182 | 拉斯维加斯赛道纯几何图（不依赖卫星底图）。 | — | — |
@@ -480,15 +480,15 @@
 - `fault_call()` L508 — 机械/电子故障：DRS、ERS、爆缸、卡死。
 - `temps()` L539 — (最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None
 - `cold_warning()` L548 — 安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。
-- `ers_warning()` L578 — ERS 只讲你看不到的东西。
-- `tyre_integrity()` L604 — 胎体损伤 / 起泡 —— 但**不能按绝对值报**。
-- `yellow_flag()` L634 — 黄旗该怎么报 —— 关键是"你在不在黄旗区里"，不是报一个玩家看不懂的赛段编号。
-- `ers_plan()` L669 — 给一份"电怎么花"的方案 —— 这是车手主动问的那件事，不是告警。
-- `chase_warning()` L726 — trend：每圈追近多少秒（正数 = 在追近）。
-- `find_rival()` L756 — 按名次找"紧挨着前面那台车"，返回 (他的圈数据, 他的轮胎)。
-- `pit_call()` L778 — undercut / overcut 值不值得做。返回一句话或 None。
-- `rival_strategy()` L829 — 预测前车还要不要停 —— 就是虚拟工程师说的"他会停一站/两站"。
-- `data_gap_note()` L891 — 算不出来的时候，**明确说算不出来、还要等什么**。
+- `ers_warning()` L578 — ERS 只讲你看不到的东西：跨线那一刻还剩多少电。
+- `tyre_integrity()` L609 — 胎体损伤 / 起泡 —— 但**不能按绝对值报**。
+- `yellow_flag()` L639 — 黄旗该怎么报 —— 关键是"你在不在黄旗区里"，不是报一个玩家看不懂的赛段编号。
+- `ers_plan()` L674 — 给一份"电怎么花"的方案 —— 这是车手主动问的那件事，不是告警。
+- `chase_warning()` L731 — trend：每圈追近多少秒（正数 = 在追近）。
+- `find_rival()` L761 — 按名次找"紧挨着前面那台车"，返回 (他的圈数据, 他的轮胎)。
+- `pit_call()` L783 — undercut / overcut 值不值得做。返回一句话或 None。
+- `rival_strategy()` L834 — 预测前车还要不要停 —— 就是虚拟工程师说的"他会停一站/两站"。
+- `data_gap_note()` L896 — 算不出来的时候，**明确说算不出来、还要等什么**。
 
 ### `codemap.py`
 

@@ -538,10 +538,14 @@ class LapTracker(object):
             self.ledger.put("tyre_age", s.get("tyresAgeLaps"), st, fid)
             self.ledger.put("fuel", s.get("fuelInTankKg"), st, fid)
             self.ledger.put("ers_at_line", s.get("ersStorePercent"), st, fid)
-            self.ledger.put("ers_mj", s.get("ersDeployedThisLapMJ"), st, fid)
+            # 键名是 ...ThisLapJ（焦耳），不是 ...MJ。以前读错 → 库里 ers_mj 永远空。
+            _dep = s.get("ersDeployedThisLapJ")
+            self.ledger.put("ers_mj", (round(_dep / 1e6, 3) if _dep is not None else None), st, fid)
             if self.ctx is not None:
-                self.ctx.add_ers(s.get("ersDeployedThisLapMJ"),
-                                 s.get("ersHarvestedThisLapMJ"))
+                _dep = s.get("ersDeployedThisLapJ")
+                _hv = (s.get("ersHarvestedThisLapMgukJ") or 0) + (s.get("ersHarvestedThisLapMguhJ") or 0)
+                self.ctx.add_ers((_dep / 1e6) if _dep is not None else None,
+                                 (_hv / 1e6) if _hv else None)
                 self._fill_baseline(self.ctx, st, fid)
 
         elif pid == 3:
