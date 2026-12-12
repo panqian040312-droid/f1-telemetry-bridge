@@ -4346,6 +4346,103 @@
   "udp": {},
   "has_main": true
  },
+ "racestrategy.py": {
+  "doc": "开赛推演：用对手的起跑胎 + 我们的实测退化，算他几停、大概第几圈进。",
+  "lines": 291,
+  "funcs": [
+   {
+    "name": "load_rates",
+    "line": 47,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "life_laps",
+    "line": 63,
+    "args": 2,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "stint_cost",
+    "line": 67,
+    "args": 3,
+    "doc": "一段 stint 的累计掉速成本（秒）：线性退化，积分 = degr × L²/2。",
+    "private": false
+   },
+   {
+    "name": "best_one_stop",
+    "line": 78,
+    "args": 4,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "best_two_stop",
+    "line": 87,
+    "args": 5,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "learn_ai_stops",
+    "line": 98,
+    "args": 2,
+    "doc": "从一场真实比赛里学 AI 的停站习惯（这款游戏 AI 不按物理寿命跑）。",
+    "private": false
+   },
+   {
+    "name": "_prior",
+    "line": 137,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "predict",
+    "line": 146,
+    "args": 4,
+    "doc": "按\"这套胎能撑多久\"给停站窗口 —— 不是按纯时间最优。",
+    "private": false
+   },
+   {
+    "name": "read_start_compounds",
+    "line": 199,
+    "args": 2,
+    "doc": "从 TyreSets（包 12）读每车在开赛几圈时装的是什么胎。",
+    "private": false
+   },
+   {
+    "name": "selftest",
+    "line": 228,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 248,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [
+   "packets",
+   "rivals"
+  ],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "ai_stops_%d.json",
+   "stints.json"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
  "racingline.py": {
   "doc": "racingline —— 由赛道中心线算一条「几何参考走线」。",
   "lines": 186,

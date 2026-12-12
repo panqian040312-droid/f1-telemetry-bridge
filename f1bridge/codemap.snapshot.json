@@ -979,6 +979,27 @@
   ],
   "lines": 255
  },
+ "racestrategy.py": {
+  "funcs": [
+   "_prior",
+   "best_one_stop",
+   "best_two_stop",
+   "learn_ai_stops",
+   "life_laps",
+   "load_rates",
+   "main",
+   "predict",
+   "read_start_compounds",
+   "selftest",
+   "stint_cost"
+  ],
+  "routes": [],
+  "files": [
+   "ai_stops_%d.json",
+   "stints.json"
+  ],
+  "lines": 291
+ },
  "racingline.py": {
   "funcs": [
    "build",

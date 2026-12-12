@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-12 16:29　文件 79 个　函数 643 个
+生成时间：2026-12-12 16:34　文件 80 个　函数 654 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -52,7 +52,7 @@
 | `manualtyre.py` | 144 | 对手轮胎手动录入（你能看到，就由你报，我们记）。 | — | listen.py, rivals.py |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
-| `packets.py` | 1017 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, ers_plan.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py, trackmap.py |
+| `packets.py` | 1017 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, ers_plan.py, racestrategy.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py, trackmap.py |
 | `panel.py` | 871 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
 | `pitentry.py` | 201 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
 | `practice.py` | 717 | 练习赛三组长距离 → 比赛策略 | atomicio | — |
@@ -61,6 +61,7 @@
 | `race_report.py` | 236 | 赛后报告：一场比赛发生了什么、跑得怎么样、胎怎么掉的。 | garage, stint_fit | — |
 | `racenet.py` | 1025 | Racenet 取数：赛道几何、EA 标准行车线、任意一圈的真实走线。 | atomicio | racenet_all.py |
 | `racenet_all.py` | 255 | racenet_all —— 一次把每条赛道的「参考走线 + 最快走线」都取下来并生成页面。 | racenet | — |
+| `racestrategy.py` | 291 | 开赛推演：用对手的起跑胎 + 我们的实测退化，算他几停、大概第几圈进。 | packets, rivals | — |
 | `racingline.py` | 186 | racingline —— 由赛道中心线算一条「几何参考走线」。 | — | — |
 | `radio.py` | 283 | 电台调度：什么时候该说话，什么时候该闭嘴。 | speech | bridge.py, listen.py |
 | `rawdump.py` | 178 | 原始 UDP 包存档：把收到的每一帧原样写盘，供开发期回溯。 | rawread | bridge.py |
@@ -70,7 +71,7 @@
 | `replaycap.py` | 262 | 全场抓取器：把 22 台车的逐帧数据录成一条 JSONL，供赛后解读。 | packets | — |
 | `replayprobe.py` | 253 | 回放抓取探针：验证《F1 25》回放模式到底发不发 UDP 遥测。 | packets | — |
 | `replaytest.py` | 274 | 回放与故障注入测试（P0-4）。 | bridge, garage, lapctx | — |
-| `rivals.py` | 397 | 对手轮胎推算（配方读不到，就用圈速和历史反推）。 | manualtyre, packets | bridge.py |
+| `rivals.py` | 397 | 对手轮胎推算（配方读不到，就用圈速和历史反推）。 | manualtyre, packets | bridge.py, racestrategy.py |
 | `selftest.py` | 95 | 冒烟测试：把每一种包的解析都跑一遍，确保不会炸 | packets | — |
 | `session_view.py` | 946 | session_view —— 场次复盘：把 bridge.py 录的逐帧遥测做成能回放、能看走线的一页。 | — | — |
 | `set-port.py` | 250 | 改 F1 25 的 UDP 遥测端口（直接改游戏的配置文件，不用在游戏里一格格按） | — | — |
@@ -224,6 +225,8 @@
 | `leaderboard.json` | `racenet_all.py` |
 | `spline.json` | `racenet_all.py` |
 | `本地没有 spline.json` | `racenet_all.py` |
+| `ai_stops_%d.json` | `racestrategy.py` |
+| `stints.json` | `racestrategy.py` |
 | `ring.json` | `racingline.py` |
 | `segments.json` | `racingline.py` |
 | `② 已经进过 garage.db` | `rawprune.py` |
@@ -833,6 +836,19 @@
 - `write_index()` L129
 - `render_from_store()` L153 — 不发请求，用 trace/racenet/t<id>/ 里已经存下的数据重画页面。
 - `main()` L203
+
+### `racestrategy.py`
+
+- `load_rates()` L47
+- `life_laps()` L63
+- `stint_cost()` L67 — 一段 stint 的累计掉速成本（秒）：线性退化，积分 = degr × L²/2。
+- `best_one_stop()` L78
+- `best_two_stop()` L87
+- `learn_ai_stops()` L98 — 从一场真实比赛里学 AI 的停站习惯（这款游戏 AI 不按物理寿命跑）。
+- `predict()` L146 — 按"这套胎能撑多久"给停站窗口 —— 不是按纯时间最优。
+- `read_start_compounds()` L199 — 从 TyreSets（包 12）读每车在开赛几圈时装的是什么胎。
+- `selftest()` L228
+- `main()` L248
 
 ### `racingline.py`
 
