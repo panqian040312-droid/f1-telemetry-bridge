@@ -1,0 +1,58 @@
+{
+ "trackId": 31,
+ "budgetMJ": 3.33,
+ "harvestMJ": 5.28,
+ "spareMJ": 0.99,
+ "measuredDeployMJ": 2.34,
+ "harvestUnverified": true,
+ "reservePct": 20.0,
+ "defendReservePct": 30.0,
+ "zones": [
+  {
+   "name": "起点 出弯 → T1 入弯",
+   "pct0": 0.0,
+   "pct1": 3.5,
+   "fullThrottleSec": 3.4,
+   "shareMJ": 0.19,
+   "kw": 0.0
+  },
+  {
+   "name": "T1 出弯 → T2 入弯",
+   "pct0": 13.4,
+   "pct1": 24.0,
+   "fullThrottleSec": 10.2,
+   "shareMJ": 0.57,
+   "kw": 0.0
+  },
+  {
+   "name": "T3 出弯 → T4 入弯",
+   "pct0": 40.2,
+   "pct1": 50.6,
+   "fullThrottleSec": 10.0,
+   "shareMJ": 0.56,
+   "kw": 0.0
+  },
+  {
+   "name": "T4 出弯 → T5 入弯",
+   "pct0": 56.3,
+   "pct1": 82.3,
+   "fullThrottleSec": 25.0,
+   "shareMJ": 1.39,
+   "kw": 0.0
+  },
+  {
+   "name": "T5 出弯 → 终点 入弯",
+   "pct0": 88.5,
+   "pct1": 100.1,
+   "fullThrottleSec": 11.1,
+   "shareMJ": 0.62,
+   "kw": 0.0
+  }
+ ],
+ "rules": {
+  "cruise": "按 zones 里的 shareMJ 分配，跨线不低于 20%",
+  "attack": "前车 1.0 秒内：进入最长的那个 zone 前把电提到 60% 以上，全放",
+  "defend": "后车 1.0 秒内：最后一段直道末端留 30%，等他 DRSE 再放",
+  "sc": "安全车/红旗：不放，全回收；重启圈按 cruise 重新算"
+ }
+}

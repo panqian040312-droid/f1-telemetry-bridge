@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-12 16:14　文件 77 个　函数 631 个
+生成时间：2026-12-12 16:25　文件 79 个　函数 641 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -26,7 +26,7 @@
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
 | `check-apikey.py` | 93 | 检查 apikey.txt 格式对不对 —— 只看格式，不显示内容 | — | — |
 | `check-index.py` | 173 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
-| `coach.py` | 1027 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
+| `coach.py` | 1071 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
 | `codemap.py` | 645 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
 | `context.py` | 470 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py |
 | `corners.py` | 250 | 把一圈切成弯：每个弯的弯心、刹车点、刹车距离、挡位、进出弯速度。 | — | — |
@@ -36,6 +36,7 @@
 | `ers.py` | 402 | ERS 口径与能量账的**唯一实现**。所有工具都从这里取数，不要再各自 unpack 包 7。 | packets, rawread | verify_ers.py |
 | `ers_advice.py` | 216 | ERS 该在哪段用、哪段留 —— 按赛道位置给结论，不是报余量。 | packets | — |
 | `ers_map.py` | 150 | 把拉斯维加斯一圈的遥测轨迹画成赛道图，标出 ERS 该放/该收的区段。 | — | — |
+| `ers_plan.py` | 147 | 每条赛道一份 ERS 预算（赛前算，赛中按对手动态改）。 | packets, trackmap | — |
 | `fitpage.py` | 137 | fitpage —— 给已生成好的 HTML 注入「适应屏幕 / 实际大小」两档。 | — | — |
 | `garage.py` | 800 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, race_report.py, replay.py, replaytest.py, stint_fit.py |
 | `healthcheck.py` | 328 | 启动自检：三条链到底通没通。 | sup, wheel | panel.py, voice.py |
@@ -51,7 +52,7 @@
 | `manualtyre.py` | 144 | 对手轮胎手动录入（你能看到，就由你报，我们记）。 | — | listen.py, rivals.py |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
-| `packets.py` | 1017 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py |
+| `packets.py` | 1017 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, ers_plan.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py, trackmap.py |
 | `panel.py` | 871 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
 | `pitentry.py` | 201 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
 | `practice.py` | 717 | 练习赛三组长距离 → 比赛策略 | atomicio | — |
@@ -79,12 +80,13 @@
 | `sup.py` | 611 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | — | healthcheck.py, panel.py |
 | `telemetry_view.py` | 241 | telemetry_view —— 生成「单圈逐帧分析」网页（仿 Racenet Detailed Analysis）。 | — | — |
 | `trace.py` | 416 | trace —— 需求 / 代码 / 官方规格 三层双向索引（可倒查）。 | packets | — |
+| `trackmap.py` | 167 | 赛道轮廓：从遥测里自动找出每个弯和每段直道（不靠手写表）。 | packets | ers_plan.py |
 | `tray.py` | 297 | 系统托盘图标（纯 ctypes 调 Win32，不依赖 pystray / pywin32） | — | bridge.py, panel.py |
 | `tts_edge.py` | 254 | 神经语音（edge-tts）+ 本地缓存。念一句话，尽量快、尽量像人。 | — | panel.py, speech.py |
 | `ttslock.py` | 69 | 同一个喇叭，两套程序都想说话——得排队。 | — | bridge.py, voice.py |
 | `udpcover.py` | 229 | UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。 | — | — |
 | `verify_ers.py` | 14 | 兼容入口。**口径与实现全部收在 `ers.py`**，这里只做转发，不再重复解析。 | ers | — |
-| `voice.py` | 1011 | F1 25 语音助手 —— 比赛中说一句，它念出回答 | atomicio, coach, healthcheck, speech, ttslock | listen.py |
+| `voice.py` | 1025 | F1 25 语音助手 —— 比赛中说一句，它念出回答 | atomicio, coach, healthcheck, speech, ttslock | listen.py |
 | `wheel.py` | 236 | 直接读方向盘/手柄上的物理按键，不需要 JoyToKey 之类的映射软件。 | — | healthcheck.py, listen.py |
 
 ## 二、对外接口
@@ -183,6 +185,8 @@
 | `索引.md` | `codemap.py` |
 | `脚本索引.md` | `codemap.py` |
 | `F1控制台.cmd` | `desktop_icon.py` |
+| `ers_%d.json` | `ers_plan.py` |
+| `track_%d.json` | `ers_plan.py` |
 | `garage.db` | `garage.py` |
 | `ptt.txt` | `healthcheck.py` |
 | `lint.baseline.json` | `lint.py` |
@@ -478,18 +482,19 @@
 - `tyre_critical()` L341 — 胎撑不到终点——在还没进站的时候提醒一次该进站了。
 - `plan_blocks_pit()` L417 — 计划说"这套胎跑到终点"，那就别再喊进站。
 - `red_flag()` L451 — 红旗：比赛暂停，可以免费换胎 —— 这是重做策略的最好时机。
-- `fault_call()` L508 — 机械/电子故障：DRS、ERS、爆缸、卡死。
-- `temps()` L539 — (最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None
-- `cold_warning()` L548 — 安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。
-- `ers_warning()` L578 — ERS 只讲你看不到的东西：跨线那一刻还剩多少电。
-- `tyre_integrity()` L607 — 胎体损伤 / 起泡 —— 但**不能按绝对值报**。
-- `yellow_flag()` L637 — 黄旗该怎么报 —— 关键是"你在不在黄旗区里"，不是报一个玩家看不懂的赛段编号。
-- `ers_plan()` L672 — 给一份"电怎么花"的方案 —— 这是车手主动问的那件事，不是告警。
-- `chase_warning()` L729 — trend：每圈追近多少秒（正数 = 在追近）。
-- `find_rival()` L759 — 按名次找"紧挨着前面那台车"，返回 (他的圈数据, 他的轮胎)。
-- `pit_call()` L781 — undercut / overcut 值不值得做。返回一句话或 None。
-- `rival_strategy()` L832 — 预测前车还要不要停 —— 就是虚拟工程师说的"他会停一站/两站"。
-- `data_gap_note()` L894 — 算不出来的时候，**明确说算不出来、还要等什么**。
+- `ers_plan()` L542 — 你问才答：这场电怎么分。
+- `battle_plan()` L573 — 进攻 / 防守 —— 你主动问才答，带距离和电量。
+- `fault_call()` L609 — 机械/电子故障：DRS、ERS、爆缸、卡死。
+- `temps()` L640 — (最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None
+- `cold_warning()` L649 — 安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。
+- `ers_warning()` L682 — ERS 只在两种情况下主动开口，其余一律闭嘴。
+- `tyre_integrity()` L708 — 胎体损伤 / 起泡 —— 但**不能按绝对值报**。
+- `yellow_flag()` L738 — 黄旗该怎么报 —— 关键是"你在不在黄旗区里"，不是报一个玩家看不懂的赛段编号。
+- `chase_warning()` L773 — trend：每圈追近多少秒（正数 = 在追近）。
+- `find_rival()` L803 — 按名次找"紧挨着前面那台车"，返回 (他的圈数据, 他的轮胎)。
+- `pit_call()` L825 — undercut / overcut 值不值得做。返回一句话或 None。
+- `rival_strategy()` L876 — 预测前车还要不要停 —— 就是虚拟工程师说的"他会停一站/两站"。
+- `data_gap_note()` L938 — 算不出来的时候，**明确说算不出来、还要等什么**。
 
 ### `codemap.py`
 
@@ -566,6 +571,12 @@
 - `pick_lap()` L29
 - `col_for()` L57
 - `build()` L70
+
+### `ers_plan.py`
+
+- `measure()` L38 — 量每圈的回收/投放/跨线余量。返回 {lap: {...}}。
+- `plan()` L75
+- `main()` L119
 
 ### `fitpage.py`
 
@@ -989,6 +1000,13 @@
 - `cmd_tree()` L385
 - `main()` L393
 
+### `trackmap.py`
+
+- `lap_length()` L34 — 一圈长度 = lapDistance 的最大值（跨线会归零，取全文件最大值即可）。
+- `profile()` L53 — 按 5 m 一格，累积多圈的速度/油门样本（距离取最近一次包 2 的值）。
+- `detect()` L82
+- `main()` L137
+
 ### `tray.py`
 
 - `find_game_icon()` L119 — 找 F1 25 的 exe，用它的图标。找不到就返回空，走系统默认图标。
@@ -1026,10 +1044,10 @@
 - `sec()` L473
 - `is_check_phrase()` L479 — 是不是"做一次联通检查"的口令。
 - `build_answer()` L504 — 返回 (回答文本, 是否答得了)。答不了就交给 AI。
-- `relay_to_ai()` L724 — 本地答不了 -> 把问题和当前遥测快照存下来，等 AI 回答。
-- `one_turn()` L743
-- `watch_ai_answer()` L759 — AI 把答案写进 AI_answer.txt，这里检测到变化就念出来。
-- `main()` L778
+- `relay_to_ai()` L738 — 本地答不了 -> 把问题和当前遥测快照存下来，等 AI 回答。
+- `one_turn()` L757
+- `watch_ai_answer()` L773 — AI 把答案写进 AI_answer.txt，这里检测到变化就念出来。
+- `main()` L792
 
 ### `wheel.py`
 

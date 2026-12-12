@@ -1,0 +1,103 @@
+{
+ "trackId": 31,
+ "lengthM": 6200.0,
+ "corners": [
+  {
+   "type": "corner",
+   "i0": 43,
+   "i1": 165,
+   "minSpeed": 113,
+   "pct0": 3.5,
+   "pct1": 13.3,
+   "apexPct": 5.3,
+   "name": "T1"
+  },
+  {
+   "type": "corner",
+   "i0": 297,
+   "i1": 370,
+   "minSpeed": 96,
+   "pct0": 24.0,
+   "pct1": 29.8,
+   "apexPct": 25.9,
+   "name": "T2"
+  },
+  {
+   "type": "corner",
+   "i0": 389,
+   "i1": 498,
+   "minSpeed": 89,
+   "pct0": 31.4,
+   "pct1": 40.2,
+   "apexPct": 33.3,
+   "name": "T3"
+  },
+  {
+   "type": "corner",
+   "i0": 627,
+   "i1": 697,
+   "minSpeed": 90,
+   "pct0": 50.6,
+   "pct1": 56.2,
+   "apexPct": 52.5,
+   "name": "T4"
+  },
+  {
+   "type": "corner",
+   "i0": 1020,
+   "i1": 1096,
+   "minSpeed": 93,
+   "pct0": 82.3,
+   "pct1": 88.4,
+   "apexPct": 84.0,
+   "name": "T5"
+  }
+ ],
+ "straights": [
+  {
+   "type": "straight",
+   "i0": 0,
+   "i1": 43,
+   "pct0": 0.0,
+   "pct1": 3.5,
+   "fullThrottleFrac": 0.79,
+   "name": "起点 出弯 → T1 入弯"
+  },
+  {
+   "type": "straight",
+   "i0": 166,
+   "i1": 297,
+   "pct0": 13.4,
+   "pct1": 24.0,
+   "fullThrottleFrac": 0.92,
+   "name": "T1 出弯 → T2 入弯"
+  },
+  {
+   "type": "straight",
+   "i0": 499,
+   "i1": 627,
+   "pct0": 40.2,
+   "pct1": 50.6,
+   "fullThrottleFrac": 0.94,
+   "name": "T3 出弯 → T4 入弯"
+  },
+  {
+   "type": "straight",
+   "i0": 698,
+   "i1": 1020,
+   "pct0": 56.3,
+   "pct1": 82.3,
+   "fullThrottleFrac": 0.97,
+   "name": "T4 出弯 → T5 入弯"
+  },
+  {
+   "type": "straight",
+   "i0": 1097,
+   "i1": 1241,
+   "pct0": 88.5,
+   "pct1": 100.1,
+   "fullThrottleFrac": 0.99,
+   "name": "T5 出弯 → 终点 入弯"
+  }
+ ]
+}

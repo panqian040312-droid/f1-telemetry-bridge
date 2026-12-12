@@ -585,10 +585,24 @@ def build_answer(q):
     # 必须排在"策略"之前：否则"ERS 分配策略"里有"策略"，会被丢给 AI。
     if has("ers", "电量", "电池", "放电", "怎么分电", "分电"):
         import coach as coach_mod
-        plan = coach_mod.ers_plan({"carStatus": status}, st)
+        stt = {"carStatus": status, "session": sess,
+               "lapData": (scope.get("2") or {}).get("lapData") or {},
+               "gridLap": full.get("gridLap") or []}
+        plan = coach_mod.ers_plan(stt, st)
         if plan:
             return (plan, True)
         return ("这一场游戏没给电量数据（不是 0 就是没读出来），等我把数值读出来再给你分配。", True)
+
+    # 进攻 / 防守 —— 用户明确说过：问攻防时才讲 ERS 怎么用
+    if has("进攻", "攻击", "防守", "守住", "怎么防", "防他", "能不能超"):
+        import coach as coach_mod
+        stt = {"carStatus": status, "session": sess,
+               "lapData": (scope.get("2") or {}).get("lapData") or {},
+               "gridLap": full.get("gridLap") or []}
+        mode = "attack" if has("进攻", "攻击", "能不能超") else "defend"
+        ans = coach_mod.battle_plan(stt, st, mode)
+        if ans:
+            return (ans, True)
 
     # 开放型策略问题 —— 本地只答得出"油够不够、胎够不够"，
     # 答不出"怎么超车、用什么胎、接下来怎么打"这种要权衡的判断。

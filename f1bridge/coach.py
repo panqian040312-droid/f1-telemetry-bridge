@@ -505,6 +505,107 @@ def red_flag(st, strat):
 _FAULT_SEEN = {}          # uid -> 已经报过的故障集合（同一个只报一次）
 
 
+_PLAN_CACHE = {}
+
+
+def _track_plan(track_id):
+    """读赛前生成的 plans/ers_<trackId>.json（按赛道算的预算，不是通用常数）。"""
+    if not track_id:
+        return None
+    if track_id in _PLAN_CACHE:
+        return _PLAN_CACHE[track_id]
+    import json
+    import os
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                     "plans", "ers_%s.json" % track_id)
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+    except Exception:
+        d = None
+    _PLAN_CACHE[track_id] = d
+    return d
+
+
+def _gap_behind_ms(st):
+    """后车离我多远：找名次 = 我+1 的车，它的 gapAheadMs 就是差距。"""
+    lap = st.get("lapData") or {}
+    me = lap.get("position")
+    if not me:
+        return None
+    for g in st.get("gridLap") or []:
+        if g.get("position") == me + 1 and g.get("gapAheadMs"):
+            return g["gapAheadMs"]
+    return None
+
+
+def ers_plan(st, strat):
+    """你问才答：这场电怎么分。
+
+    数据优先级：赛前按这条赛道算好的 plans/ers_<track>.json > 现场估算。
+    有赛道计划时给到"哪一段放多少"，没有就说清楚"这条赛道还没算过"。
+    """
+    status = st.get("carStatus") or {}
+    store = status.get("ersStorePercent")
+    if store is None:
+        return None
+    sess = st.get("session") or {}
+    plan = _track_plan(sess.get("trackId"))
+    remain = strat.get("lapsRemaining")
+    gap_ahead = (strat.get("gapToCarInFrontMs") or 0) / 1000.0
+    gap_behind = (_gap_behind_ms(st) or 0) / 1000.0
+
+    if plan and plan.get("zones"):
+        zones = sorted(plan["zones"], key=lambda z: -z["shareMJ"])[:2]
+        alloc = "；".join("%s %.1f 兆焦" % (z["name"], z["shareMJ"]) for z in zones)
+        head = "按这场算好的预算（每圈 %.1f 兆焦）：%s" % (plan.get("budgetMJ") or 0, alloc)
+        tail = "，其余段收着跑，跨线不低于 %d%%。" % (plan.get("reservePct") or 20)
+        if gap_behind and gap_behind < 1.0:
+            tail = "。后车 %.1f 秒，最后一段直道末端留 30%% 等他 DRSE。" % gap_behind
+        elif gap_ahead and gap_ahead < 1.0:
+            tail = "。前车 %.1f 秒，进最长那段前把电提到 60%% 以上，全放。" % gap_ahead
+        return head + tail
+    # 没有赛道计划：只说原则，不编位置
+    return ("这场还没算过预算（赛前跑一次 ers_plan.py 就有了）。先按老规矩："
+            "长直道放，跨线留 20%%，后车 1 秒内留 30%%。")
+
+
+def battle_plan(st, strat, mode):
+    """进攻 / 防守 —— 你主动问才答，带距离和电量。"""
+    status = st.get("carStatus") or {}
+    store = status.get("ersStorePercent")
+    gap_ahead = (strat.get("gapToCarInFrontMs") or 0) / 1000.0
+    gap_behind = (_gap_behind_ms(st) or 0) / 1000.0
+    if store is None:
+        return None
+    plan = _track_plan((st.get("session") or {}).get("trackId"))
+    long_zone = None
+    if plan and plan.get("zones"):
+        long_zone = max(plan["zones"], key=lambda z: z["shareMJ"])
+
+    if mode == "attack":
+        if not gap_ahead:
+            return "前面没人，不用进攻。"
+        if gap_ahead > 2.0:
+            return "前车 %.1f 秒，还不在攻击范围——先省电，等他掉速。" % gap_ahead
+        if store < 40:
+            return ("前车 %.1f 秒，但电只剩 %.0f%%：这段先跟住，"
+                    "等下一圈充满再动手。" % (gap_ahead, store))
+        return ("前车 %.1f 秒、电 %.0f%%：进%s前把电打满，全放，"
+                "争取在直道末端进 1 秒。" % (gap_ahead, store,
+                                          long_zone["name"] if long_zone else "最长直道"))
+    # defend
+    if not gap_behind:
+        return "后面没人跟，按预算跑就行。"
+    if gap_behind > 1.5:
+        return "后车 %.1f 秒，暂时安全——按预算放，别提前抽干。" % gap_behind
+    if store < 30:
+        return ("后车 %.1f 秒、电只剩 %.0f%%：危险，接下来两圈少放，"
+                "把电攒到 50%% 以上再谈防守。" % (gap_behind, store))
+    return ("后车 %.1f 秒、电 %.0f%%：够用。直道末端留 30%%，"
+            "等他 DRSE 那一下再放，别提前打空。" % (gap_behind, store))
+
+
 def fault_call(st, strat):
     """机械/电子故障：DRS、ERS、爆缸、卡死。
 
@@ -575,33 +676,33 @@ def cold_warning(st, sc=False):
 ERS_MAX_J = 4_000_000     # F1 25 的 ERS 电池容量量级（4 MJ）
 
 
-def ers_warning(st, strat, laps=None):
-    """ERS 只讲你看不到的东西：跨线那一刻还剩多少电。
+_ERS_SILENT = True        # 默认不主动说 ERS（用户 2026-12-12 明确要求）
 
-    ⚠️ 2026-12-12 修正：以前这句写死"每圈大约 0.9 兆焦白留了"，
-    不管实际剩 22% 还是 80% 都念同一个数 —— 那是编的精度。
-    现在按真实电量算：剩余 MJ = 百分比 × 4 MJ，基准 20%（留一点给起步/出弯）。
+
+def ers_warning(st, strat, laps=None):
+    """ERS 只在两种情况下主动开口，其余一律闭嘴。
+
+    用户原话："除非亏电亏得很严重、或者浪费得非常严重，否则都不要说；
+    基本上只有我主动问的时候才说。" 所以这里把日常的"还剩 X%"全删了。
+
+    开口条件（连续三圈成立才算）：
+      · 亏电：跨线电量 < 8%  —— 下一圈没有电可守，出弯扭矩也会掉
+      · 浪费：跨线电量 > 88% —— 三圈几乎没放，等于白背着电池跑
     """
-    if not laps:
+    if not laps or not _ERS_SILENT:
         return None
     recent = [l for l in laps[-3:]
               if l.get("ersAtLinePercent") is not None and l.get("lapTimeMs")]
     if len(recent) < 3:
         return None
     vals = [l["ersAtLinePercent"] for l in recent]
-    # 其中任意一圈是湿地就不催：雨天留着电是对的
-    if any((l.get("weatherId") or 0) >= 3 for l in recent):
-        return None
-    avg, low = sum(vals) / len(vals), min(vals)
-    if low < 45:                     # 只有真的很高才开口（正赛不该催人放电）
-        return None
-    cap_mj = ERS_MAX_J / 1e6
-    left_mj = avg / 100.0 * cap_mj
-    # 正赛口径：电是防守资源，不是白拿的单圈时间。
-    # 留 25% 给"后车进 1 秒"那一下，比多这 0.1 秒值钱；抽干还会掉出弯扭矩。
-    return ("跨线还剩 %.0f%%（约 %.1f 兆焦）。别为了单圈抽干："
-            "长直道按需放，最后一段直道末端留 25%% 防守；"
-            "被追到 1 秒内时，那点电就是你的 DRSE 保险。" % (avg, left_mj))
+    if max(vals) <= 8:
+        return ("连着三圈跨线都快没电了（最低 %.0f%%）——先收一收，"
+                "把电留给防守那一下，不然出弯也拖不动。" % min(vals))
+    if min(vals) >= 88:
+        return ("连着三圈跨线还剩 %.0f%% 以上，基本没放 —— "
+                "直道上放开，电背在身上不给你任何好处。" % min(vals))
+    return None
 
 
 def tyre_integrity(st, strat=None):
@@ -668,63 +769,6 @@ def yellow_flag(sess, lap):
                 % (int(round(gap / 50.0)) * 50), True)
     return ("黄旗在赛道另一段，不在你这半圈。注意别在那边超车。", False)
 
-
-def ers_plan(st, strat):
-    """给一份"电怎么花"的方案 —— 这是车手主动问的那件事，不是告警。
-
-    只算四样东西：电量百分比、本圈已放/已收、还剩几圈、离前车多远。
-    本地没有"哪一段该放"的分段数据，所以不给"在 12 号弯放"这种话；
-    只说每圈预算、什么时候全放、什么时候收着跑。
-    """
-    status = st.get("carStatus") or {}
-    store = status.get("ersStorePercent")
-    dep = status.get("ersDeployedThisLapJ") or 0
-    har = (status.get("ersHarvestedThisLapMgukJ") or 0) + \
-          (status.get("ersHarvestedThisLapMguhJ") or 0)
-    mode = status.get("ersDeployMode") or "?"
-    left = strat.get("lapsRemaining")
-    gap_ms = strat.get("gapToCarInFrontMs")
-    pos = strat.get("position")
-
-    if store is None:
-        return None
-    # 有些模式（线上、F1 World）游戏不给电量，全是 0。这时别编。
-    if dep <= 0 and har <= 0 and store <= 0:
-        return None
-
-    if not left or left <= 0:
-        return ("电量 %.0f%%（模式「%s」）。这场没有剩余圈数，按刷圈来："
-                "整圈放完，出弯前收回来。" % (store, mode))
-
-    budget = store / left
-
-    # 最后一圈：留着就是浪费
-    if left <= 1:
-        return ("最后一圈，电量 %.0f%% 全放，不用留 —— 每一段出弯都给满。" % store)
-
-    # 只剩两圈：前半留、最后全放
-    if left == 2:
-        return ("还剩两圈，电量 %.0f%%。这圈按 %.0f%% 用，剩下的留给最后一圈全放。"
-                % (store, budget))
-
-    # 前车在 1.5 秒内：电要留到能超的那一下，不能平摊
-    if gap_ms is not None and pos and pos > 1 and gap_ms <= 1500:
-        return ("离前车 %.2f 秒，电量 %.0f%%。别平摊 —— 这圈只在大直道放 %.0f%%，"
-                "把剩下的压到跟他并排的那一下，一次用掉。"
-                % (gap_ms / 1000.0, store, max(budget * 0.5, 5)))
-
-    # 电量见底又还有好几圈：先说"别放"，再说怎么攒
-    if store < 18:
-        return ("电量只剩 %.0f%%，还有 %d 圈。这圈先别放，靠滑行和刹车回收攒到三成，"
-                "再按每圈 %.0f%% 用。" % (store, left, max(budget, 5)))
-
-    return ("电量 %.0f%%，还剩 %d 圈，每圈预算 %.0f%%。现在是「%s」模式，"
-            "本圈已放 %.2f 兆焦、回收 %.2f 兆焦。2025 车没有 clipping，"
-            "放到跨线时接近 0 才对，剩得多就是白留。"
-            % (store, left, budget, mode, dep / 1e6, har / 1e6))
-
-
-# ---------------------------------------------------------------- 追击
 
 def chase_warning(st, strat, trend):
     """trend：每圈追近多少秒（正数 = 在追近）。"""

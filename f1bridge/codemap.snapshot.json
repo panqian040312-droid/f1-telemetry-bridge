@@ -321,6 +321,7 @@
  "coach.py": {
   "funcs": [
    "_fmt_lap",
+   "_gap_behind_ms",
    "_next_rain",
    "_parts",
    "_pit_state",
@@ -328,7 +329,9 @@
    "_plan_clear",
    "_plan_set",
    "_rain_turning",
+   "_track_plan",
    "_uid",
+   "battle_plan",
    "call",
    "chase_warning",
    "cold_warning",
@@ -361,7 +364,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 1027
+  "lines": 1071
  },
  "codemap.py": {
   "funcs": [
@@ -511,6 +514,19 @@
   "routes": [],
   "files": [],
   "lines": 150
+ },
+ "ers_plan.py": {
+  "funcs": [
+   "main",
+   "measure",
+   "plan"
+  ],
+  "routes": [],
+  "files": [
+   "ers_%d.json",
+   "track_%d.json"
+  ],
+  "lines": 147
  },
  "fitpage.py": {
   "funcs": [
@@ -1266,6 +1282,17 @@
   ],
   "lines": 416
  },
+ "trackmap.py": {
+  "funcs": [
+   "detect",
+   "lap_length",
+   "main",
+   "profile"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 167
+ },
  "tray.py": {
   "funcs": [
    "find_game_icon"
@@ -1358,7 +1385,7 @@
    "_phrases.json",
    "转接文件   AI_question.json / AI_answer.txt"
   ],
-  "lines": 1011
+  "lines": 1025
  },
  "wheel.py": {
   "funcs": [
