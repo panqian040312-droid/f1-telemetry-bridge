@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-12 21:50　文件 82 个　函数 702 个
+生成时间：2026-12-12 22:07　文件 83 个　函数 751 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -62,7 +62,7 @@
 | `race_report.py` | 236 | 赛后报告：一场比赛发生了什么、跑得怎么样、胎怎么掉的。 | garage, stint_fit | — |
 | `racenet.py` | 1025 | Racenet 取数：赛道几何、EA 标准行车线、任意一圈的真实走线。 | atomicio | racenet_all.py |
 | `racenet_all.py` | 255 | racenet_all —— 一次把每条赛道的「参考走线 + 最快走线」都取下来并生成页面。 | racenet | — |
-| `racestrategy.py` | 347 | 开赛推演：用对手的起跑胎 + 我们的实测退化，算他几停、大概第几圈进。 | packets, rivals | — |
+| `racestrategy.py` | 1030 | 确定性策略数学：几停 + 第几圈进（纯函数、离线、可手算复算）。 | packets, rivals, tyre_labels, tyre_model | — |
 | `racingline.py` | 186 | racingline —— 由赛道中心线算一条「几何参考走线」。 | — | — |
 | `radio.py` | 283 | 电台调度：什么时候该说话，什么时候该闭嘴。 | speech | bridge.py, listen.py |
 | `rawdump.py` | 178 | 原始 UDP 包存档：把收到的每一帧原样写盘，供开发期回溯。 | rawread | bridge.py |
@@ -72,7 +72,7 @@
 | `replaycap.py` | 262 | 全场抓取器：把 22 台车的逐帧数据录成一条 JSONL，供赛后解读。 | packets | — |
 | `replayprobe.py` | 253 | 回放抓取探针：验证《F1 25》回放模式到底发不发 UDP 遥测。 | packets | — |
 | `replaytest.py` | 274 | 回放与故障注入测试（P0-4）。 | bridge, garage, lapctx | — |
-| `rivals.py` | 397 | 对手轮胎推算（配方读不到，就用圈速和历史反推）。 | manualtyre, packets | bridge.py, racestrategy.py |
+| `rivals.py` | 585 | 对手轮胎推算（配方读不到，就用圈速和历史反推）。 | manualtyre, packets, tyre_model | bridge.py, racestrategy.py |
 | `selftest.py` | 95 | 冒烟测试：把每一种包的解析都跑一遍，确保不会炸 | packets | — |
 | `session_view.py` | 946 | session_view —— 场次复盘：把 bridge.py 录的逐帧遥测做成能回放、能看走线的一页。 | — | — |
 | `set-port.py` | 250 | 改 F1 25 的 UDP 遥测端口（直接改游戏的配置文件，不用在游戏里一格格按） | — | — |
@@ -86,7 +86,8 @@
 | `tray.py` | 297 | 系统托盘图标（纯 ctypes 调 Win32，不依赖 pystray / pywin32） | — | bridge.py, panel.py |
 | `tts_edge.py` | 254 | 神经语音（edge-tts）+ 本地缓存。念一句话，尽量快、尽量像人。 | — | panel.py, speech.py |
 | `ttslock.py` | 69 | 同一个喇叭，两套程序都想说话——得排队。 | — | bridge.py, voice.py |
-| `tyre_labels.py` | 215 | 轮胎配方与颜色的标签层（纯函数，无 IO、无第三方依赖）。 | — | garage.py, lapctx.py, lapdata.py, stint_fit.py |
+| `tyre_labels.py` | 215 | 轮胎配方与颜色的标签层（纯函数，无 IO、无第三方依赖）。 | — | garage.py, lapctx.py, lapdata.py, racestrategy.py, stint_fit.py, tyre_model.py |
+| `tyre_model.py` | 617 | 轮胎模型读取接口 —— 全项目唯一的「标定参数」入口。 | tyre_labels | racestrategy.py, rivals.py |
 | `udpcover.py` | 229 | UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。 | — | — |
 | `verify_ers.py` | 14 | 兼容入口。**口径与实现全部收在 `ers.py`**，这里只做转发，不再重复解析。 | ers | — |
 | `voice.py` | 1035 | F1 25 语音助手 —— 比赛中说一句，它念出回答 | atomicio, coach, healthcheck, speech, ttslock | listen.py |
@@ -229,11 +230,12 @@
 | `spline.json` | `racenet_all.py` |
 | `本地没有 spline.json` | `racenet_all.py` |
 | `ai_stops_%d.json` | `racestrategy.py` |
-| `stints.json` | `racestrategy.py` |
+| `json` | `racestrategy.py` |
 | `ring.json` | `racingline.py` |
 | `segments.json` | `racingline.py` |
 | `② 已经进过 garage.db` | `rawprune.py` |
 | `garage.db` | `replay.py` |
+| `v2_7_test.json` | `rivals.py` |
 | `aligned.json` | `session_view.py` |
 | `garage.db` | `session_view.py` |
 | `spline.json` | `session_view.py` |
@@ -257,6 +259,7 @@
 | `需求台账.json` | `trace.py` |
 | `wav` | `tts_edge.py` |
 | `tts.lock` | `ttslock.py` |
+| `stints.json` | `tyre_model.py` |
 | `udp-coverage.md` | `udpcover.py` |
 | `规格纯文本-可搜索.txt` | `udpcover.py` |
 | `AI_answer.txt` | `voice.py` |
@@ -853,17 +856,19 @@
 
 ### `racestrategy.py`
 
-- `load_rates()` L47
-- `life_laps()` L63
-- `stint_cost()` L67 — 一段 stint 的累计掉速成本（秒）：线性退化，积分 = degr × L²/2。
-- `best_one_stop()` L78
-- `best_two_stop()` L87
-- `learn_ai_stops()` L98 — 学 AI 的*策略*停站 —— 必须把红旗/安全车的免费停站排除掉。
-- `predict()` L173 — 纯物理预测：这套起跑胎 + 我们的实测退化，他该怎么停。
-- `predict_next_stop()` L234 — 实时：他还撑得住吗、大概第几圈进。
-- `read_start_compounds()` L255 — 从 TyreSets（包 12）读每车在开赛几圈时装的是什么胎。
-- `selftest()` L284
-- `main()` L305
+- `get_model()` L224 — 配方 → 统一模型 dict。真接口优先，缺失时走临时桩。
+- `degrade_per_lap()` L230 — 瞬时掉速（s/圈，**不钳位**）。拿不到就 None。
+- `predict_loss()` L235 — 相对掉速（不含 a）。可以是负数。拿不到就 None。
+- `life_laps()` L240 — 到 cliff（默认 75% 磨损）的圈数。拿不到就 None —— 不许拿旧常数兜。
+- `stint_breakdown()` L328 — 一段 stint 的逐圈账（C 对账用这个，别自己再积一次分）。
+- `stint_cost()` L352 — 一段 stint 的累计掉速成本（秒）= Σ_{k=1..L} 单圈计费（离散，不是积分）。
+- `comps_of()` L477 — 本场可用的配方列表（按软硬排序）。
+- `plan_race()` L513 — 算这一场该怎么停：0..max_stops 每种停站次数的最优方案 + 窗口 + 边际站。
+- `predict_next_stop()` L772 — 他还撑得住吗：当前掉速若持续，剩余圈多损失多少 vs 进站代价。
+- `learn_ai_stops()` L825 — 学 AI 的*策略*停站 —— **这是赛后对照，不是预测**。
+- `read_start_compounds()` L882 — 从 TyreSets（包 12）读每车在开赛几圈时装的是什么胎。
+- `selftest()` L922
+- `main()` L960
 
 ### `racingline.py`
 
@@ -1068,6 +1073,14 @@
 - `tyre_label()` L87 — 配方 + 视觉 → 展示用的标签字典。
 - `actual_id_of()` L109 — 把各种写法的**物理配方**还原成 C 号 id；还原不出来 None。
 - `visual_id_of()` L127 — 把各种写法的**视觉**还原成 visual id；还原不出来 None。
+
+### `tyre_model.py`
+
+- `get_model()` L334 — 按 (赛道, 配方) 取模型。**找不到就 available=False，绝不跨赛道借用。**
+- `predict_loss()` L441 — age_from → age_to 的**相对**圈速损失（秒，正=变慢）。
+- `degrade_per_lap()` L468 — 该胎龄下的瞬时斜率（秒/圈）。线性就是 b；二次是 α + 2β·age。
+- `life_laps()` L491 — 跑到 cliff_wear_pct% 磨损大约几圈。没有磨损参数/外推太远 → None。
+- `list_models()` L549 — 列出当前 fits 目录里的模型（每个 (赛道, 配方) 一条，已按最新版挑选）。
 
 ### `udpcover.py`
 

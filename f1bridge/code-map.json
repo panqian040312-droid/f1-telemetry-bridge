@@ -4493,111 +4493,273 @@
   "has_main": true
  },
  "racestrategy.py": {
-  "doc": "开赛推演：用对手的起跑胎 + 我们的实测退化，算他几停、大概第几圈进。",
-  "lines": 347,
+  "doc": "确定性策略数学：几停 + 第几圈进（纯函数、离线、可手算复算）。",
+  "lines": 1030,
   "funcs": [
    {
-    "name": "load_rates",
-    "line": 47,
-    "args": 1,
-    "doc": "",
+    "name": "get_model",
+    "line": 224,
+    "args": 2,
+    "doc": "配方 → 统一模型 dict。真接口优先，缺失时走临时桩。",
+    "private": false
+   },
+   {
+    "name": "degrade_per_lap",
+    "line": 230,
+    "args": 2,
+    "doc": "瞬时掉速（s/圈，**不钳位**）。拿不到就 None。",
+    "private": false
+   },
+   {
+    "name": "predict_loss",
+    "line": 235,
+    "args": 3,
+    "doc": "相对掉速（不含 a）。可以是负数。拿不到就 None。",
     "private": false
    },
    {
     "name": "life_laps",
-    "line": 63,
+    "line": 240,
+    "args": 3,
+    "doc": "到 cliff（默认 75% 磨损）的圈数。拿不到就 None —— 不许拿旧常数兜。",
+    "private": false
+   },
+   {
+    "name": "_slope_from_fields",
+    "line": 260,
     "args": 2,
-    "doc": "",
+    "doc": "契约字段直读，作为真接口缺值时的退路（同一条公式，不是另一套模型）。",
+    "private": true
+   },
+   {
+    "name": "_raw_slope",
+    "line": 274,
+    "args": 2,
+    "doc": "瞬时斜率：真接口优先；它给 None/报错时按契约字段直读（外推）。",
+    "private": true
+   },
+   {
+    "name": "_delta_t",
+    "line": 285,
+    "args": 2,
+    "doc": "Δ t(age) − Δ t(0)：到这一圈为止，**累计**比新胎慢多少秒。",
+    "private": true
+   },
+   {
+    "name": "_lap_charge",
+    "line": 314,
+    "args": 3,
+    "doc": "单圈计时损失。返回 (charge, clamped, cliffed)；模型无值 → (None, False, False)。",
+    "private": true
+   },
+   {
+    "name": "stint_breakdown",
+    "line": 328,
+    "args": 3,
+    "doc": "一段 stint 的逐圈账（C 对账用这个，别自己再积一次分）。",
     "private": false
    },
    {
     "name": "stint_cost",
-    "line": 67,
+    "line": 352,
     "args": 3,
-    "doc": "一段 stint 的累计掉速成本（秒）：线性退化，积分 = degr × L²/2。",
+    "doc": "一段 stint 的累计掉速成本（秒）= Σ_{k=1..L} 单圈计费（离散，不是积分）。",
     "private": false
    },
    {
-    "name": "best_one_stop",
-    "line": 78,
-    "args": 4,
-    "doc": "",
-    "private": false
-   },
-   {
-    "name": "best_two_stop",
-    "line": 87,
-    "args": 5,
-    "doc": "",
-    "private": false
-   },
-   {
-    "name": "learn_ai_stops",
-    "line": 98,
-    "args": 2,
-    "doc": "学 AI 的*策略*停站 —— 必须把红旗/安全车的免费停站排除掉。",
-    "private": false
-   },
-   {
-    "name": "_prior",
-    "line": 157,
+    "name": "_rank",
+    "line": 358,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
-    "name": "_plan_cost",
-    "line": 166,
-    "args": 4,
-    "doc": "一套方案的累计时间成本：各 stint 退化积分 + 每次进站(损失+掉位置)。",
+    "name": "_canon_compound",
+    "line": 362,
+    "args": 1,
+    "doc": "各种写法 → 规范配方名（\"C5\"）。视觉名（\"软\"/\"黄\"）返回 None。",
     "private": true
    },
    {
-    "name": "predict",
-    "line": 173,
+    "name": "_split_options",
+    "line": 368,
+    "args": 3,
+    "doc": "把 total 圈拆成 stops+1 段、每段 ≥ min_stint 的所有长度组合。",
+    "private": true
+   },
+   {
+    "name": "_compound_seqs",
+    "line": 390,
+    "args": 3,
+    "doc": "n 段、首段 = start、相邻两段不同配方的序列（只有一种配方时允许连续）。",
+    "private": true
+   },
+   {
+    "name": "_plan_quality",
+    "line": 411,
+    "args": 3,
+    "doc": "成本打平时的次级排序键：(越过 cliff 的圈数, ΣL²)。",
+    "private": true
+   },
+   {
+    "name": "_candidate",
+    "line": 426,
     "args": 5,
-    "doc": "纯物理预测：这套起跑胎 + 我们的实测退化，他该怎么停。",
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_unavailable",
+    "line": 441,
+    "args": 6,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_pick_compounds",
+    "line": 450,
+    "args": 4,
+    "doc": "确定这一场真正可用的配方集合（起跑胎必须在里面）。",
+    "private": true
+   },
+   {
+    "name": "_as_num",
+    "line": 470,
+    "args": 1,
+    "doc": "数字就返回 float，其它（含 bool/None/字符串）返回 None。",
+    "private": true
+   },
+   {
+    "name": "comps_of",
+    "line": 477,
+    "args": 3,
+    "doc": "本场可用的配方列表（按软硬排序）。",
     "private": false
    },
    {
+    "name": "_resolve_models",
+    "line": 482,
+    "args": 7,
+    "doc": "把每个配方解析成模型 dict。返回 (model_map, life_map, missing, stubbed, start_why)。",
+    "private": true
+   },
+   {
+    "name": "plan_race",
+    "line": 513,
+    "args": 3,
+    "doc": "算这一场该怎么停：0..max_stops 每种停站次数的最优方案 + 窗口 + 边际站。",
+    "private": false
+   },
+   {
+    "name": "_model_ok",
+    "line": 628,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_enumerate",
+    "line": 638,
+    "args": 9,
+    "doc": "枚举 0..max_stops 每种停站次数下的最优方案。返回 (families, blocked)。",
+    "private": true
+   },
+   {
+    "name": "_zero_stop_block",
+    "line": 692,
+    "args": 5,
+    "doc": "0 停能不能算候选。返回 None 表示可以，否则返回不可行理由。",
+    "private": true
+   },
+   {
+    "name": "_window",
+    "line": 718,
+    "args": 2,
+    "doc": "同档停站次数里 total ≤ best+1.5s 的停站圈区间（首停圈的最小/最大值）。",
+    "private": true
+   },
+   {
+    "name": "_marginal",
+    "line": 726,
+    "args": 4,
+    "doc": "边际站：第 L 圈「多跑一圈的掉速 × 剩余圈数」超过一次进站代价 → 该进了。",
+    "private": true
+   },
+   {
+    "name": "_plan_notes",
+    "line": 737,
+    "args": 7,
+    "doc": "把「必须让人看见」的事写进 notes（钳位、cliff、外推、3 停）。",
+    "private": true
+   },
+   {
     "name": "predict_next_stop",
-    "line": 234,
-    "args": 6,
-    "doc": "实时：他还撑得住吗、大概第几圈进。",
+    "line": 772,
+    "args": 4,
+    "doc": "他还撑得住吗：当前掉速若持续，剩余圈多损失多少 vs 进站代价。",
+    "private": false
+   },
+   {
+    "name": "learn_ai_stops",
+    "line": 825,
+    "args": 2,
+    "doc": "学 AI 的*策略*停站 —— **这是赛后对照，不是预测**。",
     "private": false
    },
    {
     "name": "read_start_compounds",
-    "line": 255,
+    "line": 882,
     "args": 2,
     "doc": "从 TyreSets（包 12）读每车在开赛几圈时装的是什么胎。",
     "private": false
    },
    {
+    "name": "_selftest_report",
+    "line": 912,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
     "name": "selftest",
-    "line": 284,
+    "line": 922,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 305,
-    "args": 0,
+    "line": 960,
+    "args": 1,
     "doc": "",
     "private": false
+   },
+   {
+    "name": "_save",
+    "line": 1019,
+    "args": 2,
+    "doc": "",
+    "private": true
    }
   ],
-  "classes": [],
+  "classes": [
+   {
+    "name": "_Stub",
+    "line": 90,
+    "methods": 7
+   }
+  ],
   "imports": [
    "packets",
-   "rivals"
+   "rivals",
+   "tyre_labels",
+   "tyre_model"
   ],
   "routes": [],
   "is_http": false,
   "files": [
    "ai_stops_%d.json",
-   "stints.json"
+   "json"
   ],
   "tables": [],
   "udp": {},
@@ -5056,25 +5218,46 @@
  },
  "rivals.py": {
   "doc": "对手轮胎推算（配方读不到，就用圈速和历史反推）。",
-  "lines": 397,
+  "lines": 585,
   "funcs": [
    {
+    "name": "_live_track_id",
+    "line": 63,
+    "args": 0,
+    "doc": "只读 bridge 的当前场次赛道 id；单独跑 rivals.py / 没导入 bridge 时返回 None。",
+    "private": true
+   },
+   {
+    "name": "_life_of",
+    "line": 79,
+    "args": 1,
+    "doc": "模型算不出寿命（样本覆盖不够时它就是 None）就不硬凑，交给兜底常数。",
+    "private": true
+   },
+   {
     "name": "_median",
-    "line": 44,
+    "line": 87,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_selftest",
-    "line": 246,
+    "line": 362,
     "args": 0,
     "doc": "",
     "private": true
    },
    {
+    "name": "_selftest_models",
+    "line": 450,
+    "args": 2,
+    "doc": "第二轮：标定优先、常数兜底必须打 estimated。",
+    "private": true
+   },
+   {
     "name": "_run_raw",
-    "line": 332,
+    "line": 511,
     "args": 1,
     "doc": "",
     "private": true
@@ -5083,17 +5266,20 @@
   "classes": [
    {
     "name": "RivalTracker",
-    "line": 52,
-    "methods": 7
+    "line": 95,
+    "methods": 10
    }
   ],
   "imports": [
    "manualtyre",
-   "packets"
+   "packets",
+   "tyre_model"
   ],
   "routes": [],
   "is_http": false,
-  "files": [],
+  "files": [
+   "v2_7_test.json"
+  ],
   "tables": [],
   "udp": {},
   "has_main": true
@@ -6371,6 +6557,192 @@
    "ACTUAL_NAME": {},
    "VISUAL_COLOR": {}
   },
+  "has_main": true
+ },
+ "tyre_model.py": {
+  "doc": "轮胎模型读取接口 —— 全项目唯一的「标定参数」入口。",
+  "lines": 617,
+  "funcs": [
+   {
+    "name": "_fits_path",
+    "line": 66,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_dir_stamp",
+    "line": 70,
+    "args": 1,
+    "doc": "目录 mtime —— 缓存键。目录不存在给 None（照样进缓存，免得每次 stat）。",
+    "private": true
+   },
+   {
+    "name": "_to_float",
+    "line": 78,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_age_range",
+    "line": 88,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_entry_kind",
+    "line": 97,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_entry_wear",
+    "line": 106,
+    "args": 1,
+    "doc": "每圈磨损（%）：优先 cliff.wearPctPerLap，退回扁平键 wear_per_lap。",
+    "private": true
+   },
+   {
+    "name": "_entry_stamp",
+    "line": 116,
+    "args": 1,
+    "doc": "排序用的 computedAt：字符串按字典序就是时间序（\"YYYY-MM-DD HH:MM:SS\"）。",
+    "private": true
+   },
+   {
+    "name": "_rank",
+    "line": 121,
+    "args": 1,
+    "doc": "同一 (赛道, 配方) 多份时的优先级。",
+    "private": true
+   },
+   {
+    "name": "_load_fits",
+    "line": 140,
+    "args": 1,
+    "doc": "读目录下所有 *.json，返回 (entries, legacy)。",
+    "private": true
+   },
+   {
+    "name": "_load_legacy",
+    "line": 186,
+    "args": 1,
+    "doc": "stints.json 旧标定 —— 只给 trackId=31 兜底，且必须打 legacy=True。",
+    "private": true
+   },
+   {
+    "name": "_legacy_model",
+    "line": 218,
+    "args": 2,
+    "doc": "把 stints.json 的一行翻译成统一的模型字典（legacy=True）。",
+    "private": true
+   },
+   {
+    "name": "_blank_model",
+    "line": 253,
+    "args": 0,
+    "doc": "固定字段名（主 Agent 定的契约，B 照这个写，不许改名）。",
+    "private": true
+   },
+   {
+    "name": "_from_entry",
+    "line": 286,
+    "args": 1,
+    "doc": "fits JSON 的一条 → 统一模型字典。",
+    "private": true
+   },
+   {
+    "name": "get_model",
+    "line": 334,
+    "args": 2,
+    "doc": "按 (赛道, 配方) 取模型。**找不到就 available=False，绝不跨赛道借用。**",
+    "private": false
+   },
+   {
+    "name": "_resolve",
+    "line": 366,
+    "args": 6,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_norm_conditions",
+    "line": 416,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_cond_note",
+    "line": 430,
+    "args": 2,
+    "doc": "条件目前只是\"标记\"，不参与拟合：fits 里没有条件字段时如实说明。",
+    "private": true
+   },
+   {
+    "name": "predict_loss",
+    "line": 441,
+    "args": 3,
+    "doc": "age_from → age_to 的**相对**圈速损失（秒，正=变慢）。",
+    "private": false
+   },
+   {
+    "name": "degrade_per_lap",
+    "line": 468,
+    "args": 2,
+    "doc": "该胎龄下的瞬时斜率（秒/圈）。线性就是 b；二次是 α + 2β·age。",
+    "private": false
+   },
+   {
+    "name": "life_laps",
+    "line": 491,
+    "args": 3,
+    "doc": "跑到 cliff_wear_pct% 磨损大约几圈。没有磨损参数/外推太远 → None。",
+    "private": false
+   },
+   {
+    "name": "_life",
+    "line": 509,
+    "args": 3,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_fill_life",
+    "line": 538,
+    "args": 1,
+    "doc": "get_model 直接给出默认 75% 的寿命，省得下游自己再算一遍。",
+    "private": true
+   },
+   {
+    "name": "list_models",
+    "line": 549,
+    "args": 2,
+    "doc": "列出当前 fits 目录里的模型（每个 (赛道, 配方) 一条，已按最新版挑选）。",
+    "private": false
+   },
+   {
+    "name": "_selftest",
+    "line": 582,
+    "args": 0,
+    "doc": "",
+    "private": true
+   }
+  ],
+  "classes": [],
+  "imports": [
+   "tyre_labels"
+  ],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "stints.json"
+  ],
+  "tables": [],
+  "udp": {},
   "has_main": true
  },
  "udpcover.py": {
