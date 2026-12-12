@@ -96,11 +96,13 @@ def best_two_stop(total, start, rates, mid="C4", last="C5"):
 
 
 def learn_ai_stops(path, track_id):
-    """从一场真实比赛里学 AI 的停站习惯（这款游戏 AI 不按物理寿命跑）。
+    """学 AI 的*策略*停站 —— 必须把红旗/安全车的免费停站排除掉。
 
-    2026-12-11 拉斯维加斯：全部 C4 起跑，物理窗口算 17–19 圈，
-    实际第 9 圈就进了第一次、第 16 圈第二次 —— 差得离谱。
-    所以预测必须用"他们实际怎么停"做先验，物理窗口只当下限校验。
+    🔴 2026-12-12 纠正：上一版把"第 8 圈 18 台车同时进站"当成了 AI 习惯，
+    那其实是红旗 —— 全场免费换胎。拿它学，学到的是事故，不是策略。
+
+    判据：某圈的圈速 > 该车中位圈速的 1.8 倍（或 +60 s）→ 这一圈是
+    暂停/红旗/长时间停站，**不计入策略停站**。
     """
     import rivals
     tr = rivals.RivalTracker()
@@ -115,18 +117,36 @@ def learn_ai_stops(path, track_id):
                 break
             if d[6] == 11:
                 tr.ingest_history(pk.parse_session_history(d), player_idx=PLAYER)
-    first, second = [], []
+
+    def median(xs):
+        xs = sorted(xs)
+        return xs[len(xs) // 2] if xs else None
+
+    first, second, free = [], [], []
     for idx, c in tr.cars.items():
-        st = c.get("stops") or []
-        if st:
-            first.append(st[0])
-        if len(st) > 1:
-            second.append(st[1])
-    if not first:
+        laps = dict(c.get("laps") or [])
+        med = median([t for t in laps.values() if t])
+        if not med:
+            continue
+        stops = c.get("stops") or []
+        real = []
+        for lap in stops:
+            t = laps.get(lap) or laps.get(lap - 1)
+            if t and (t > med * 1.8 or t > med + 60000):
+                free.append(lap)                 # 红旗/暂停造成的"免费停站"
+            else:
+                real.append(lap)
+        if real:
+            first.append(real[0])
+        if len(real) > 1:
+            second.append(real[1])
+
+    if not first and not second and not free:
         return None
     out = {"trackId": track_id, "sample": len(first),
            "firstStop": sorted(first), "secondStop": sorted(second),
-           "note": "来自真实比赛统计；物理窗口只做下限校验"}
+           "freeStopsExcluded": sorted(set(free)),
+           "note": "已剔除红旗/暂停造成的免费停站；样本不足时不要硬用"}
     os.makedirs(os.path.join(HERE, "plans"), exist_ok=True)
     with open(os.path.join(HERE, "plans", "ai_stops_%d.json" % track_id), "w",
               encoding="utf-8") as f:
@@ -169,7 +189,7 @@ def predict(total_laps, start_comp, rates, prior=None):
     one = best_one_stop(total_laps, start_comp, rates)
     two = best_two_stop(total_laps, start_comp, rates)
     # 有先验就用先验的停站圈（AI 按剧本跑，物理只当上限校验）
-    if prior and prior.get("firstStop"):
+    if prior and len(prior.get("firstStop") or []) >= 5:
         fs = prior["firstStop"]
         med = fs[len(fs) // 2]
         lo2, hi2 = max(MIN_STINT, med - 2), min(hi, med + 2)
@@ -234,7 +254,8 @@ def selftest():
     ok1 = abs(p["lifeLaps"] - 12.5) < 1.0
     p2 = predict(25, "C3", rates)
     print("  白胎起跑:", p2["mathSays"])
-    ok2 = p2["window"][1] > p["window"][1]
+    print("  白胎结论:", "零停" if p2["stops"] == 0 else p2["window"])
+    ok2 = (p2["stops"] == 0) or ((p2["window"] or [0, 0])[1] > p["window"][1])
     # 软胎寿命短于白胎
     ok3 = life_laps("C5", rates) < life_laps("C3", rates)
     for name, cond in (("软胎寿命 12–13 圈", ok1), ("白胎起跑可更晚停", ok2),

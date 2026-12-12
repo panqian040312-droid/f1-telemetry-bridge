@@ -4348,7 +4348,7 @@
  },
  "racestrategy.py": {
   "doc": "开赛推演：用对手的起跑胎 + 我们的实测退化，算他几停、大概第几圈进。",
-  "lines": 291,
+  "lines": 312,
   "funcs": [
    {
     "name": "load_rates",
@@ -4389,40 +4389,40 @@
     "name": "learn_ai_stops",
     "line": 98,
     "args": 2,
-    "doc": "从一场真实比赛里学 AI 的停站习惯（这款游戏 AI 不按物理寿命跑）。",
+    "doc": "学 AI 的*策略*停站 —— 必须把红旗/安全车的免费停站排除掉。",
     "private": false
    },
    {
     "name": "_prior",
-    "line": 137,
+    "line": 157,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "predict",
-    "line": 146,
+    "line": 166,
     "args": 4,
     "doc": "按\"这套胎能撑多久\"给停站窗口 —— 不是按纯时间最优。",
     "private": false
    },
    {
     "name": "read_start_compounds",
-    "line": 199,
+    "line": 219,
     "args": 2,
     "doc": "从 TyreSets（包 12）读每车在开赛几圈时装的是什么胎。",
     "private": false
    },
    {
     "name": "selftest",
-    "line": 228,
+    "line": 248,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 248,
+    "line": 269,
     "args": 0,
     "doc": "",
     "private": false
