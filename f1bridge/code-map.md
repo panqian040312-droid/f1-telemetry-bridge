@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-12 16:35　文件 80 个　函数 654 个
+生成时间：2026-12-12 21:50　文件 82 个　函数 702 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -20,7 +20,7 @@
 | `autofit.py` | 129 | 自动对齐：把官方 gates 中心线贴到卫星图的路网上，网格搜索最优经纬度+缩放。 | — | — |
 | `autofit2.py` | 130 | 用 OSM 路网做配准：把官方 gates 拟合到道路网络上。 | — | — |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 2374 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, rivals, speech, tray, ttslock | replaytest.py, stint_fit.py |
+| `bridge.py` | 2374 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, rivals, speech, tray, ttslock | lapdata.py, replaytest.py |
 | `broadcast_audit.py` | 420 | 播报审计：这句话从"算出来"到"念出来"隔了多久，车又跑了多远。 | — | — |
 | `calc.py` | 205 | 让模型"临场算"——但它只出算式，数字由本地精确求值。 | ai_direct | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
@@ -38,10 +38,11 @@
 | `ers_map.py` | 150 | 把拉斯维加斯一圈的遥测轨迹画成赛道图，标出 ERS 该放/该收的区段。 | — | — |
 | `ers_plan.py` | 147 | 每条赛道一份 ERS 预算（赛前算，赛中按对手动态改）。 | packets, trackmap | — |
 | `fitpage.py` | 137 | fitpage —— 给已生成好的 HTML 注入「适应屏幕 / 实际大小」两档。 | — | — |
-| `garage.py` | 800 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | — | bridge.py, context.py, race_report.py, replay.py, replaytest.py, stint_fit.py |
+| `garage.py` | 821 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | tyre_labels | bridge.py, context.py, race_report.py, replay.py, replaytest.py, stint_fit.py |
 | `healthcheck.py` | 328 | 启动自检：三条链到底通没通。 | sup, wheel | panel.py, voice.py |
 | `incident.py` | 207 | 异常行为分析：把撞车、冲出去、异常停车这些事件单独拎出来看 | — | — |
-| `lapctx.py` | 876 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | — | bridge.py, replaytest.py, stint_fit.py |
+| `lapctx.py` | 914 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | tyre_labels | bridge.py, lapdata.py, replaytest.py |
+| `lapdata.py` | 553 | 统一取数适配层（Round 1 公共入口）：把"库里的圈"和"raw 里的圈"变成同一种 dict。 | bridge, lapctx, packets, tyre_labels | stint_fit.py |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
 | `listen.py` | 1007 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, manualtyre, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
 | `lv_clean.py` | 182 | 拉斯维加斯赛道纯几何图（不依赖卫星底图）。 | — | — |
@@ -52,7 +53,7 @@
 | `manualtyre.py` | 144 | 对手轮胎手动录入（你能看到，就由你报，我们记）。 | — | listen.py, rivals.py |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
-| `packets.py` | 1017 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, ers_plan.py, racestrategy.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py, trackmap.py |
+| `packets.py` | 1061 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, ers_plan.py, lapdata.py, racestrategy.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py, trackmap.py |
 | `panel.py` | 871 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
 | `pitentry.py` | 201 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
 | `practice.py` | 717 | 练习赛三组长距离 → 比赛策略 | atomicio | — |
@@ -61,7 +62,7 @@
 | `race_report.py` | 236 | 赛后报告：一场比赛发生了什么、跑得怎么样、胎怎么掉的。 | garage, stint_fit | — |
 | `racenet.py` | 1025 | Racenet 取数：赛道几何、EA 标准行车线、任意一圈的真实走线。 | atomicio | racenet_all.py |
 | `racenet_all.py` | 255 | racenet_all —— 一次把每条赛道的「参考走线 + 最快走线」都取下来并生成页面。 | racenet | — |
-| `racestrategy.py` | 312 | 开赛推演：用对手的起跑胎 + 我们的实测退化，算他几停、大概第几圈进。 | packets, rivals | — |
+| `racestrategy.py` | 347 | 开赛推演：用对手的起跑胎 + 我们的实测退化，算他几停、大概第几圈进。 | packets, rivals | — |
 | `racingline.py` | 186 | racingline —— 由赛道中心线算一条「几何参考走线」。 | — | — |
 | `radio.py` | 283 | 电台调度：什么时候该说话，什么时候该闭嘴。 | speech | bridge.py, listen.py |
 | `rawdump.py` | 178 | 原始 UDP 包存档：把收到的每一帧原样写盘，供开发期回溯。 | rawread | bridge.py |
@@ -77,7 +78,7 @@
 | `set-port.py` | 250 | 改 F1 25 的 UDP 遥测端口（直接改游戏的配置文件，不用在游戏里一格格按） | — | — |
 | `setup-hooks.py` | 76 | 把 tools/pre-commit 装进 .git/hooks/pre-commit。 | — | — |
 | `speech.py` | 300 | 喇叭的唯一出口：所有 TTS 都从这里走，所以能被"掐断"。 | tts_edge | bridge.py, radio.py, voice.py |
-| `stint_fit.py` | 344 | 轮胎退化拟合（P1，赛后历史分析）。 | bridge, garage, lapctx | race_report.py |
+| `stint_fit.py` | 881 | 轮胎退化拟合 v2（P1，赛后历史分析）。 | garage, lapdata, tyre_labels | race_report.py |
 | `sup.py` | 611 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | — | healthcheck.py, panel.py |
 | `telemetry_view.py` | 241 | telemetry_view —— 生成「单圈逐帧分析」网页（仿 Racenet Detailed Analysis）。 | — | — |
 | `trace.py` | 416 | trace —— 需求 / 代码 / 官方规格 三层双向索引（可倒查）。 | packets | — |
@@ -85,6 +86,7 @@
 | `tray.py` | 297 | 系统托盘图标（纯 ctypes 调 Win32，不依赖 pystray / pywin32） | — | bridge.py, panel.py |
 | `tts_edge.py` | 254 | 神经语音（edge-tts）+ 本地缓存。念一句话，尽量快、尽量像人。 | — | panel.py, speech.py |
 | `ttslock.py` | 69 | 同一个喇叭，两套程序都想说话——得排队。 | — | bridge.py, voice.py |
+| `tyre_labels.py` | 215 | 轮胎配方与颜色的标签层（纯函数，无 IO、无第三方依赖）。 | — | garage.py, lapctx.py, lapdata.py, stint_fit.py |
 | `udpcover.py` | 229 | UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。 | — | — |
 | `verify_ers.py` | 14 | 兼容入口。**口径与实现全部收在 `ers.py`**，这里只做转发，不再重复解析。 | ers | — |
 | `voice.py` | 1035 | F1 25 语音助手 —— 比赛中说一句，它念出回答 | atomicio, coach, healthcheck, speech, ttslock | listen.py |
@@ -190,6 +192,7 @@
 | `track_%d.json` | `ers_plan.py` |
 | `garage.db` | `garage.py` |
 | `ptt.txt` | `healthcheck.py` |
+| `garage.db` | `lapdata.py` |
 | `lint.baseline.json` | `lint.py` |
 | `AI_answer.txt` | `listen.py` |
 | `AI_question.json` | `listen.py` |
@@ -238,6 +241,7 @@
 | `sapi_%d.wav` | `speech.py` |
 | `spoken.txt` | `speech.py` |
 | `garage.db` | `stint_fit.py` |
+| `json` | `stint_fit.py` |
 | `apikey.txt` | `sup.py` |
 | `ptt.txt` | `sup.py` |
 | `status.txt` | `sup.py` |
@@ -273,6 +277,7 @@
 | `sessions` | `garage.py` |
 | `sqlite_master` | `garage.py` |
 | `stint_fits` | `garage.py` |
+| `laps` | `lapdata.py` |
 | `laps` | `quali.py` |
 | `sessions` | `quali.py` |
 | `events` | `race_report.py` |
@@ -280,7 +285,6 @@
 | `laps` | `replay.py` |
 | `laps` | `session_view.py` |
 | `sessions` | `session_view.py` |
-| `laps` | `stint_fit.py` |
 
 ## 五、协议常量表（包 ID / 字节数等）
 
@@ -315,7 +319,10 @@
 - `replayprobe.py` · `TRACK`（0 项）：
 - `replayprobe.py` · `SESSION`（0 项）：
 - `replayprobe.py` · `WEATHER`（0 项）：
-- `stint_fit.py` · `COMPOUND_CN`（0 项）：
+- `stint_fit.py` · `COMPOUND_NAME`（0 项）：
+- `stint_fit.py` · `VISUAL_NAME`（0 项）：
+- `tyre_labels.py` · `ACTUAL_NAME`（0 项）：
+- `tyre_labels.py` · `VISUAL_COLOR`（0 项）：
 
 ## 六、函数索引
 
@@ -594,9 +601,9 @@
 
 - `track_name()` L70
 - `fmt()` L76
-- `list_tracks()` L705
-- `track_report()` L720
-- `main()` L768
+- `list_tracks()` L726
+- `track_report()` L741
+- `main()` L789
 
 ### `healthcheck.py`
 
@@ -618,6 +625,13 @@
 - `analyse_attempt()` L71 — 分析一次出错尝试：找到停住/大幅掉速的地方，把它前后的操作列出来
 - `describe()` L125 — 把一次异常和正常跑法对比，指出差别最大的那几项
 - `main()` L147
+
+### `lapdata.py`
+
+- `normalize_compound()` L73 — 把**任意写法的 compound 原始值**归一到契约口径。
+- `load_laps()` L354 — 统一取数入口。`raw` 优先；否则读 `db_path`。`track_id` 可筛。
+- `find_raw()` L386 — 在已知位置里找一个 raw 文件；找不到返回 None。
+- `find_snapshot_db()` L395 — G0 的库快照（db+wal 拷出来 checkpoint 过的那份）；找不到就退回同目录 garage.db。
 
 ### `lint.py`
 
@@ -711,29 +725,29 @@
 
 ### `packets.py`
 
-- `ms_to_time()` L149 — 毫秒 -> 可读圈速；0 或无效返回 None
-- `sector_to_ms()` L158
-- `parse_header()` L166
-- `parse_session()` L178
-- `parse_lap_data()` L294
-- `parse_car_telemetry()` L335
-- `parse_car_status()` L358
-- `parse_car_damage()` L403
-- `parse_event()` L426 — 事件包（id=3）：只看两种。
-- `parse_session_history()` L494
-- `parse_grid_lap()` L550 — 22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。
-- `parse_grid_telemetry()` L575 — 22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。
-- `parse_grid_status()` L600 — 22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。
-- `parse_grid_damage()` L615 — 22 台车的磨损（四轮取最差）。
-- `parse_car_setups()` L676 — 调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。
-- `parse_final_classification()` L728 — 成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。
-- `parse_tyre_sets()` L758 — TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。
-- `parse_motion()` L792 — Motion（包 0）：玩家车的横向/纵向 g 值与姿态。
-- `parse_grid_motion()` L815 — 22 台车的世界坐标 —— 判"并排、贴身、谁把谁挤出线"只能靠它。
-- `parse_participants()` L838 — Participants（包 4）：22 台车是谁。
-- `parse_lap_positions()` L872 — LapPositions（包 15）：每一圈、每一台车的名次。
-- `parse_motion_ex()` L896 — Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。
-- `parse_packet()` L935 — 解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。
+- `ms_to_time()` L156 — 毫秒 -> 可读圈速；0 或无效返回 None
+- `sector_to_ms()` L165
+- `parse_header()` L173
+- `parse_session()` L185
+- `parse_lap_data()` L301
+- `parse_car_telemetry()` L342
+- `parse_car_status()` L365
+- `parse_car_damage()` L413
+- `parse_event()` L436 — 事件包（id=3）：只看两种。
+- `parse_session_history()` L504
+- `parse_grid_lap()` L560 — 22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。
+- `parse_grid_telemetry()` L585 — 22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。
+- `parse_grid_status()` L610 — 22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。
+- `parse_grid_damage()` L625 — 22 台车的磨损（四轮取最差）。
+- `parse_car_setups()` L693 — 调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。
+- `parse_final_classification()` L745 — 成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。
+- `parse_tyre_sets()` L775 — TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。
+- `parse_motion()` L836 — Motion（包 0）：玩家车的横向/纵向 g 值与姿态。
+- `parse_grid_motion()` L859 — 22 台车的世界坐标 —— 判"并排、贴身、谁把谁挤出线"只能靠它。
+- `parse_participants()` L882 — Participants（包 4）：22 台车是谁。
+- `parse_lap_positions()` L916 — LapPositions（包 15）：每一圈、每一台车的名次。
+- `parse_motion_ex()` L940 — Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。
+- `parse_packet()` L979 — 解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。
 
 ### `panel.py`
 
@@ -845,10 +859,11 @@
 - `best_one_stop()` L78
 - `best_two_stop()` L87
 - `learn_ai_stops()` L98 — 学 AI 的*策略*停站 —— 必须把红旗/安全车的免费停站排除掉。
-- `predict()` L166 — 按"这套胎能撑多久"给停站窗口 —— 不是按纯时间最优。
-- `read_start_compounds()` L219 — 从 TyreSets（包 12）读每车在开赛几圈时装的是什么胎。
-- `selftest()` L248
-- `main()` L269
+- `predict()` L173 — 纯物理预测：这套起跑胎 + 我们的实测退化，他该怎么停。
+- `predict_next_stop()` L234 — 实时：他还撑得住吗、大概第几圈进。
+- `read_start_compounds()` L255 — 从 TyreSets（包 12）读每车在开赛几圈时装的是什么胎。
+- `selftest()` L284
+- `main()` L305
 
 ### `racingline.py`
 
@@ -962,10 +977,15 @@
 
 ### `stint_fit.py`
 
-- `analyse()` L114 — 输入统一格式的圈列表，输出每个 (配方, 段) 的拟合结果。
-- `laps_from_db()` L157
-- `laps_from_raw()` L181 — 直接从 raw 现算：用 lapctx 的圈事件，不写库。
-- `main()` L270
+- `compound_id_from_name()` L104 — 'C3'/'半雨胎' → C 号；'软'/'硬'（视觉名）→ None（未知，不许猜）。
+- `visual_id_from_name()` L123 — 视觉配方：数字或 '软/中/硬/半雨/全雨'；C 号不算视觉，返回 None。
+- `compound_label()` L136 — 给出 C 号。**不给颜色**：颜色只走 `tyre_labels.tyre_label()`。
+- `read_laps()` L160 — 走 A 的适配层 `lapdata.load_laps`。
+- `read_raw_files()` L172 — 一份比赛常被切成几个 raw 文件：圈号接得上就并成同一场，接不上就整体偏移。
+- `fit_stint()` L473 — 一段（同一套胎）→ 一个结果 dict。
+- `analyse()` L655 — 输入契约 dict（或旧的 ms/age/compound 写法），返回 (结果列表, 剔除计数)。
+- `write_fits_json()` L693 — 版本化落盘：v2_<trackId>_<YYYYMMDD>.json；同名已存在就加时分秒，绝不覆盖。
+- `main()` L763
 
 ### `sup.py`
 
@@ -1039,6 +1059,15 @@
 - `prewarm()` L199 — 赛前把常说的话先合成好。失败就算了，不阻塞。
 - `cache_stats()` L215
 - `main()` L228
+
+### `tyre_labels.py`
+
+- `as_int_id()` L57 — 把 id 规整成 int；拿不到就 None。接受 int / 数字字符串（库里是 TEXT）。
+- `actual_name()` L72 — actual 配方 id → 名字。16->"C5" … 22->"C6", 7->"半雨胎", 8->"全雨胎", 其它/None->None。
+- `visual_color()` L77 — visual id → 颜色。16->"红", 17->"黄", 18->"白", 7->"绿", 8->"蓝", 其它/None->None。
+- `tyre_label()` L87 — 配方 + 视觉 → 展示用的标签字典。
+- `actual_id_of()` L109 — 把各种写法的**物理配方**还原成 C 号 id；还原不出来 None。
+- `visual_id_of()` L127 — 把各种写法的**视觉**还原成 visual id；还原不出来 None。
 
 ### `udpcover.py`
 

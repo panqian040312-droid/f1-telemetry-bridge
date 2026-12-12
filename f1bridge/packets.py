@@ -55,6 +55,13 @@ LAP_DATA = struct.Struct("<IIHBHBHBHB3f15BHHBfB")
 #    但 drsAllowed 被当成 uint16 读 = drsAllowed + 高字节<<8，DRS 距离非零时它就恒为 True。
 #    下面按官方规格（references/规格纯文本-可搜索.txt:1495 起）逐字段对齐。
 CAR_STATUS = struct.Struct("<5B3f2HBBH3Bb3fB3fB")
+# 轮胎三个字段在 CarStatusData 内的字节偏移（2026-12-12 按官方规格核算，
+# 并用 raw 实测核对过 actual=18/visual=17 的组合）：
+#   +25 m_actualTyreCompound uint8  16=C5 17=C4 18=C3 19=C2 20=C1 21=C0 22=C6 7=inter 8=wet
+#   +26 m_visualTyreCompound uint8  16=soft 17=medium 18=hard 7=inter 8=wet（只管颜色）
+#   +27 m_tyresAgeLaps uint8       这套胎已经跑了几圈（0 合法）
+# 包内绝对偏移 = 29（包头）+ 55*carIdx + 上面那个值；三者在同一个包里、同一帧，
+# 所以"配方 ↔ 颜色"天然是同一时刻的一对，不需要额外对齐。
 
 # 单车 CarDamageData 46 字节
 CAR_DAMAGE = struct.Struct("<4f4B4B4B18B")
@@ -374,6 +381,9 @@ def parse_car_status(data, player_idx):
         "maxGears": v[10],
         "drsAllowed": bool(v[11]),
         "drsActivationDistanceM": v[12],
+        # 配方（actual，物理分组用这个）与视觉（visual，只决定颜色）必须分开存。
+        # 下游要显示"黄胎/白胎"只能读 visualTyreCompoundId —— 由 C 号推颜色是错的
+        # （C3 巴西=黄、维加斯=白，见 tyre_labels.py）。
         "actualTyreCompoundId": v[13],
         "actualTyreCompound": _enum(TYRE_COMPOUND, v[13]),
         "visualTyreCompoundId": v[14],
@@ -642,8 +652,15 @@ MOTION = struct.Struct("<3f3f3h3h6f")
 PARTICIPANT = struct.Struct("<7B32sBBHBB12B")
 
 # TyreSets 包（12）：1 字节车号 + 20 套胎（每套 10 字节）+ 1 字节当前套装车
+# 每套布局（官方规格 spec p.15 "Tyre Set Data"，本模块 TYRE_SET 逐字段对得上）：
+#   +0 m_actualTyreCompound uint8   +1 m_visualTyreCompound uint8   +2 m_wear uint8
+#   +3 m_available uint8            +4 m_recommendedSession uint8   +5 m_lifeSpan uint8
+#   +6 m_usableLife uint8           +7 m_lapDeltaTime int16(LE)     +9 m_fitted uint8
+# 全部 20 套固定 10 字节 → 10*20 = 200；包体总长 1+200+1 = 202，包总长 29+202 = 231（= 规格的 231）
 TYRE_SET = struct.Struct("<7BhB")
 TYRE_SET_COUNT = 20
+# visual → 展示名。⚠️ 只用来写字/上色，**绝不参与配方分组**；配方看 TYRE_COMPOUND。
+# 这里没有、也不许有"C 号 → 颜色"的表：C3 在巴西是黄、在维加斯是白。
 VISUAL_TYRE = {16: "软", 17: "中", 18: "硬", 7: "半雨", 8: "全雨"}
 
 # CarSetups 包（5）：每车 50 字节
@@ -759,8 +776,33 @@ def parse_tyre_sets(data):
     """TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。
 
     以前这个包只解析了包头，包体直接扔掉 —— 一场 30 分钟白收 19768 个。
-    长赛距要不要两停、进站该上哪一套，全靠这张表；`lapDeltaMs` 还是
-    "这套旧胎比新胎慢多少"的官方答案，比自己拟合准。
+    长赛距要不要两停、进站该上哪一套，全靠这张表。
+
+    字段口径（2026-12-12 按官方规格 F1-25-udp-spec.txt 核实，并拿两场 raw 验证过）：
+
+    | 本模块键 | 规格字段 | 类型/单位 | 实测结论 |
+    |---|---|---|---|
+    | actual / actualId | m_actualTyreCompound | uint8，C 号 | 物理配方，拟合只能用这个 |
+    | visual / visualId | m_visualTyreCompound | uint8，16/17/18/7/8 | 只决定颜色 |
+    | wear | m_wear | uint8，% | — |
+    | available | m_available | uint8→bool | — |
+    | recommendedSessionId | m_recommendedSession | uint8 | — |
+    | lifeSpanLaps | **m_lifeSpan** | uint8，**圈** | 这套胎还剩几圈：随使用**递减**（实测 C5 用到 wear 3 时 9→8），未用过的套 == usableLifeLaps |
+    | usableLifeLaps | **m_usableLife** | uint8，**圈** | 这个配方建议跑多少圈：**常数**，同一场里不随使用变化（实测 C5=9~10、C4=13~14、C3=15~16、半雨=23~25、全雨=16~17） |
+    | lapDeltaMs | m_lapDeltaTime | **int16**，**毫秒** | **不是"该套胎相对基准的圈速差"** —— 见下面的警告 |
+    | fitted | m_fitted | uint8→bool | — |
+
+    ⚠️ `lapDeltaMs` 的语义（实测推翻了旧注释里"官方答案，比自己拟合准"的说法）：
+      规格原文就写 "Lap delta time in milliseconds **compared to fitted set**"。
+      拉斯维加斯 12-11 正赛 raw 验证：
+        · 装着的那套（fitted=True）**恒为 0**，哪怕它已经从 wear 0 磨到 19；
+        · 一套**从未装车、wear 恒为 0** 的 C3，它的这个值在一个 stint 里从 +558
+          单调漂到 -626，进站后又复位到 +563。
+      说明它 = "这套胎**此刻**相对**当前装着的那套**快/慢多少（含当前那套的磨损）"，
+      是个随时间漂移的活值，**不能**当成"轮胎性能差/退化"来用（会把当前轮胎的
+      退化算两遍）。唯一能安全用的是：同一时刻两套**都没装车**的胎相减 ——
+      那一项把"当前套"的磨损消掉，剩下的才是配方差（实测维加斯 C3-C5 = +897 ms/圈，
+      玩家车，1477/1514 帧稳定）。
     """
     if len(data) < HEADER.size + 1:
         return None
@@ -774,7 +816,9 @@ def parse_tyre_sets(data):
         v = TYRE_SET.unpack_from(data, off)
         sets.append({
             "idx": i,
+            "actualId": v[0],
             "actual": _enum(TYRE_COMPOUND, v[0]),
+            "visualId": v[1],
             "visual": VISUAL_TYRE.get(v[1], str(v[1])),
             "wear": v[2],
             "available": bool(v[3]),
