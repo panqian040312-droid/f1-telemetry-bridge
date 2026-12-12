@@ -5,7 +5,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "raw:raw_20261209_222629_08712_00.bin",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 31,
       "compoundId": 18,
       "compoundUnknown": false,
@@ -41,7 +41,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:40:13",
+      "computedAt": "2026-12-12 21:41:39",
       "shortfall": {
         "laps": 1,
         "ageSpan": 0,
@@ -68,7 +68,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "raw:raw_20261209_222629_08712_00.bin",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 31,
       "compoundId": 18,
       "compoundUnknown": false,
@@ -104,7 +104,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:40:13",
+      "computedAt": "2026-12-12 21:41:39",
       "shortfall": {
         "laps": 1,
         "ageSpan": 0,
@@ -131,7 +131,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "raw:raw_20261209_222629_08712_00.bin",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 31,
       "compoundId": 16,
       "compoundUnknown": false,
@@ -167,7 +167,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:40:13",
+      "computedAt": "2026-12-12 21:41:39",
       "shortfall": {
         "laps": 1,
         "ageSpan": 0,
@@ -194,7 +194,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "raw:raw_20261209_222629_08712_00.bin",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 31,
       "compoundId": 17,
       "compoundUnknown": false,
@@ -260,7 +260,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:40:13",
+      "computedAt": "2026-12-12 21:41:39",
       "anomaly": true,
       "compound": 17,
       "compound_cn": "C4",

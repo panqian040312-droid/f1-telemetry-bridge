@@ -5,7 +5,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 16,
       "compoundId": 19,
       "compoundUnknown": false,
@@ -71,7 +71,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:39:59",
+      "computedAt": "2026-12-12 21:41:25",
       "anomaly": true,
       "compound": 19,
       "compound_cn": "C2",
@@ -93,7 +93,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 16,
       "compoundId": 18,
       "compoundUnknown": false,
@@ -129,7 +129,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:39:59",
+      "computedAt": "2026-12-12 21:41:25",
       "shortfall": {
         "laps": 1,
         "ageSpan": 0,
@@ -156,7 +156,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 16,
       "compoundId": 19,
       "compoundUnknown": false,
@@ -222,7 +222,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:39:59",
+      "computedAt": "2026-12-12 21:41:25",
       "anomaly": true,
       "compound": 19,
       "compound_cn": "C2",
@@ -244,7 +244,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 16,
       "compoundId": 18,
       "compoundUnknown": false,
@@ -310,7 +310,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:39:59",
+      "computedAt": "2026-12-12 21:41:25",
       "anomaly": false,
       "compound": 18,
       "compound_cn": "C3",
@@ -332,7 +332,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 16,
       "compoundId": 17,
       "compoundUnknown": false,
@@ -398,7 +398,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:39:59",
+      "computedAt": "2026-12-12 21:41:25",
       "anomaly": true,
       "compound": 17,
       "compound_cn": "C4",
@@ -420,7 +420,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 16,
       "compoundId": 18,
       "compoundUnknown": false,
@@ -486,7 +486,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:39:59",
+      "computedAt": "2026-12-12 21:41:25",
       "anomaly": true,
       "compound": 18,
       "compound_cn": "C3",
@@ -508,7 +508,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 16,
       "compoundId": 7,
       "compoundUnknown": false,
@@ -574,7 +574,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:39:59",
+      "computedAt": "2026-12-12 21:41:25",
       "anomaly": false,
       "compound": 7,
       "compound_cn": "半雨胎",
@@ -596,7 +596,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 16,
       "compoundId": 8,
       "compoundUnknown": false,
@@ -632,7 +632,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:39:59",
+      "computedAt": "2026-12-12 21:41:25",
       "shortfall": {
         "laps": 3,
         "ageSpan": 2,
@@ -659,7 +659,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 16,
       "compoundId": 18,
       "compoundUnknown": false,
@@ -725,7 +725,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:39:59",
+      "computedAt": "2026-12-12 21:41:25",
       "anomaly": true,
       "compound": 18,
       "compound_cn": "C3",
@@ -747,7 +747,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "db",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 16,
       "compoundId": 7,
       "compoundUnknown": false,
@@ -813,7 +813,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:39:59",
+      "computedAt": "2026-12-12 21:41:25",
       "anomaly": true,
       "compound": 7,
       "compound_cn": "半雨胎",

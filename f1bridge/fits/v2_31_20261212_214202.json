@@ -5,7 +5,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "raw:raw_20261211_134449_08412_00.bin+raw_20261211_141515_08412_01.bin",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 31,
       "compoundId": 16,
       "compoundUnknown": false,
@@ -68,7 +68,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:40:37",
+      "computedAt": "2026-12-12 21:42:02",
       "anomaly": true,
       "compound": 16,
       "compound_cn": "C5",
@@ -90,7 +90,7 @@
     {
       "modelVersion": "stint-fit.v2",
       "source": "raw:raw_20261211_134449_08412_00.bin+raw_20261211_141515_08412_01.bin",
-      "commit": "9454b68",
+      "commit": "922d538",
       "trackId": 31,
       "compoundId": 18,
       "compoundUnknown": false,
@@ -156,7 +156,7 @@
         "ageGap": 0,
         "dup": 0
       },
-      "computedAt": "2026-12-12 21:40:37",
+      "computedAt": "2026-12-12 21:42:02",
       "anomaly": true,
       "compound": 18,
       "compound_cn": "C3",
