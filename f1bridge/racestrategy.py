@@ -163,57 +163,93 @@ def _prior(track_id):
         return None
 
 
-def predict(total_laps, start_comp, rates, prior=None):
-    """按"这套胎能撑多久"给停站窗口 —— 不是按纯时间最优。
+def _plan_cost(total_laps, stints, rates, stops_extra=0.0):
+    """一套方案的累计时间成本：各 stint 退化积分 + 每次进站(损失+掉位置)。"""
+    cost = sum(stint_cost(c, L, rates) for c, L in stints)
+    cost += (len(stints) - 1) * (PIT_LOSS + stops_extra)
+    return cost
 
-    为什么不按纯时间最优：C3 的掉速只有 0.05 s/圈，纯时间最优会算出
-    "第 4 圈就换掉软胎"，因为它没给"进站掉位置"定价。现实中早进=吃车流，
-    所以这里用**物理寿命**定窗口，时间最优只作为参考一并给出。
 
-    窗口 = [寿命−2, 寿命]，再夹在 [MIN_STINT, T−MIN_STINT] 之间。
+def predict(total_laps, start_comp, rates, prior=None, position_cost=3.0):
+    """纯物理预测：这套起跑胎 + 我们的实测退化，他该怎么停。
+
+    不依赖"AI 习惯库"（那玩意儿被红旗污染过，也不该用来预测）。
+    做的是工程师真正做的事：把每种停站次数的总时间算出来，取最小。
+
+    边际判据同时也给出：当"每圈多损失 × 剩余圈数"超过一次进站的代价，
+    就该考虑进站了 —— 这条对实时判断对手"快撑不住了"最有用。
     """
+    cands = []
+    for n in (0, 1, 2, 3):
+        if n == 0:
+            if life_laps(start_comp, rates) < total_laps:
+                continue
+            cands.append({"stops": 0, "pitLaps": [],
+                          "cost": _plan_cost(total_laps, [(start_comp, total_laps)], rates)})
+            continue
+        second = "C3" if start_comp != "C3" else "C4"
+        if n == 1:
+            for L in range(MIN_STINT, total_laps - MIN_STINT + 1):
+                c = _plan_cost(total_laps, [(start_comp, L), (second, total_laps - L)],
+                               rates, position_cost)
+                cands.append({"stops": 1, "pitLaps": [L], "cost": round(c, 1)})
+        elif n == 2:
+            for L1 in range(MIN_STINT, total_laps - 2 * MIN_STINT + 1):
+                for L2 in range(MIN_STINT, total_laps - L1 - MIN_STINT + 1):
+                    c = _plan_cost(total_laps, [(start_comp, L1), (second, L2),
+                                                (second, total_laps - L1 - L2)],
+                                   rates, position_cost)
+                    cands.append({"stops": 2, "pitLaps": [L1, L1 + L2],
+                                  "cost": round(c, 1)})
+    if not cands:
+        return None
+    cands.sort(key=lambda x: x["cost"])
+    best = cands[0]
+    # 同一档停站次数里，最早/最晚窗口（成本在最优 +1.5 s 以内的都算合理）
+    same = [c for c in cands if c["stops"] == best["stops"] and c["cost"] <= best["cost"] + 1.5]
+    laps = sorted(c["pitLaps"][0] if c["pitLaps"] else total_laps for c in same)
+    win = [laps[0], laps[-1]] if laps else None
     life = life_laps(start_comp, rates)
-    if life >= total_laps:                 # 一套胎能跑完 → 理论上可以不停
-        return {"start": start_comp, "lifeLaps": round(life, 1), "stops": 0,
-                "window": None, "pitLaps": [],
-                "timeOptimal1": {"pitLap": best_one_stop(total_laps, start_comp, rates)[1]},
-                "timeOptimal2": {},
-                "mathSays": "起跑 %s，实测能撑 %.0f 圈 ≥ 全程 %d 圈 → 理论上可以零停。"
-                            % (start_comp, life, total_laps)}
-    hi = int(min(total_laps - MIN_STINT, round(life)))
-    lo = max(MIN_STINT, hi - 2)
-    # 剩下那段要跑完：如果白胎也扛不住，才需要第二停
-    rest = total_laps - hi
-    second_life = max(life_laps(c, rates) for c in rates)
-    stops = 1 if rest <= second_life else 2
-    one = best_one_stop(total_laps, start_comp, rates)
-    two = best_two_stop(total_laps, start_comp, rates)
-    # 有先验就用先验的停站圈（AI 按剧本跑，物理只当上限校验）
-    if prior and len(prior.get("firstStop") or []) >= 5:
-        fs = prior["firstStop"]
-        med = fs[len(fs) // 2]
-        lo2, hi2 = max(MIN_STINT, med - 2), min(hi, med + 2)
-        return {"start": start_comp, "lifeLaps": round(life, 1),
-                # 二停样本太少（今天只有 1 台车）就不硬说二停
-                "stops": (2 if len(prior.get("secondStop") or []) >= 3 else stops),
-                "window": [lo2, hi2], "pitLaps": [med],
-                "prior": {"firstStopMedian": med, "samples": prior.get("sample"),
-                          "secondStopMedian": (prior["secondStop"][len(prior["secondStop"]) // 2]
-                                                if prior.get("secondStop") else None)},
-                "mathSays": ("起跑 %s：物理能撑 %.0f 圈，但这款游戏的 AI 按剧本跑 —— "
-                             "上一场他们第 %d 圈前后首次进站、%s 第二次。"
-                             % (start_comp, life, med,
-                                ("第 %d 圈" % prior["secondStop"][len(prior["secondStop"]) // 2])
-                                if prior.get("secondStop") else "没有第二次"))}
+
+    # 边际判据：每圈多损失 × 剩余圈数，什么时候超过"进站一次"的代价
+    marginal = []
+    r = rates[start_comp]["degr"]
+    for L in range(1, total_laps):
+        extra = r * (L - 1) * (total_laps - L)
+        if extra >= PIT_LOSS + position_cost:
+            marginal.append(L)
     return {"start": start_comp, "lifeLaps": round(life, 1),
-            "stops": stops, "window": [lo, hi],
-            "pitLaps": [hi],
-            "timeOptimal1": {"pitLap": one[1], "cost": round(one[0], 1)},
-            "timeOptimal2": {"pitLaps": [two[1], two[1] + two[2]],
-                             "cost": round(two[0], 1)},
-            "mathSays": ("起跑 %s，实测最多撑 %.0f 圈 → 第 %d–%d 圈必须进（%d 停）。"
-                         "纯时间最优会算第 %d 圈，但那要吃掉车流，不推荐。"
-                         % (start_comp, life, lo, hi, stops, one[1]))}
+            "stops": best["stops"], "pitLaps": best["pitLaps"],
+            "window": win, "cost": best["cost"],
+            "marginalPitFrom": marginal[0] if marginal else None,
+            "alternatives": cands[:3],
+            "mathSays": ("起跑 %s（实测寿命 %.0f 圈）：最优 %d 停，%s；"
+                         "按边际算，第 %s 圈之后每圈损失就超过一次进站。"
+                         % (start_comp, life, best["stops"],
+                            ("第 %s 圈进" % "、".join(str(x) for x in best["pitLaps"]))
+                            if best["pitLaps"] else "一套胎跑完",
+                            (marginal[0] if marginal else "—")))}
+
+
+def predict_next_stop(current_lap, total_laps, age_now, comp, pace_loss_s_per_lap,
+                      rates):
+    """实时：他还撑得住吗、大概第几圈进。
+
+    用户要的那种"根据他现在的圈速表现推测"——用他自己的掉速，不是我们的。
+    """
+    remain = max(0, total_laps - current_lap)
+    if remain <= 0:
+        return None
+    life_left = max(0.0, life_laps(comp, rates) - age_now)
+    # 他现在的掉速如果持续，剩余圈数里累计多损失多少
+    extra = pace_loss_s_per_lap * remain * (remain + 1) / 2.0
+    need = extra >= (PIT_LOSS * 0.8)
+    return {"lapsLeftPhys": round(life_left, 1),
+            "projectedLoss": round(extra, 1),
+            "shouldPitSoon": need,
+            "note": ("按他当前的掉速 %.2f s/圈，剩余 %d 圈要多损失 %.1f 秒 %s"
+                     % (pace_loss_s_per_lap, remain, extra,
+                        "→ 该进了（超过进站损失八成）" if need else "→ 还能撑"))}
 
 
 def read_start_compounds(path, at_lap=3):
@@ -297,9 +333,8 @@ def main():
         return 1
     print("总圈数 %d｜每车起跑胎：%s" % (args.laps, comps))
     print("%-6s %-5s %-6s %-10s %s" % ("车号", "起跑", "寿命", "最优停站", "窗口"))
-    prior = _prior(args.track)
     for idx in sorted(comps):
-        p = predict(args.laps, comps[idx], rates, prior)
+        p = predict(args.laps, comps[idx], rates)
         if idx == PLAYER:
             continue
         print("%-6d %-5s %-6.0f %-10s %s" % (
