@@ -1,0 +1,836 @@
+{
+  "modelVersion": "stint-fit.v2",
+  "trackId": 16,
+  "fits": [
+    {
+      "modelVersion": "stint-fit.v2",
+      "source": "db",
+      "commit": "922d538",
+      "trackId": 16,
+      "compoundId": 19,
+      "compoundUnknown": false,
+      "compoundName": "C2",
+      "visualId": null,
+      "sessions": [
+        1
+      ],
+      "nLaps": 7,
+      "ageRange": [
+        0,
+        6
+      ],
+      "fuelRefKg": 17.39,
+      "kFuelSPerKg": 0.03,
+      "fuelMode": "full",
+      "fuelLapsKnown": 7,
+      "fuelLapsImputed": 0,
+      "fuelCorrected": true,
+      "insufficient": false,
+      "linear": {
+        "a": 74.56894000000001,
+        "b": -0.33232,
+        "holdoutMAE": 0.35531999999999186,
+        "holdoutRMSE": 0.3626330845358613,
+        "r2Train": 0.9672370149273186,
+        "r2All": 0.8563669641337821,
+        "trainLaps": 5,
+        "holdoutLaps": 2
+      },
+      "quadratic": {
+        "alpha": -0.3786628571428554,
+        "beta": 0.011585714285712798,
+        "c": 74.59211142857144,
+        "holdoutMAE": 0.2336700000000249,
+        "holdoutRMSE": 0.23583875211680513,
+        "r2Train": 0.9688828776681647,
+        "r2All": 0.929827330233395,
+        "betaNegative": false,
+        "trainLaps": 5,
+        "holdoutLaps": 2
+      },
+      "chosen": "linear",
+      "chosenReason": "样本 7 圈 <10，二次三参数不可信；留出 MAE 线性 0.355 vs 二次 0.234",
+      "confidence": "low",
+      "residual": {
+        "mean": 0.10151999999998752,
+        "std": 0.2071622635244397,
+        "max": 0.4277799999999843
+      },
+      "cliffDetected": false,
+      "cliff": {
+        "detected": false,
+        "age": null,
+        "wearPctPerLap": 2.1785714285714284,
+        "estimatedCliffAge": 37.75409836065574,
+        "reason": "样本最大胎龄 6.0 未到拐点 37.8，不外推"
+      },
+      "exclusions": {
+        "invalid": 0,
+        "pit": 0,
+        "outlier": 0,
+        "ageGap": 0,
+        "dup": 0
+      },
+      "computedAt": "2026-12-12 21:41:25",
+      "anomaly": true,
+      "compound": 19,
+      "compound_cn": "C2",
+      "laps": 7,
+      "age_range": [
+        0,
+        6
+      ],
+      "wear_per_lap": 2.18,
+      "wear_r2": 0.996,
+      "lap_ms_range": [
+        72749.0,
+        74532.0
+      ],
+      "fuel_ref_kg": 17.39,
+      "degr_s_per_lap": -0.3323,
+      "degr_r2": 0.856
+    },
+    {
+      "modelVersion": "stint-fit.v2",
+      "source": "db",
+      "commit": "922d538",
+      "trackId": 16,
+      "compoundId": 18,
+      "compoundUnknown": false,
+      "compoundName": "C3",
+      "visualId": null,
+      "sessions": [
+        3
+      ],
+      "nLaps": 5,
+      "ageRange": [
+        0,
+        4
+      ],
+      "fuelRefKg": 8.67,
+      "kFuelSPerKg": 0.03,
+      "fuelMode": "full",
+      "fuelLapsKnown": 5,
+      "fuelLapsImputed": 0,
+      "fuelCorrected": true,
+      "insufficient": true,
+      "linear": null,
+      "quadratic": null,
+      "chosen": "none",
+      "chosenReason": "样本不足（5 圈/跨度 4，需 6 圈且跨度 4），不出参数",
+      "confidence": "none",
+      "residual": null,
+      "cliffDetected": null,
+      "cliff": {},
+      "exclusions": {
+        "invalid": 0,
+        "pit": 0,
+        "outlier": 0,
+        "ageGap": 0,
+        "dup": 0
+      },
+      "computedAt": "2026-12-12 21:41:25",
+      "shortfall": {
+        "laps": 1,
+        "ageSpan": 0,
+        "needLaps": 6,
+        "needAgeSpan": 4
+      },
+      "compound": 18,
+      "compound_cn": "C3",
+      "laps": 5,
+      "age_range": [
+        0,
+        4
+      ],
+      "wear_per_lap": null,
+      "wear_r2": null,
+      "lap_ms_range": [
+        72045.0,
+        73076.0
+      ],
+      "fuel_ref_kg": 8.67,
+      "degr_s_per_lap": null,
+      "degr_r2": null
+    },
+    {
+      "modelVersion": "stint-fit.v2",
+      "source": "db",
+      "commit": "922d538",
+      "trackId": 16,
+      "compoundId": 19,
+      "compoundUnknown": false,
+      "compoundName": "C2",
+      "visualId": null,
+      "sessions": [
+        4
+      ],
+      "nLaps": 9,
+      "ageRange": [
+        0,
+        8
+      ],
+      "fuelRefKg": 8.65,
+      "kFuelSPerKg": 0.03,
+      "fuelMode": "full",
+      "fuelLapsKnown": 9,
+      "fuelLapsImputed": 0,
+      "fuelCorrected": true,
+      "insufficient": false,
+      "linear": {
+        "a": 72.45827619047618,
+        "b": 0.10030285714285624,
+        "holdoutMAE": 1.1507371428571531,
+        "holdoutRMSE": 1.1670107030511114,
+        "r2Train": 0.14068684895431238,
+        "r2All": 0.1970338110312322,
+        "trainLaps": 6,
+        "holdoutLaps": 3
+      },
+      "quadratic": {
+        "alpha": 0.37235642857142215,
+        "beta": -0.054410714285713584,
+        "c": 72.27690714285716,
+        "holdoutMAE": 2.130129999999999,
+        "holdoutRMSE": 2.1427544463456387,
+        "r2Train": 0.22900591503343593,
+        "r2All": -1.293096604992357,
+        "betaNegative": true,
+        "trainLaps": 6,
+        "holdoutLaps": 3
+      },
+      "chosen": "linear",
+      "chosenReason": "二次 β=-0.0544 < 0（越跑越快），按异常处理不用；留出 MAE 线性 1.151 vs 二次 2.130",
+      "confidence": "low",
+      "residual": {
+        "mean": 0.38357904761905576,
+        "std": 0.7572702124002144,
+        "max": 1.41970666666667
+      },
+      "cliffDetected": false,
+      "cliff": {
+        "detected": false,
+        "age": null,
+        "wearPctPerLap": 2.716666666666667,
+        "estimatedCliffAge": 29.97137014314928,
+        "reason": "样本最大胎龄 8.0 未到拐点 30.0，不外推"
+      },
+      "exclusions": {
+        "invalid": 0,
+        "pit": 0,
+        "outlier": 0,
+        "ageGap": 0,
+        "dup": 0
+      },
+      "computedAt": "2026-12-12 21:41:25",
+      "anomaly": true,
+      "compound": 19,
+      "compound_cn": "C2",
+      "laps": 9,
+      "age_range": [
+        0,
+        8
+      ],
+      "wear_per_lap": 2.72,
+      "wear_r2": 0.95,
+      "lap_ms_range": [
+        72120.0,
+        74226.0
+      ],
+      "fuel_ref_kg": 8.65,
+      "degr_s_per_lap": 0.1003,
+      "degr_r2": 0.197
+    },
+    {
+      "modelVersion": "stint-fit.v2",
+      "source": "db",
+      "commit": "922d538",
+      "trackId": 16,
+      "compoundId": 18,
+      "compoundUnknown": false,
+      "compoundName": "C3",
+      "visualId": null,
+      "sessions": [
+        4
+      ],
+      "nLaps": 12,
+      "ageRange": [
+        0,
+        11
+      ],
+      "fuelRefKg": 5.81,
+      "kFuelSPerKg": 0.03,
+      "fuelMode": "full",
+      "fuelLapsKnown": 12,
+      "fuelLapsImputed": 0,
+      "fuelCorrected": true,
+      "insufficient": false,
+      "linear": {
+        "a": 73.0335,
+        "b": 0.04885357142856995,
+        "holdoutMAE": 0.9226749999999981,
+        "holdoutRMSE": 1.3829309070474538,
+        "r2Train": 0.2132429812369585,
+        "r2All": 0.12425221823886612,
+        "trainLaps": 8,
+        "holdoutLaps": 4
+      },
+      "quadratic": {
+        "alpha": -0.09830892857164929,
+        "beta": 0.021023214285743108,
+        "c": 73.18066250000028,
+        "holdoutMAE": 0.9193401785715771,
+        "holdoutRMSE": 1.0991763815764262,
+        "r2Train": 0.371200511406505,
+        "r2All": 0.43999654921620746,
+        "betaNegative": false,
+        "trainLaps": 8,
+        "holdoutLaps": 4
+      },
+      "chosen": "linear",
+      "chosenReason": "留出 MAE 线性 0.923 ≈ 二次 0.919（差 0.003 s，不够 15%），保守用线性",
+      "confidence": "low",
+      "residual": {
+        "mean": 0.188422023809526,
+        "std": 0.8175077167262028,
+        "max": 2.6959107142857164
+      },
+      "cliffDetected": false,
+      "cliff": {
+        "detected": false,
+        "age": null,
+        "wearPctPerLap": 4.048951048951049,
+        "estimatedCliffAge": 17.807714450201495,
+        "reason": "样本最大胎龄 11.0 未到拐点 17.8，不外推"
+      },
+      "exclusions": {
+        "invalid": 0,
+        "pit": 0,
+        "outlier": 0,
+        "ageGap": 0,
+        "dup": 0
+      },
+      "computedAt": "2026-12-12 21:41:25",
+      "anomaly": false,
+      "compound": 18,
+      "compound_cn": "C3",
+      "laps": 12,
+      "age_range": [
+        0,
+        11
+      ],
+      "wear_per_lap": 4.05,
+      "wear_r2": 0.96,
+      "lap_ms_range": [
+        72863.0,
+        76094.0
+      ],
+      "fuel_ref_kg": 5.81,
+      "degr_s_per_lap": 0.0489,
+      "degr_r2": 0.124
+    },
+    {
+      "modelVersion": "stint-fit.v2",
+      "source": "db",
+      "commit": "922d538",
+      "trackId": 16,
+      "compoundId": 17,
+      "compoundUnknown": false,
+      "compoundName": "C4",
+      "visualId": null,
+      "sessions": [
+        15
+      ],
+      "nLaps": 11,
+      "ageRange": [
+        0,
+        10
+      ],
+      "fuelRefKg": 17.54,
+      "kFuelSPerKg": 0.03,
+      "fuelMode": "full",
+      "fuelLapsKnown": 11,
+      "fuelLapsImputed": 0,
+      "fuelCorrected": true,
+      "insufficient": false,
+      "linear": {
+        "a": 73.92669166666667,
+        "b": -0.11085119047618958,
+        "holdoutMAE": 2.0812357142857016,
+        "holdoutRMSE": 2.2164134415347867,
+        "r2Train": 0.04000086101507361,
+        "r2All": -0.4287500546470464,
+        "trainLaps": 8,
+        "holdoutLaps": 3
+      },
+      "quadratic": {
+        "alpha": -1.2231136904762023,
+        "beta": 0.15889464285714464,
+        "c": 75.03895416666668,
+        "holdoutMAE": 1.9970601190476789,
+        "holdoutRMSE": 2.1145443482399067,
+        "r2Train": 0.3687518880077011,
+        "r2All": -0.13560131864927083,
+        "betaNegative": false,
+        "trainLaps": 8,
+        "holdoutLaps": 3
+      },
+      "chosen": "linear",
+      "chosenReason": "留出 MAE 线性 2.081 ≈ 二次 1.997（差 0.084 s，不够 15%），保守用线性",
+      "confidence": "low",
+      "residual": {
+        "mean": 0.5676097402597303,
+        "std": 1.5702772838560806,
+        "max": 2.9334202380952235
+      },
+      "cliffDetected": false,
+      "cliff": {
+        "detected": false,
+        "age": null,
+        "wearPctPerLap": 4.463636363636364,
+        "estimatedCliffAge": 17.74949083503055,
+        "reason": "样本最大胎龄 10.0 未到拐点 17.7，不外推"
+      },
+      "exclusions": {
+        "invalid": 0,
+        "pit": 0,
+        "outlier": 0,
+        "ageGap": 0,
+        "dup": 0
+      },
+      "computedAt": "2026-12-12 21:41:25",
+      "anomaly": true,
+      "compound": 17,
+      "compound_cn": "C4",
+      "laps": 11,
+      "age_range": [
+        0,
+        10
+      ],
+      "wear_per_lap": 4.46,
+      "wear_r2": 0.999,
+      "lap_ms_range": [
+        71779.0,
+        76514.0
+      ],
+      "fuel_ref_kg": 17.54,
+      "degr_s_per_lap": -0.1109,
+      "degr_r2": -0.429
+    },
+    {
+      "modelVersion": "stint-fit.v2",
+      "source": "db",
+      "commit": "922d538",
+      "trackId": 16,
+      "compoundId": 18,
+      "compoundUnknown": false,
+      "compoundName": "C3",
+      "visualId": null,
+      "sessions": [
+        22
+      ],
+      "nLaps": 7,
+      "ageRange": [
+        0,
+        6
+      ],
+      "fuelRefKg": 51.5,
+      "kFuelSPerKg": 0.03,
+      "fuelMode": "full",
+      "fuelLapsKnown": 7,
+      "fuelLapsImputed": 0,
+      "fuelCorrected": true,
+      "insufficient": false,
+      "linear": {
+        "a": 75.24546000000001,
+        "b": -0.33648000000000167,
+        "holdoutMAE": 4.512929999999997,
+        "holdoutRMSE": 4.912713690110588,
+        "r2Train": 0.09469599996794775,
+        "r2All": -0.7312164236704544,
+        "trainLaps": 5,
+        "holdoutLaps": 2
+      },
+      "quadratic": {
+        "alpha": -3.384994285714345,
+        "beta": 0.7621285714285847,
+        "c": 76.76971714285719,
+        "holdoutMAE": 3.4894200000001305,
+        "holdoutRMSE": 3.5641977391835287,
+        "r2Train": 0.7748349487567208,
+        "r2All": 0.17680066395263005,
+        "betaNegative": false,
+        "trainLaps": 5,
+        "holdoutLaps": 2
+      },
+      "chosen": "linear",
+      "chosenReason": "样本 7 圈 <10，二次三参数不可信；留出 MAE 线性 4.513 vs 二次 3.489",
+      "confidence": "low",
+      "residual": {
+        "mean": 1.2894085714285686,
+        "std": 2.9054960333330846,
+        "max": 6.454120000000003
+      },
+      "cliffDetected": false,
+      "cliff": {
+        "detected": false,
+        "age": null,
+        "wearPctPerLap": 3.2142857142857144,
+        "estimatedCliffAge": 24.955555555555552,
+        "reason": "样本最大胎龄 6.0 未到拐点 25.0，不外推"
+      },
+      "exclusions": {
+        "invalid": 0,
+        "pit": 0,
+        "outlier": 1,
+        "ageGap": 0,
+        "dup": 0
+      },
+      "computedAt": "2026-12-12 21:41:25",
+      "anomaly": true,
+      "compound": 18,
+      "compound_cn": "C3",
+      "laps": 7,
+      "age_range": [
+        0,
+        6
+      ],
+      "wear_per_lap": 3.21,
+      "wear_r2": 0.999,
+      "lap_ms_range": [
+        72906.0,
+        79435.0
+      ],
+      "fuel_ref_kg": 51.5,
+      "degr_s_per_lap": -0.3365,
+      "degr_r2": -0.731
+    },
+    {
+      "modelVersion": "stint-fit.v2",
+      "source": "db",
+      "commit": "922d538",
+      "trackId": 16,
+      "compoundId": 7,
+      "compoundUnknown": false,
+      "compoundName": "半雨胎",
+      "visualId": 7,
+      "sessions": [
+        22
+      ],
+      "nLaps": 13,
+      "ageRange": [
+        1,
+        13
+      ],
+      "fuelRefKg": 38.12,
+      "kFuelSPerKg": 0.03,
+      "fuelMode": "full",
+      "fuelLapsKnown": 13,
+      "fuelLapsImputed": 0,
+      "fuelCorrected": true,
+      "insufficient": false,
+      "linear": {
+        "a": 81.35235833333333,
+        "b": 0.387515,
+        "holdoutMAE": 1.6665983333333365,
+        "holdoutRMSE": 1.757197864612469,
+        "r2Train": 0.7323807995545384,
+        "r2All": 0.749504182036453,
+        "trainLaps": 9,
+        "holdoutLaps": 4
+      },
+      "quadratic": {
+        "alpha": -0.5787025324673598,
+        "beta": 0.09662175324673737,
+        "c": 83.12375714285677,
+        "holdoutMAE": 2.2724070779215886,
+        "holdoutRMSE": 2.4085983148297445,
+        "r2Train": 0.9661079734199524,
+        "r2All": 0.6217371604646551,
+        "betaNegative": false,
+        "trainLaps": 9,
+        "holdoutLaps": 4
+      },
+      "chosen": "linear",
+      "chosenReason": "留出 MAE 线性 1.667 ≈ 二次 2.272（差 -0.606 s，不够 15%），保守用线性",
+      "confidence": "low",
+      "residual": {
+        "mean": 0.3958443589743625,
+        "std": 1.096965994427516,
+        "max": 2.1690466666666737
+      },
+      "cliffDetected": false,
+      "cliff": {
+        "detected": false,
+        "age": null,
+        "wearPctPerLap": 2.0604395604395602,
+        "estimatedCliffAge": 37.464000000000006,
+        "reason": "样本最大胎龄 13.0 未到拐点 37.5，不外推"
+      },
+      "exclusions": {
+        "invalid": 0,
+        "pit": 0,
+        "outlier": 1,
+        "ageGap": 0,
+        "dup": 0
+      },
+      "computedAt": "2026-12-12 21:41:25",
+      "anomaly": false,
+      "compound": 7,
+      "compound_cn": "半雨胎",
+      "laps": 13,
+      "age_range": [
+        1,
+        13
+      ],
+      "wear_per_lap": 2.06,
+      "wear_r2": 0.97,
+      "lap_ms_range": [
+        81853.0,
+        88071.0
+      ],
+      "fuel_ref_kg": 38.12,
+      "degr_s_per_lap": 0.3875,
+      "degr_r2": 0.75
+    },
+    {
+      "modelVersion": "stint-fit.v2",
+      "source": "db",
+      "commit": "922d538",
+      "trackId": 16,
+      "compoundId": 8,
+      "compoundUnknown": false,
+      "compoundName": "全雨胎",
+      "visualId": 8,
+      "sessions": [
+        22
+      ],
+      "nLaps": 3,
+      "ageRange": [
+        1,
+        3
+      ],
+      "fuelRefKg": 17.98,
+      "kFuelSPerKg": 0.03,
+      "fuelMode": "full",
+      "fuelLapsKnown": 3,
+      "fuelLapsImputed": 0,
+      "fuelCorrected": true,
+      "insufficient": true,
+      "linear": null,
+      "quadratic": null,
+      "chosen": "none",
+      "chosenReason": "样本不足（3 圈/跨度 2，需 6 圈且跨度 4），不出参数",
+      "confidence": "none",
+      "residual": null,
+      "cliffDetected": null,
+      "cliff": {},
+      "exclusions": {
+        "invalid": 0,
+        "pit": 0,
+        "outlier": 1,
+        "ageGap": 0,
+        "dup": 0
+      },
+      "computedAt": "2026-12-12 21:41:25",
+      "shortfall": {
+        "laps": 3,
+        "ageSpan": 2,
+        "needLaps": 6,
+        "needAgeSpan": 4
+      },
+      "compound": 8,
+      "compound_cn": "全雨胎",
+      "laps": 3,
+      "age_range": [
+        1,
+        3
+      ],
+      "wear_per_lap": 3.0,
+      "wear_r2": 1.0,
+      "lap_ms_range": [
+        84900.0,
+        86774.0
+      ],
+      "fuel_ref_kg": 17.98,
+      "degr_s_per_lap": null,
+      "degr_r2": null
+    },
+    {
+      "modelVersion": "stint-fit.v2",
+      "source": "db",
+      "commit": "922d538",
+      "trackId": 16,
+      "compoundId": 18,
+      "compoundUnknown": false,
+      "compoundName": "C3",
+      "visualId": null,
+      "sessions": [
+        28
+      ],
+      "nLaps": 7,
+      "ageRange": [
+        0,
+        6
+      ],
+      "fuelRefKg": 51.51,
+      "kFuelSPerKg": 0.03,
+      "fuelMode": "full",
+      "fuelLapsKnown": 7,
+      "fuelLapsImputed": 0,
+      "fuelCorrected": true,
+      "insufficient": false,
+      "linear": {
+        "a": 75.80214000000001,
+        "b": -0.40577000000000113,
+        "holdoutMAE": 4.039695000000002,
+        "holdoutRMSE": 4.1622484759141924,
+        "r2Train": 0.15939432315353208,
+        "r2All": -1.0237856738038302,
+        "trainLaps": 5,
+        "holdoutLaps": 2
+      },
+      "quadratic": {
+        "alpha": -3.241684285714172,
+        "beta": 0.7089785714285441,
+        "c": 77.22009714285709,
+        "holdoutMAE": 3.40457999999974,
+        "holdoutRMSE": 3.711890720643315,
+        "r2Train": 0.8406454500325304,
+        "r2All": -0.36387760280992754,
+        "betaNegative": false,
+        "trainLaps": 5,
+        "holdoutLaps": 2
+      },
+      "chosen": "linear",
+      "chosenReason": "样本 7 圈 <10，二次三参数不可信；留出 MAE 线性 4.040 vs 二次 3.405",
+      "confidence": "low",
+      "residual": {
+        "mean": 1.1541985714285679,
+        "std": 2.48802318091808,
+        "max": 5.042280000000005
+      },
+      "cliffDetected": false,
+      "cliff": {
+        "detected": false,
+        "age": null,
+        "wearPctPerLap": 3.357142857142857,
+        "estimatedCliffAge": 23.851063829787233,
+        "reason": "样本最大胎龄 6.0 未到拐点 23.9，不外推"
+      },
+      "exclusions": {
+        "invalid": 0,
+        "pit": 0,
+        "outlier": 1,
+        "ageGap": 0,
+        "dup": 0
+      },
+      "computedAt": "2026-12-12 21:41:25",
+      "anomaly": true,
+      "compound": 18,
+      "compound_cn": "C3",
+      "laps": 7,
+      "age_range": [
+        0,
+        6
+      ],
+      "wear_per_lap": 3.36,
+      "wear_r2": 0.999,
+      "lap_ms_range": [
+        73630.0,
+        78162.0
+      ],
+      "fuel_ref_kg": 51.51,
+      "degr_s_per_lap": -0.4058,
+      "degr_r2": -1.024
+    },
+    {
+      "modelVersion": "stint-fit.v2",
+      "source": "db",
+      "commit": "922d538",
+      "trackId": 16,
+      "compoundId": 7,
+      "compoundUnknown": false,
+      "compoundName": "半雨胎",
+      "visualId": 7,
+      "sessions": [
+        28
+      ],
+      "nLaps": 26,
+      "ageRange": [
+        1,
+        27
+      ],
+      "fuelRefKg": 38.01,
+      "kFuelSPerKg": 0.03,
+      "fuelMode": "full",
+      "fuelLapsKnown": 26,
+      "fuelLapsImputed": 0,
+      "fuelCorrected": true,
+      "insufficient": false,
+      "linear": {
+        "a": 82.7220339869281,
+        "b": 0.39313209494324053,
+        "holdoutMAE": 3.6795976350189115,
+        "holdoutRMSE": 3.962634408264086,
+        "r2Train": 0.7735543516362355,
+        "r2All": -0.31030085119803386,
+        "trainLaps": 18,
+        "holdoutLaps": 8
+      },
+      "quadratic": {
+        "alpha": 0.9678399380805764,
+        "beta": -0.030247781217754042,
+        "c": 80.80634117647024,
+        "holdoutMAE": 0.9906687306505724,
+        "holdoutRMSE": 1.275482638308939,
+        "r2Train": 0.8712464859181455,
+        "r2All": 0.7737272808698015,
+        "betaNegative": true,
+        "trainLaps": 18,
+        "holdoutLaps": 8
+      },
+      "chosen": "linear",
+      "chosenReason": "二次 β=-0.0302 < 0（越跑越快），按异常处理不用；留出 MAE 线性 3.680 vs 二次 0.991",
+      "confidence": "low",
+      "residual": {
+        "mean": -1.1321838876981194,
+        "std": 2.3821446554940384,
+        "max": 5.622900550395585
+      },
+      "cliffDetected": false,
+      "cliff": {
+        "detected": false,
+        "age": null,
+        "wearPctPerLap": 1.5208268733850128,
+        "estimatedCliffAge": 48.843142585292924,
+        "reason": "样本最大胎龄 27.0 未到拐点 48.8，不外推"
+      },
+      "exclusions": {
+        "invalid": 0,
+        "pit": 0,
+        "outlier": 1,
+        "ageGap": 0,
+        "dup": 0
+      },
+      "computedAt": "2026-12-12 21:41:25",
+      "anomaly": true,
+      "compound": 7,
+      "compound_cn": "半雨胎",
+      "laps": 26,
+      "age_range": [
+        1,
+        27
+      ],
+      "wear_per_lap": 1.52,
+      "wear_r2": 0.99,
+      "lap_ms_range": [
+        82075.0,
+        89785.0
+      ],
+      "fuel_ref_kg": 38.01,
+      "degr_s_per_lap": 0.3931,
+      "degr_r2": -0.31
+    }
+  ]
+}
