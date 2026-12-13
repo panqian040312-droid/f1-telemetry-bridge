@@ -785,6 +785,13 @@ def main(argv=None):
         laps = read_raw_files(paths)
         src = "raw:%s" % "+".join(os.path.basename(p) for p in paths)
         track_id = args.track
+        if track_id is None:
+            # 没给 --track 就从包里认（Session 包的 trackId）。以前会写出一份
+            # trackId=null 的 v2_unknown_*.json，下一个人根本不知道是哪个赛道。
+            seen = [l.get("trackId") for l in laps if l.get("trackId") is not None]
+            if seen:
+                track_id = max(set(seen), key=seen.count)
+                print("赛道：从 raw 自动认出 trackId=%d" % track_id)
         print("来源：%s（%d 圈记录）" % (src[4:], len(laps)))
     else:
         laps = read_laps(db_path=args.db, track_id=args.track)
