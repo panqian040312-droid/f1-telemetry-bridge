@@ -10,7 +10,15 @@
   · **真实拟合**：直接读 `fits/v2_31_race_20261212.json`（拉斯维加斯正赛），
     换算成 tyre_model 契约 dict 后注入 `plan_race(models=...)` —— 全程不碰 IO、
     A 的 `tyre_model.py` 落不落地都能跑；
-  · **合成模型**：只为把"负退化""过 cliff 加倍""寿命够长"这些分支逼出来。
+  · **合成模型**：只为把"过 cliff 加倍""寿命够长"这些分支逼出来。
+
+🔴 2026-12-13（第三轮审计后）契约变更，两条都要记住：
+  1. **实测斜率为负的配方不再进枚举**。负斜率不是"胎越跑越快"，是油量/赛道演化没扣净；
+     把它钳成 0 会让优化器把几十圈塞给"免费"的那套胎（审计实测：推荐 C5 4 圈 + C3 21 圈）。
+     现在这类配方直接判"不可用"，要出策略必须给 `assume_deg_s_per_lap`（float 只给起跑胎，
+     dict 可按配方给），或重新标定。
+  2. 维加斯正赛两套胎实测都是负斜率 → **默认路径现在会 available=False**。这不是回归，
+     是修掉了"用不可信数据报确定结论"。
 """
 import json
 import os
@@ -93,9 +101,29 @@ def naive(mods):
 
 
 # ---------------------------------------------------------------- 用例
-def t01_vegas_25_laps():
-    """25 圈、C5 起跑、维加斯真实拟合 → 一停/两停都有，best 存在，圈数严格相等。"""
+IMPOSSIBLE = "C5"   # 负斜率，见文件头
+
+
+def assumed_map():
+    """维加斯真实拟合 + 按旧标定补正斜率（0.45 / 0.05），用于能出方案的分支。"""
+    m = vegas_models()
+    m["C5"] = dict(m["C5"], b=0.45, _assumed=True)
+    m["C3"] = dict(m["C3"], b=0.05, _assumed=True)
+    return m
+
+
+def t00_negative_is_refused():
+    """实测负斜率且没给假设 → 必须拒绝出结果（旧版会给一份看起来确定的方案）。"""
     plan = rs.plan_race(25, "C5", 31, models=vegas_models())
+    check("负斜率 → available=False", plan["available"] is False, plan["reason"])
+    check("原因里说清是负斜率、不是「胎越跑越快」",
+          "负" in plan["reason"] and "assume" in plan["reason"], plan["reason"])
+    check("不给任何候选", plan["candidates"] == [], plan["candidates"])
+
+
+def t01_vegas_25_laps():
+    """25 圈、C5 起跑、维加斯真实拟合（补正斜率后）→ 一停/两停都有，圈数严格相等。"""
+    plan = rs.plan_race(25, "C5", 31, models=assumed_map())
     check("available=True", plan["available"], plan["reason"])
     if not plan["available"]:
         return
@@ -127,7 +155,7 @@ def t01_vegas_25_laps():
 
 def t02_three_stops():
     """max_stops=3 → 必须有 3 停候选（4 段、相邻配方不同、每段 ≥ 4 圈）。"""
-    plan = rs.plan_race(25, "C5", 31, models=vegas_models(), max_stops=3)
+    plan = rs.plan_race(25, "C5", 31, models=assumed_map(), max_stops=3)
     three = [c for c in plan["candidates"] if c["stops"] == 3]
     check("有 3 停候选", bool(three), [c["stops"] for c in plan["candidates"]])
     if three and three[0]["feasible"]:
@@ -142,7 +170,7 @@ def t02_three_stops():
         check("3 停：pitCostS == 3 × pitLossS",
               abs(three[0]["pitCostS"] - 3 * plan["pitLossS"]) < 1e-9,
               three[0]["pitCostS"])
-    plan2 = rs.plan_race(25, "C5", 31, models=vegas_models(), max_stops=2)
+    plan2 = rs.plan_race(25, "C5", 31, models=assumed_map(), max_stops=2)
     check("max_stops=2 时没有 3 停候选",
           all(c["stops"] <= 2 for c in plan2["candidates"]),
           [c["stops"] for c in plan2["candidates"]])
@@ -150,7 +178,7 @@ def t02_three_stops():
 
 def t03_pit_loss_sensitivity():
     """pit_loss 22 → 30：停站次数不减、总成本上升、pitCostS 增量 == 次数 × 8。"""
-    mods = vegas_models()
+    mods = assumed_map()
     low = rs.plan_race(25, "C5", 31, models=mods, pit_loss_s=22.0)
     high = rs.plan_race(25, "C5", 31, models=mods, pit_loss_s=30.0)
     check("两次都可用", low["available"] and high["available"])
@@ -181,27 +209,23 @@ def t04_uncalibrated_track():
 
 
 def t05_negative_degradation():
-    """b=−0.13（维加斯硬胎实测）→ 不能出现零停最优，且钳位圈数必须记出来。"""
+    """b=−0.13（维加斯硬胎实测）→ 拒绝出结果；给了假设后才允许规划。"""
     mods = {"C5": lin(-0.13, age_range=(1, 15), wear=0.5, name="C5"),
             "C3": lin(-0.129, age_range=(1, 15), wear=3.16, name="C3")}
     plan = rs.plan_race(25, "C5", 31, models=mods)
-    check("available=True", plan["available"], plan["reason"])
-    check("best 不是零停", plan["best"]["stops"] > 0, plan["best"])
-    check("没有任何可行候选是零停",
-          all(c["stops"] > 0 for c in plan["candidates"] if c["feasible"]),
-          [c["stops"] for c in plan["candidates"]])
-    check("钳位圈数 > 0 且被记录",
-          plan["best"]["clampedLaps"] > 0, plan["best"]["clampedLaps"])
-    check("degCostS 不为负（负退化不许变成免费/负成本）",
-          all(c["degCostS"] >= 0 for c in plan["candidates"] if c["feasible"]),
-          [(c["stops"], c["degCostS"]) for c in plan["candidates"]])
-    check("notes 里明说了钳位", any("钳位" in n for n in plan["notes"]), plan["notes"])
-    info("0 停被拒理由：%s"
-         % next((n for n in plan["notes"] if "0 停" in n), "—"))
-    # 旧算法（积分）在同一条模型上会给出负数成本 —— 这就是改动有意义的证据
-    old = sum(-0.13 * L * L / 2.0 for L in (12, 13))
-    info("对照：旧积分公式 12+13 圈 = %.2f s（负数 = 免费圈速）；新算法 degCostS = %.2f"
-         % (old, plan["best"]["degCostS"]))
+    check("负斜率全部配方 → available=False", plan["available"] is False, plan["reason"])
+    check("没有候选（不许拿负退化当免费圈速）", plan["candidates"] == [],
+          plan["candidates"])
+    info("拒绝理由：%s" % plan["reason"])
+
+    # 给起跑胎假设 0.45：仍只剩起跑胎可用（C3 是负的，照旧拒绝）
+    plan2 = rs.plan_race(25, "C5", 31, models=mods, assume_deg_s_per_lap=0.45)
+    check("只给起跑胎假设 → 可用，但 C3 仍被排除",
+          plan2["available"] and all(s["compound"] == "C5"
+                                     for c in plan2["candidates"] if c["feasible"]
+                                     for s in c["stints"]), plan2.get("notes"))
+    check("degCostS 全为非负",
+          all((c["degCostS"] or 0) >= 0 for c in plan2["candidates"] if c["feasible"]))
 
 
 def t06_insufficient_samples():
@@ -220,15 +244,15 @@ def t06_insufficient_samples():
 def t07_illegal_compound():
     """非法配方名（视觉名"软"）→ available=False（推不出物理配方）。"""
     for bad in ("软", "黄胎", "", None, "C9"):
-        plan = rs.plan_race(25, bad, 31, models=vegas_models())
+        plan = rs.plan_race(25, bad, 31, models=assumed_map())
         check("%r → available=False" % (bad,), plan["available"] is False, plan["reason"])
         check("%r → 无候选" % (bad,), plan["candidates"] == [])
-    info("理由示例：%s" % rs.plan_race(25, "软", 31, models=vegas_models())["reason"])
+    info("理由示例：%s" % rs.plan_race(25, "软", 31, models=assumed_map())["reason"])
 
 
 def t08_short_race():
     """极短赛程（5 圈、min_stint=4）→ 不崩、候选为空、原因写清楚。"""
-    plan = rs.plan_race(5, "C5", 31, models=vegas_models(), min_stint=4)
+    plan = rs.plan_race(5, "C5", 31, models=assumed_map(), min_stint=4)
     check("没有抛异常、结构完整",
           isinstance(plan, dict) and "candidates" in plan and "notes" in plan)
     check("候选为空", plan["candidates"] == [], plan["candidates"])
@@ -239,7 +263,7 @@ def t08_short_race():
           plan["notes"])
     info("reason：%s" % plan["reason"])
     # 同一赛程把 min_stint 降到 2 就该有方案（证明不是赛程本身有问题）
-    ok = rs.plan_race(5, "C5", 31, models=vegas_models(), min_stint=2)
+    ok = rs.plan_race(5, "C5", 31, models=assumed_map(), min_stint=2)
     check("min_stint=2 时 5 圈有方案（说明拒绝是 min_stint 造成的）",
           ok["available"], ok["reason"])
 
@@ -339,10 +363,10 @@ def t14_predict_next_stop():
     r = rs.predict_next_stop(10, 25, 5, "C5", model=m, pit_loss_s=22.0)
     check("可用时有结果", isinstance(r, dict), r)
     if isinstance(r, dict):
-        # 剩余 15 圈，胎龄 6..20。逐圈损失 = b·age，过 cliff(12.5) 后 ×2：
-        #   6..12：0.3×(6+…+12) = 18.9；13..20：2×0.3×(13+…+20) = 79.2
-        want = sum(0.3 * k for k in range(6, 13)) \
-            + sum(2 * 0.3 * k for k in range(13, 21))
+        # 口径 = "从今天这个水平再往后"的**增量**（2026-12-13 统一）：
+        # 再跑第 i 圈，比现在多损失 0.3×i；cliff(12.5) 之后（i≥8）×2。
+        want = sum(0.3 * i for i in range(1, 8)) \
+            + sum(0.6 * i for i in range(8, 16))
         check("projectedLoss 与手算一致（%.2f）" % want,
               abs(r["projectedLossRaw"] - want) < 1e-9, r["projectedLossRaw"])
         check("shouldPitSoon == (多损失 ≥ 80% 进站代价)",
@@ -358,12 +382,15 @@ def t14_predict_next_stop():
           rs.predict_next_stop(10, 25, 5, "软", model=m) is None)
     obs = rs.predict_next_stop(10, 25, 5, "C5", observed_loss_s_per_lap=0.4,
                                pit_loss_s=22.0)
-    check("给了实测掉速就用实测（15×0.4=6.0）",
-          obs and abs(obs["projectedLossRaw"] - 6.0) < 1e-9, obs)
+    # 口径统一成"增量累计"：每圈多损失 0.4 → 再跑 15 圈 = 0.4×Σ1..15 = 48.0
+    # （旧断言 15×0.4=6.0 是把"每圈多损失"当成"每圈固定付"，量级差 8 倍。）
+    want_obs = 0.4 * sum(range(1, 16))
+    check("给了实测掉速就用实测（0.4×Σ1..15=%.1f）" % want_obs,
+          obs and abs(obs["projectedLossRaw"] - want_obs) < 1e-9, obs)
 
 
 # ---------------------------------------------------------------- 主线
-CASES = [t01_vegas_25_laps, t02_three_stops, t03_pit_loss_sensitivity,
+CASES = [t00_negative_is_refused, t01_vegas_25_laps, t02_three_stops, t03_pit_loss_sensitivity,
          t04_uncalibrated_track, t05_negative_degradation, t06_insufficient_samples,
          t07_illegal_compound, t08_short_race, t09_discrete_vs_integral,
          t10_idempotent, t11_cliff_doubling, t12_zero_stop_allowed,

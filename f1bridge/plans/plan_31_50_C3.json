@@ -6,125 +6,137 @@
  "startCompound": "C3",
  "pitLossS": 22.0,
  "modelVersion": "stint-fit.v2",
+ "reliability": "ok",
+ "degradedReasons": [],
+ "compoundOffsetS": {},
+ "compoundOffsetUsable": false,
+ "assumedDegSPerLap": null,
  "candidates": [
-  {
-   "stops": 1,
-   "pitLaps": [
-    25
-   ],
-   "stints": [
-    {
-     "compound": "C3",
-     "laps": 25
-    },
-    {
-     "compound": "C5",
-     "laps": 25
-    }
-   ],
-   "degCostS": 0.0,
-   "pitCostS": 22.0,
-   "totalCostS": 22.0,
-   "clampedLaps": 50,
-   "feasible": true,
-   "whyInfeasible": null
-  },
   {
    "stops": 2,
    "pitLaps": [
-    16,
-    33
+    23,
+    27
    ],
    "stints": [
     {
      "compound": "C3",
-     "laps": 16
+     "laps": 23
     },
     {
-     "compound": "C5",
-     "laps": 17
+     "compound": "C4",
+     "laps": 4
     },
     {
      "compound": "C3",
-     "laps": 17
+     "laps": 23
     }
    ],
-   "degCostS": 0.0,
+   "degCostS": 30.6,
+   "baseOffsetS": 0.0,
    "pitCostS": 44.0,
-   "totalCostS": 44.0,
-   "clampedLaps": 50,
+   "totalCostS": 74.6,
+   "clampedLaps": 0,
    "feasible": true,
    "whyInfeasible": null
   },
   {
    "stops": 3,
    "pitLaps": [
-    12,
-    24,
-    37
+    21,
+    25,
+    46
    ],
    "stints": [
     {
      "compound": "C3",
-     "laps": 12
+     "laps": 21
     },
     {
-     "compound": "C5",
-     "laps": 12
+     "compound": "C4",
+     "laps": 4
     },
     {
      "compound": "C3",
-     "laps": 13
+     "laps": 21
     },
     {
-     "compound": "C5",
-     "laps": 13
+     "compound": "C4",
+     "laps": 4
     }
    ],
-   "degCostS": 0.0,
+   "degCostS": 29.1,
+   "baseOffsetS": 0.0,
    "pitCostS": 66.0,
-   "totalCostS": 66.0,
-   "clampedLaps": 50,
+   "totalCostS": 95.1,
+   "clampedLaps": 0,
+   "feasible": true,
+   "whyInfeasible": null
+  },
+  {
+   "stops": 1,
+   "pitLaps": [
+    38
+   ],
+   "stints": [
+    {
+     "compound": "C3",
+     "laps": 38
+    },
+    {
+     "compound": "C4",
+     "laps": 12
+    }
+   ],
+   "degCostS": 83.7,
+   "baseOffsetS": 0.0,
+   "pitCostS": 22.0,
+   "totalCostS": 105.7,
+   "clampedLaps": 0,
    "feasible": true,
    "whyInfeasible": null
   }
  ],
  "best": {
-  "stops": 1,
+  "stops": 2,
   "pitLaps": [
-   25
+   23,
+   27
   ],
   "stints": [
    {
     "compound": "C3",
-    "laps": 25
+    "laps": 23
    },
    {
-    "compound": "C5",
-    "laps": 25
+    "compound": "C4",
+    "laps": 4
+   },
+   {
+    "compound": "C3",
+    "laps": 23
    }
   ],
-  "degCostS": 0.0,
-  "pitCostS": 22.0,
-  "totalCostS": 22.0,
-  "clampedLaps": 50,
+  "degCostS": 30.6,
+  "baseOffsetS": 0.0,
+  "pitCostS": 44.0,
+  "totalCostS": 74.6,
+  "clampedLaps": 0,
   "feasible": true,
   "whyInfeasible": null
  },
  "window": [
-  4,
-  46
+  21,
+  24
  ],
- "marginalPitFrom": null,
+ "marginalPitFrom": 12,
  "notes": [
   "这些配方没有可用模型，不参与枚举：C0/C1/C2/C6/半雨胎/全雨胎",
   "本场可用的配方只有 C3/C4/C5",
+  "换配方方案的成本**只含退化差、不含配方基线差**（配方 C4 没有可用的基准圈速 a（旧标定只给了斜率））。要放进基线差，得在同一份练习里同油量下各跑一段再标定。",
   "起跑配方 C3 寿命 23.7 圈 < 赛程 50 圈 → 0 停物理不可行",
   "各配方模型版本不尽相同：legacy-stints.v0、stint-fit.v2",
-  "边际判据不触发：起跑胎每圈最多多损失 0.00 s（× 剩余圈）始终没超过一次进站 22.0 s。该判据只看同一套胎继续跑，不含换配方的收益",
-  "负退化已钳位：起跑配方 C3 的瞬时掉速 max(0,·)，最优方案里被钳位 50 圈（拟合 b=-0.129）—— 不许把负退化当免费圈速",
-  "配方 C3 在最优方案里跑到第 25 圈，超出标定胎龄 1–15 → 属外推",
-  "配方 C5 在最优方案里跑到第 25 圈，超出标定胎龄 1–6 → 属外推",
+  "配方 C3 在最优方案里跑到第 23 圈，超出标定胎龄 1–15 → 属外推",
   "3 停已实现（有候选）：max_stops≤3，4 段且相邻配方不同，最小段长 4 圈",
   "成本口径：逐圈离散求和；pitCostS = 停站次数 × pit_loss_s；过 cliff 的圈 ×2"
  ]

@@ -1010,18 +1010,24 @@
    "_as_num",
    "_candidate",
    "_canon_compound",
+   "_collect",
+   "_compound_offset",
    "_compound_seqs",
    "_delta_t",
    "_enumerate",
    "_lap_charge",
    "_marginal",
    "_model_ok",
+   "_offsets_usable",
+   "_parse_assume",
    "_pick_compounds",
    "_plan_notes",
    "_plan_quality",
    "_rank",
    "_raw_slope",
+   "_reliability",
    "_resolve_models",
+   "_result",
    "_save",
    "_selftest_report",
    "_slope_from_fields",
@@ -1048,7 +1054,7 @@
    "ai_stops_%d.json",
    "json"
   ],
-  "lines": 1030
+  "lines": 1219
  },
  "racingline.py": {
   "funcs": [
@@ -1459,6 +1465,7 @@
    "_fits_path",
    "_from_entry",
    "_legacy_model",
+   "_legacy_mtime",
    "_life",
    "_load_fits",
    "_load_legacy",
@@ -1477,7 +1484,7 @@
   "files": [
    "stints.json"
   ],
-  "lines": 617
+  "lines": 631
  },
  "udpcover.py": {
   "funcs": [

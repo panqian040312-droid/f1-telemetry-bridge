@@ -285,7 +285,10 @@ def _raw_slope(model, age):
 def _delta_t(model, age):
     """Δ t(age) − Δ t(0)：到这一圈为止，**累计**比新胎慢多少秒。
 
-    线性 Δt = a + b·age（a 是拟合基准，跨方案互相抵消，这里只用 b·age）；
+    线性 Δt = a + b·age。**注意 a 只在"整场用同一套配方"时才抵消**：一旦方案要换
+    配方，a 的差就是真实的圈速差（维加斯 C5 与 C3 的 a 差 ≈1.5 s/圈），必须进成本。
+    所以这里只算 b·age（纯退化），a 的差由 `_compound_offset()` 单独加，
+    这样报价单能把"基线差"和"退化"分开给人看。
     二次 Δt = α·age + β·age²。取不到模型 → None。
 
     🔴 2026-12-12 集成修正：上一版把 `degrade_per_lap()`（**瞬时斜率**，线性时就是
@@ -311,6 +314,21 @@ def _delta_t(model, age):
     return None if d is None else d * age
 
 
+def _compound_offset(model, ref_model):
+    """该配方相对起跑配方的基线圈速差（秒/圈）= a_c − a_ref。
+
+    🔴 2026-12-12 三轮审计 P0-2：原实现把 a 当"跨方案互相抵消"直接丢掉，于是
+    「C3 4 圈 + C4 21 圈」被算得和「C3 13 + C2 12」同价 —— 而后者在含 a 的真账上
+    快 13.9 s。换配方的方案必须带上配方基线差。
+    拿不到 a（旧标定 / 桩）→ 0，并把 `offsetAssumed` 记在模型上，由上层写进 notes。
+    """
+    a_c = _as_num((model or {}).get("a"))
+    a_r = _as_num((ref_model or {}).get("a"))
+    if a_c is None or a_r is None:
+        return 0.0
+    return a_c - a_r
+
+
 def _lap_charge(model, age, life):
     """单圈计时损失。返回 (charge, clamped, cliffed)；模型无值 → (None, False, False)。
 
@@ -325,13 +343,18 @@ def _lap_charge(model, age, life):
     return (base * CLIFF_MULT if cliffed else base), clamped, cliffed
 
 
-def stint_breakdown(model, laps, life=None):
+def stint_breakdown(model, laps, life=None, base_offset=0.0):
     """一段 stint 的逐圈账（C 对账用这个，别自己再积一次分）。
 
-    返回 {"compound","laps","lifeLaps","cost","clampedLaps","cliffLaps",
-          "missingLaps","perLap"}；perLap 就是每一圈的 charge。
+    `base_offset` 是"这套配方相对起跑配方的基线差"（秒/圈，见 `_compound_offset`），
+    每一圈都要付，所以 `cost = Σ charge + laps × base_offset`；退化部分单独记在
+    `degradeCost`，方便报价单把「换配方」和「跑旧了」分开看。
+
+    返回 {"compound","laps","lifeLaps","cost","degradeCost","baseOffsetS",
+          "clampedLaps","cliffLaps","missingLaps","perLap"}。
     """
     n = int(laps)
+    off = float(base_offset or 0.0)
     per, cost = [], 0.0
     clamped = cliffed = missing = 0
     for age in range(1, n + 1):
@@ -343,15 +366,18 @@ def stint_breakdown(model, laps, life=None):
         cost += ch
         clamped += 1 if cl else 0
         cliffed += 1 if cf else 0
+    degrade = cost
+    cost = degrade + n * off
     return {"compound": (model or {}).get("compound"),
             "laps": n, "lifeLaps": life, "cost": cost,
+            "degradeCost": degrade, "baseOffsetS": n * off,
             "clampedLaps": clamped, "cliffLaps": cliffed,
             "missingLaps": missing, "perLap": per}
 
 
-def stint_cost(model, laps, life=None):
-    """一段 stint 的累计掉速成本（秒）= Σ_{k=1..L} 单圈计费（离散，不是积分）。"""
-    return stint_breakdown(model, laps, life)["cost"]
+def stint_cost(model, laps, life=None, base_offset=0.0):
+    """一段 stint 的累计时间成本（秒）= Σ 单圈计费 + 基线差（离散，不是积分）。"""
+    return stint_breakdown(model, laps, life, base_offset)["cost"]
 
 
 # ---------------------------------------------------------------- 方案枚举
@@ -428,12 +454,13 @@ def _candidate(stops, lens, seq, parts, pit_loss_s):
     for length in lens[:-1]:
         acc += length
         pit.append(acc)
-    deg = sum(p["cost"] for p in parts)
+    deg = sum(p["degradeCost"] for p in parts)
+    off = sum(p["baseOffsetS"] for p in parts)
     return {"stops": stops, "pitLaps": pit,
             "stints": [{"compound": c, "laps": int(length)}
                        for c, length in zip(seq, lens)],
-            "degCostS": deg, "pitCostS": stops * pit_loss_s,
-            "totalCostS": deg + stops * pit_loss_s,
+            "degCostS": deg, "baseOffsetS": off, "pitCostS": stops * pit_loss_s,
+            "totalCostS": deg + off + stops * pit_loss_s,
             "clampedLaps": sum(p["clampedLaps"] for p in parts),
             "feasible": True, "whyInfeasible": None}
 
@@ -487,8 +514,10 @@ def _resolve_models(comps, start, track_id, models, conditions, fits_dir,
     `models` 给了就走注入（测试用），否则调 `tyre_model.get_model`。
     """
     model_map, life_map, missing, stubbed = {}, {}, [], []
+    neg_why = []
     start_why = ""
     assume = _as_num(assume_deg_s_per_lap)
+    assume_map = assume_deg_s_per_lap if isinstance(assume_deg_s_per_lap, dict) else {}
     for c in comps:
         m = (models or {}).get(c) if models is not None else \
             get_model(track_id, c, conditions=conditions, fits_dir=fits_dir)
@@ -498,13 +527,33 @@ def _resolve_models(comps, start, track_id, models, conditions, fits_dir,
             if c == start:
                 start_why = why
             continue
-        if assume and assume > 0 and (_as_num(m.get("b")) or 0) <= 0 \
+        # 三轮审计 P0-3：原来对所有负斜率配方套同一个假设值，等于把白胎也说成 0.45，
+        # 直接毁掉「换配方」这条路径。现在：float 只作用于起跑胎；dict 才按配方给。
+        per_c = _as_num(assume_map.get(c)) if assume_map else None
+        if per_c is None and assume and c == start:
+            per_c = assume
+        if per_c and per_c > 0 and (_as_num(m.get("b")) or 0) <= 0 \
                 and m.get("kind") == "linear":
             m = dict(m)
-            m["b"] = assume
+            m["b"] = per_c
             m["_assumed"] = True
+        if not m.get("_assumed") and (_as_num(m.get("b")) or 0) <= 0 \
+                and m.get("kind") == "linear":
+            # 负斜率不是"胎越跑越快"，是油量/赛道演化没扣干净（第一轮报告）。
+            # 把它钳成 0 拿去优化，等于告诉程序"这套胎不要钱" —— 优化器会立刻
+            # 把几十圈塞给它。三轮审计实测：钳 0 会推荐「C5 4 圈 + C3 21 圈」。
+            # 所以直接判该配方不可用于规划，并说明怎么才可用。
+            neg_why.append("%s（实测 %+.3f s/圈）" % (c, _as_num(m.get("b")) or 0))
+            missing.append(c)
+            if c == start:
+                start_why = ("起跑配方 %s 的实测掉速为负（%+.3f s/圈），不是「胎越跑越快」，"
+                             "而是油量/赛道演化没扣净。要出策略请给 --assume-deg（或重测）"
+                             % (c, _as_num(m.get("b")) or 0))
+            continue
         model_map[c] = m
-        life_map[c] = life_laps(m)
+        # 三轮审计 P1-5：0 停用 loose 寿命、候选段用 strict 寿命，两道闸口径不一致，
+        # 结果 cliff×2 在维加斯两套胎上永不生效。统一用 loose（覆盖另行检查）。
+        life_map[c] = life_laps(m, strict=False)
         if m.get("_stub"):
             stubbed.append(c)
     return model_map, life_map, missing, stubbed, start_why
@@ -580,20 +629,25 @@ def plan_race(total_laps, start_compound, track_id, *, pit_loss_s=DEFAULT_PIT_LO
     if len(usable) < len(comps):
         notes.append("本场可用的配方只有 %s" % "/".join(usable))
 
+    offsets, off_ok, off_why = _offsets_usable(model_map, usable)
+    if off_ok:
+        notes.append("成本含配方基线差（相对起跑胎 %s）：%s"
+                     % (start, "、".join("%s %+0.2f s/圈" % (c, v)
+                                        for c, v in sorted(offsets.items()) if v)))
+    else:
+        notes.append("换配方方案的成本**只含退化差、不含配方基线差**（%s）。"
+                     "要放进基线差，得在同一份练习里同油量下各跑一段再标定。" % off_why)
     families, blocked = _enumerate(total, start, usable, model_map, life_map,
-                                   ms, mist, pit_loss_s, notes)
-    cands = []
-    for k in range(ms + 1):
-        fam = families.get(k)
-        if fam and fam["best"] is not None:
-            cands.append(fam["best"])
-        elif fam and fam["rejected"]:
-            cands.append({"stops": k, "pitLaps": [], "stints": [],
-                          "degCostS": None, "pitCostS": None, "totalCostS": None,
-                          "clampedLaps": 0, "feasible": False,
-                          "whyInfeasible": fam["rejected"]})
-    cands.sort(key=lambda c: (0 if c["feasible"] else 1,
-                              c["totalCostS"] if c["feasible"] else 0.0, c["stops"]))
+                                   ms, mist, pit_loss_s, notes, offsets)
+    cands = _collect(families, ms)
+    if not any(c["feasible"] for c in cands):
+        # 三轮审计 P1-4：以前会出现 available=True + best.feasible=False + 空 stints，
+        # 消费方拿不到任何能用的东西却以为"有结论"。全被拒就是没有结论。
+        return _unavailable(track_id, total, start, pit_loss_s,
+                            "没有可行方案：%s"
+                            % "；".join([c.get("whyInfeasible") or "圈数不够拆段"
+                                        for c in cands] or blocked or ["圈数不够拆段"]),
+                            notes)
     ver = model_map[start].get("modelVersion")
     versions = sorted({str(model_map[c].get("modelVersion")) for c in usable
                        if model_map[c].get("modelVersion")})
@@ -604,6 +658,14 @@ def plan_race(total_laps, start_compound, track_id, *, pit_loss_s=DEFAULT_PIT_LO
                             "无任何可行方案：%s" % "；".join(blocked or ["圈数不够拆段"]),
                             notes)
 
+    return _result(track_id, total, start, pit_loss_s, ver, cands, families, notes,
+                   model_map, life_map, ms, mist, offsets, off_ok,
+                   assume_deg_s_per_lap, usable)
+
+
+def _result(track_id, total, start, pit_loss_s, ver, cands, families, notes,
+            model_map, life_map, ms, mist, offsets, off_ok, assume, usable):
+    """收尾：算窗口/边际站、补 notes、拼最终返回体（从 plan_race 拆出来降行数）。"""
     best = cands[0]
     window, marginal = None, None
     if best["feasible"]:
@@ -618,11 +680,59 @@ def plan_race(total_laps, start_compound, track_id, *, pit_loss_s=DEFAULT_PIT_LO
                          "一次进站 %.1f s。该判据只看同一套胎继续跑，不含换配方的收益"
                          % (worst, pit_loss_s))
     notes.extend(_plan_notes(start, best, cands, model_map, life_map, ms, mist))
+    reliability, degraded = _reliability(start, usable, model_map, assume)
+    if degraded:
+        notes.insert(0, "⚠ 可靠性 %s：%s" % (reliability, "；".join(degraded)))
     return {"available": True, "reason": "",
             "trackId": track_id, "totalLaps": total, "startCompound": start,
             "pitLossS": float(pit_loss_s), "modelVersion": ver,
+            "reliability": reliability, "degradedReasons": degraded,
+            "compoundOffsetS": offsets, "compoundOffsetUsable": off_ok,
+            "assumedDegSPerLap": (_as_num(assume) or None),
             "candidates": cands, "best": best, "window": window,
             "marginalPitFrom": marginal, "notes": notes}
+
+
+def _collect(families, max_stops):
+    """把各档最优摊平成 candidates（可行在前、按总成本升序）。"""
+    cands = []
+    for k in range(max_stops + 1):
+        fam = families.get(k)
+        if fam and fam["best"] is not None:
+            cands.append(fam["best"])
+        elif fam and fam["rejected"]:
+            cands.append({"stops": k, "pitLaps": [], "stints": [],
+                          "degCostS": None, "pitCostS": None, "totalCostS": None,
+                          "clampedLaps": 0, "feasible": False,
+                          "whyInfeasible": fam["rejected"]})
+    cands.sort(key=lambda c: (0 if c["feasible"] else 1,
+                              c["totalCostS"] if c["feasible"] else 0.0, c["stops"]))
+    return cands
+
+
+def _offsets_usable(model_map, usable):
+    """配方基线差能不能用。返回 (offsets dict, usable: bool, reason)。
+
+    为什么要这么小心（2026-12-13 三轮审计 P0-2 的落地判断）：
+    `a` 是各次拟合**自己的**截距，只有在"同一份数据、同样的油量/赛道状态"下才可比。
+    实测维加斯：C5 a=98.85（本场 raw）、C3 a=99.59（同一份 raw）→ 差 +0.74 s/圈，
+    可信；但 C4 只有 stints.json 的旧标定（没有 a）→ 若强行给 0，就会凭空产生
+    −98.85 s/圈的荒谬偏移（实测把 25 圈方案算成 −1967 s）。
+    所以判据是「**全部**参战配方都有正的 a，且来源一致」，否则全部按 0 处理并明说。
+    """
+    if not usable:
+        return {}, False, "没有可用配方"
+    srcs = set()
+    for c in usable:
+        m = model_map.get(c) or {}
+        a = _as_num(m.get("a"))
+        if a is None or a <= 0:
+            return {}, False, "配方 %s 没有可用的基准圈速 a（旧标定只给了斜率）" % c
+        srcs.add(str(m.get("source") or ""))
+    if len(srcs) > 1:
+        return {}, False, "各配方标定来源不同（%s），基准圈速不可比" % "、".join(sorted(srcs))
+    ref = _as_num((model_map.get(usable[0]) or {}).get("a")) or 0.0
+    return {c: _compound_offset(model_map.get(c), {"a": ref}) for c in usable}, True, ""
 
 
 def _model_ok(model):
@@ -636,7 +746,7 @@ def _model_ok(model):
 
 
 def _enumerate(total, start, comps, model_map, life_map, max_stops, min_stint,
-               pit_loss_s, notes):
+               pit_loss_s, notes, offsets=None):
     """枚举 0..max_stops 每种停站次数下的最优方案。返回 (families, blocked)。"""
     families, blocked = {}, []
     cache = {}
@@ -644,7 +754,9 @@ def _enumerate(total, start, comps, model_map, life_map, max_stops, min_stint,
     def seg(compound, laps):
         key = (compound, laps)
         if key not in cache:
-            cache[key] = stint_breakdown(model_map[compound], laps, life_map[compound])
+            cache[key] = stint_breakdown(
+                model_map[compound], laps, life_map[compound],
+                (offsets or {}).get(compound, 0.0))
         return cache[key]
 
     for k in range(max_stops + 1):
@@ -734,15 +846,46 @@ def _marginal(total, model, life, pit_loss_s):
     return None
 
 
+def _reliability(start, usable, model_map, assume_deg_s_per_lap):
+    """这份结论能信到什么程度。返回 (reliability, degradedReasons)。
+
+    `degraded` = 起跑胎实测斜率 ≤0（退化不可信，成本被钳成 0）；
+    `unusable` = 参战配方全都没有正斜率 —— 那这份"最优"只是"最少停站"，不能当策略。
+    """
+    reasons = []
+    negs = [c for c in usable if (_as_num((model_map.get(c) or {}).get("b")) or 0) <= 0]
+    start_b = _as_num((model_map.get(start) or {}).get("b")) or 0.0
+    assumed = _as_num(assume_deg_s_per_lap) or 0.0
+    if start_b <= 0 and assumed > 0:
+        return "assumed", ["起跑胎实测斜率 %+.3f s/圈不可用，本次按假设 %+.2f s/圈算；"
+                           "这是敏感性，不是实测" % (start_b, assumed)]
+    if negs and len(negs) == len(usable):
+        return "unusable", ["全部参战配方的实测斜率都 ≤0（%s）：成本里全是 0，"
+                            "这份结论只代表「最少停站」，不代表真实最优。"
+                            "要可用需同条件重测，或给 --assume-deg"
+                            % "、".join("%s %+.3f" % (c, _as_num((model_map.get(c) or {}).get("b")) or 0)
+                                       for c in negs)]
+    if negs:
+        reasons.append("配方 %s 实测斜率 ≤0，已把退化钳成 0（只影响这些段）" % "、".join(negs))
+        return "degraded", reasons
+    return "ok", reasons
+
+
 def _plan_notes(start, best, cands, model_map, life_map, max_stops, min_stint):
     """把「必须让人看见」的事写进 notes（钳位、cliff、外推、3 停）。"""
     out = []
-    clamped = max([c["clampedLaps"] for c in cands if c["feasible"]] or [0])
-    if clamped:
-        b = model_map[start].get("b")
-        out.append("负退化已钳位：起跑配方 %s 的瞬时掉速 max(0,·)，最优方案里被钳位 %d 圈"
-                   "（拟合 b=%s）—— 不许把负退化当免费圈速"
-                   % (start, clamped, "%.3f" % b if isinstance(b, (int, float)) else "?"))
+    if best and best["feasible"] and best["clampedLaps"]:
+        # 三轮审计 P1-1：原来把总钳位数按"起跑配方"归因，实际可能来自别的配方那几段。
+        per = []
+        for st in best["stints"]:
+            bd = stint_breakdown(model_map[st["compound"]], st["laps"],
+                                 life_map.get(st["compound"]))
+            if bd["clampedLaps"]:
+                per.append("%s %d 圈（b=%+.3f）"
+                           % (st["compound"], bd["clampedLaps"],
+                              _as_num(model_map[st["compound"]].get("b")) or 0.0))
+        out.append("负退化已钳位（仅统计最优方案）：%s —— 不许把负退化当免费圈速"
+                   % "、".join(per))
     for c, m in model_map.items():
         rng = m.get("ageRange") or []
         if len(rng) == 2 and rng[1] is not None and best and best["feasible"]:
@@ -796,18 +939,26 @@ def predict_next_stop(current_lap, total_laps, age_now, compound, *,
     proj, clamped, cliffed = 0.0, 0, 0
     for i in range(1, remain + 1):
         if observed_loss_s_per_lap is not None:
+            # 实测"每圈多损失 raw 秒" → 再跑 i 圈后累计多损失 raw×i（不是 raw）。
+            # 三轮审计 P1-3：原来两条分支两套口径，同一个 0.3 s/圈 给出 4.5 s 与 85.5 s。
             raw = float(observed_loss_s_per_lap)
             base = 0.0 if raw < 0 else raw
             clamped += 1 if raw < 0 else 0
             cliff = life is not None and (age_now + i) > life
-            proj += base * CLIFF_MULT if cliff else base
+            proj += (base * i) * CLIFF_MULT if cliff else base * i
             cliffed += 1 if cliff else 0
             continue
-        ch, cl, cf = _lap_charge(m, age_now + i, life)
-        if ch is None:
+        # 与实测分支同口径：算"从今天这个水平再往后"的**增量**，不是从新胎算的绝对值。
+        # （三轮审计 P1-3：两条分支一个从 0 算、一个从当前算，同一个 0.3 s/圈差 19 倍。）
+        d_now = _delta_t(m, age_now)
+        d_fut = _delta_t(m, age_now + i)
+        if d_now is None or d_fut is None:
             return None
-        proj += ch
-        clamped += 1 if cl else 0
+        raw = d_fut - d_now
+        clamped += 1 if raw < 0 else 0
+        base = 0.0 if raw < 0 else raw
+        cf = life is not None and (age_now + i) > life
+        proj += base * CLIFF_MULT if cf else base
         cliffed += 1 if cf else 0
     left = None if life is None else max(0.0, life - float(age_now))
     need = proj >= PIT_SOON_RATIO * float(pit_loss_s)
@@ -921,8 +1072,13 @@ def _selftest_report(rows):
 
 def selftest():
     rows = []
-    p = plan_race(25, "C5", 31)
-    rows.append(("维加斯 25 圈 C5 起跑能出结果", p["available"], p["reason"]))
+    # 维加斯实测两套胎斜率都是负的 → 默认必须拒绝（三轮审计 P0-1）。
+    # 要出方案得显式给正斜率假设；自检就用旧标定 0.45/0.05 当假设。
+    refused = plan_race(25, "C5", 31)
+    rows.append(("维加斯实测负斜率时拒绝出结果", not refused["available"],
+                 refused.get("reason")))
+    p = plan_race(25, "C5", 31, assume_deg_s_per_lap={"C5": 0.45, "C3": 0.05})
+    rows.append(("给了假设斜率后 25 圈 C5 起跑能出结果", p["available"], p.get("reason")))
     if p["available"]:
         best = p["best"]
         rows.append(("total_laps 严格等于 Σ stints",
@@ -930,11 +1086,12 @@ def selftest():
         rows.append(("至少 3 条候选", len(p["candidates"]) >= 3, len(p["candidates"])))
         rows.append(("有 3 停候选", any(c["stops"] == 3 for c in p["candidates"]),
                      [c["stops"] for c in p["candidates"]]))
-        rows.append(("钳位圈数被记录（不许静默）",
-                     all(c["clampedLaps"] > 0 for c in p["candidates"] if c["feasible"]),
+        rows.append(("钳位圈数为 0（假设斜率全正，本就不该有钳位）",
+                     all(c["clampedLaps"] == 0 for c in p["candidates"] if c["feasible"]),
                      [(c["stops"], c["clampedLaps"]) for c in p["candidates"]
                       if c["feasible"]]))
-        q = plan_race(25, "C5", 31, pit_loss_s=30.0)
+        q = plan_race(25, "C5", 31, pit_loss_s=30.0,
+                      assume_deg_s_per_lap={"C5": 0.45, "C3": 0.05})
         rows.append(("pit_loss 30：停站次数不减",
                      q["best"]["stops"] <= best["stops"], q["best"]["stops"]))
         rows.append(("pit_loss 30：总成本上升",
@@ -942,7 +1099,9 @@ def selftest():
                      (q["best"]["totalCostS"], best["totalCostS"])))
     rows.append(("未标定赛道拒绝出结果", not plan_race(25, "C5", 99)["available"], ""))
     rows.append(("非法配方名拒绝出结果", not plan_race(25, "软", 31)["available"], ""))
-    rows.append(("同输入两次结果一致", plan_race(25, "C5", 31) == p, ""))
+    rows.append(("同输入两次结果一致",
+                 plan_race(25, "C5", 31,
+                           assume_deg_s_per_lap={"C5": 0.45, "C3": 0.05}) == p, ""))
     m = {"available": True, "kind": "linear", "b": 0.05, "a": 96.0,
          "modelVersion": "selftest", "ageRange": [0, 25], "_stub": True,
          "wearPctPerLap": 3.0}
@@ -957,6 +1116,32 @@ def selftest():
     return _selftest_report(rows)
 
 
+def _parse_assume(text):
+    """`--assume-deg` 的解析：'0.45' → 0.45（只给起跑胎）；'C5=0.45,C3=0.05' → dict。"""
+    if not text:
+        return None
+    text = str(text).strip()
+    if "=" not in text:
+        try:
+            num = float(text)
+        except (TypeError, ValueError):
+            return None
+        return num if num > 0 else None
+    out = {}
+    for part in text.split(","):
+        if "=" not in part:
+            continue
+        k, v = part.split("=", 1)
+        try:
+            num = float(v.strip())
+        except (TypeError, ValueError):
+            continue
+        k = _canon_compound(k.strip().upper())
+        if k and num > 0:
+            out[k] = num
+    return out or None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="确定性策略数学（离线；不接语音、不写库）")
     ap.add_argument("--raw", help="从这份 raw 读各车起跑胎，再逐个出方案（只读）")
@@ -969,6 +1154,9 @@ def main(argv=None):
     ap.add_argument("--max-stops", type=int, default=MAX_STOPS)
     ap.add_argument("--save", action="store_true", help="结果写进 plans/（只写产物）")
     ap.add_argument("--learn", metavar="RAW", help="从这场比赛 raw 学 AI 停站（赛后对照）")
+    ap.add_argument("--assume-deg", metavar="0.45 或 C5=0.45,C3=0.05",
+                    help="实测斜率为负时的假设掉速（s/圈）。单个数字只作用于起跑胎，"
+                         "逗号列表按配方给。**这是敏感性，不是实测值**")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args(argv)
 
@@ -978,9 +1166,10 @@ def main(argv=None):
         return 0
     if args.selftest:
         return selftest()
+    assume = _parse_assume(args.assume_deg)
 
     kw = {"pit_loss_s": args.pit_loss, "min_stint": args.min_stint,
-          "max_stops": args.max_stops}
+          "max_stops": args.max_stops, "assume_deg_s_per_lap": assume}
     if args.compound:
         plan = plan_race(args.laps, args.compound, args.track, **kw)
         print(json.dumps(plan, ensure_ascii=False, indent=1))
