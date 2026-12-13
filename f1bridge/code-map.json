@@ -4494,7 +4494,7 @@
  },
  "racestrategy.py": {
   "doc": "确定性策略数学：几停 + 第几圈进（纯函数、离线、可手算复算）。",
-  "lines": 1219,
+  "lines": 1262,
   "funcs": [
    {
     "name": "get_model",
@@ -4546,239 +4546,246 @@
     "private": true
    },
    {
-    "name": "_compound_offset",
+    "name": "_effective_slope",
     "line": 317,
+    "args": 1,
+    "doc": "模型在\"新胎阶段\"的有效斜率（s/圈）。二次 = α + 2β·1；线性就是 b。",
+    "private": true
+   },
+   {
+    "name": "_compound_offset",
+    "line": 331,
     "args": 2,
     "doc": "该配方相对起跑配方的基线圈速差（秒/圈）= a_c − a_ref。",
     "private": true
    },
    {
     "name": "_lap_charge",
-    "line": 332,
+    "line": 346,
     "args": 3,
     "doc": "单圈计时损失。返回 (charge, clamped, cliffed)；模型无值 → (None, False, False)。",
     "private": true
    },
    {
     "name": "stint_breakdown",
-    "line": 346,
+    "line": 360,
     "args": 4,
     "doc": "一段 stint 的逐圈账（C 对账用这个，别自己再积一次分）。",
     "private": false
    },
    {
     "name": "stint_cost",
-    "line": 378,
+    "line": 392,
     "args": 4,
     "doc": "一段 stint 的累计时间成本（秒）= Σ 单圈计费 + 基线差（离散，不是积分）。",
     "private": false
    },
    {
     "name": "_rank",
-    "line": 384,
+    "line": 398,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_canon_compound",
-    "line": 388,
+    "line": 402,
     "args": 1,
     "doc": "各种写法 → 规范配方名（\"C5\"）。视觉名（\"软\"/\"黄\"）返回 None。",
     "private": true
    },
    {
     "name": "_split_options",
-    "line": 394,
+    "line": 408,
     "args": 3,
     "doc": "把 total 圈拆成 stops+1 段、每段 ≥ min_stint 的所有长度组合。",
     "private": true
    },
    {
     "name": "_compound_seqs",
-    "line": 416,
+    "line": 430,
     "args": 3,
     "doc": "n 段、首段 = start、相邻两段不同配方的序列（只有一种配方时允许连续）。",
     "private": true
    },
    {
     "name": "_plan_quality",
-    "line": 437,
+    "line": 451,
     "args": 3,
     "doc": "成本打平时的次级排序键：(越过 cliff 的圈数, ΣL²)。",
     "private": true
    },
    {
     "name": "_candidate",
-    "line": 452,
+    "line": 466,
     "args": 5,
     "doc": "",
     "private": true
    },
    {
     "name": "_unavailable",
-    "line": 468,
+    "line": 482,
     "args": 6,
     "doc": "",
     "private": true
    },
    {
     "name": "_pick_compounds",
-    "line": 477,
+    "line": 491,
     "args": 4,
     "doc": "确定这一场真正可用的配方集合（起跑胎必须在里面）。",
     "private": true
    },
    {
     "name": "_as_num",
-    "line": 497,
+    "line": 511,
     "args": 1,
     "doc": "数字就返回 float，其它（含 bool/None/字符串）返回 None。",
     "private": true
    },
    {
     "name": "comps_of",
-    "line": 504,
+    "line": 518,
     "args": 3,
     "doc": "本场可用的配方列表（按软硬排序）。",
     "private": false
    },
    {
     "name": "_resolve_models",
-    "line": 509,
+    "line": 523,
     "args": 7,
     "doc": "把每个配方解析成模型 dict。返回 (model_map, life_map, missing, stubbed, start_why)。",
     "private": true
    },
    {
     "name": "plan_race",
-    "line": 562,
+    "line": 576,
     "args": 3,
     "doc": "算这一场该怎么停：0..max_stops 每种停站次数的最优方案 + 窗口 + 边际站。",
     "private": false
    },
    {
     "name": "_result",
-    "line": 666,
+    "line": 680,
     "args": 16,
     "doc": "收尾：算窗口/边际站、补 notes、拼最终返回体（从 plan_race 拆出来降行数）。",
     "private": true
    },
    {
     "name": "_collect",
-    "line": 696,
+    "line": 719,
     "args": 2,
     "doc": "把各档最优摊平成 candidates（可行在前、按总成本升序）。",
     "private": true
    },
    {
     "name": "_offsets_usable",
-    "line": 713,
-    "args": 2,
+    "line": 736,
+    "args": 3,
     "doc": "配方基线差能不能用。返回 (offsets dict, usable: bool, reason)。",
     "private": true
    },
    {
     "name": "_model_ok",
-    "line": 738,
+    "line": 766,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_enumerate",
-    "line": 748,
+    "line": 776,
     "args": 10,
     "doc": "枚举 0..max_stops 每种停站次数下的最优方案。返回 (families, blocked)。",
     "private": true
    },
    {
     "name": "_zero_stop_block",
-    "line": 804,
+    "line": 832,
     "args": 5,
     "doc": "0 停能不能算候选。返回 None 表示可以，否则返回不可行理由。",
     "private": true
    },
    {
     "name": "_window",
-    "line": 830,
+    "line": 858,
     "args": 2,
     "doc": "同档停站次数里 total ≤ best+1.5s 的停站圈区间（首停圈的最小/最大值）。",
     "private": true
    },
    {
     "name": "_marginal",
-    "line": 838,
+    "line": 866,
     "args": 4,
     "doc": "边际站：第 L 圈「多跑一圈的掉速 × 剩余圈数」超过一次进站代价 → 该进了。",
     "private": true
    },
    {
     "name": "_reliability",
-    "line": 849,
+    "line": 877,
     "args": 4,
     "doc": "这份结论能信到什么程度。返回 (reliability, degradedReasons)。",
     "private": true
    },
    {
     "name": "_plan_notes",
-    "line": 874,
+    "line": 917,
     "args": 7,
     "doc": "把「必须让人看见」的事写进 notes（钳位、cliff、外推、3 停）。",
     "private": true
    },
    {
     "name": "predict_next_stop",
-    "line": 915,
+    "line": 958,
     "args": 4,
     "doc": "他还撑得住吗：当前掉速若持续，剩余圈多损失多少 vs 进站代价。",
     "private": false
    },
    {
     "name": "learn_ai_stops",
-    "line": 976,
+    "line": 1019,
     "args": 2,
     "doc": "学 AI 的*策略*停站 —— **这是赛后对照，不是预测**。",
     "private": false
    },
    {
     "name": "read_start_compounds",
-    "line": 1033,
+    "line": 1076,
     "args": 2,
     "doc": "从 TyreSets（包 12）读每车在开赛几圈时装的是什么胎。",
     "private": false
    },
    {
     "name": "_selftest_report",
-    "line": 1063,
+    "line": 1106,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "selftest",
-    "line": 1073,
+    "line": 1116,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_parse_assume",
-    "line": 1119,
+    "line": 1162,
     "args": 1,
     "doc": "`--assume-deg` 的解析：'0.45' → 0.45（只给起跑胎）；'C5=0.45,C3=0.05' → dict。",
     "private": true
    },
    {
     "name": "main",
-    "line": 1145,
+    "line": 1188,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "_save",
-    "line": 1208,
+    "line": 1251,
     "args": 2,
     "doc": "",
     "private": true

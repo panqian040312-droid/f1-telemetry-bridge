@@ -1014,6 +1014,7 @@
    "_compound_offset",
    "_compound_seqs",
    "_delta_t",
+   "_effective_slope",
    "_enumerate",
    "_lap_charge",
    "_marginal",
@@ -1054,7 +1055,7 @@
    "ai_stops_%d.json",
    "json"
   ],
-  "lines": 1219
+  "lines": 1262
  },
  "racingline.py": {
   "funcs": [

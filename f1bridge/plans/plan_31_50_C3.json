@@ -6,11 +6,16 @@
  "startCompound": "C3",
  "pitLossS": 22.0,
  "modelVersion": "stint-fit.v2",
- "reliability": "ok",
- "degradedReasons": [],
+ "reliability": "assumed",
+ "degradedReasons": [
+  "参战配方的实测斜率都 ≤0，本次全部按假设值算：C3 +0.05, C5 +0.45；这是敏感性，不是实测"
+ ],
  "compoundOffsetS": {},
  "compoundOffsetUsable": false,
- "assumedDegSPerLap": null,
+ "assumedDegSPerLap": {
+  "C5": 0.45,
+  "C3": 0.05
+ },
  "candidates": [
   {
    "stops": 2,
@@ -131,6 +136,7 @@
  ],
  "marginalPitFrom": 12,
  "notes": [
+  "⚠ 可靠性 assumed：参战配方的实测斜率都 ≤0，本次全部按假设值算：C3 +0.05, C5 +0.45；这是敏感性，不是实测",
   "这些配方没有可用模型，不参与枚举：C0/C1/C2/C6/半雨胎/全雨胎",
   "本场可用的配方只有 C3/C4/C5",
   "换配方方案的成本**只含退化差、不含配方基线差**（配方 C4 没有可用的基准圈速 a（旧标定只给了斜率））。要放进基线差，得在同一份练习里同油量下各跑一段再标定。",
@@ -138,6 +144,7 @@
   "各配方模型版本不尽相同：legacy-stints.v0、stint-fit.v2",
   "配方 C3 在最优方案里跑到第 23 圈，超出标定胎龄 1–15 → 属外推",
   "3 停已实现（有候选）：max_stops≤3，4 段且相邻配方不同，最小段长 4 圈",
-  "成本口径：逐圈离散求和；pitCostS = 停站次数 × pit_loss_s；过 cliff 的圈 ×2"
+  "成本口径：逐圈离散求和；pitCostS = 停站次数 × pit_loss_s；过 cliff 的圈 ×2",
+  "本次用了假设掉速（C3 +0.05 s/圈, C5 +0.45 s/圈）：这是敏感性分析，不是实测值"
  ]
 }

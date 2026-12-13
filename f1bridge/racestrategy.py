@@ -314,6 +314,20 @@ def _delta_t(model, age):
     return None if d is None else d * age
 
 
+def _effective_slope(model):
+    """模型在"新胎阶段"的有效斜率（s/圈）。二次 = α + 2β·1；线性就是 b。
+
+    只看 b 会漏掉"二次但整条曲线都为负"的模型 —— 三轮复核 X1 用例就是这么漏的。
+    """
+    if not isinstance(model, dict):
+        return 0.0
+    alpha = _as_num(model.get("alpha"))
+    beta = _as_num(model.get("beta"))
+    if model.get("kind") == "quadratic" and alpha is not None:
+        return alpha + 2.0 * (beta or 0.0)
+    return _as_num(model.get("b")) or 0.0
+
+
 def _compound_offset(model, ref_model):
     """该配方相对起跑配方的基线圈速差（秒/圈）= a_c − a_ref。
 
@@ -535,10 +549,10 @@ def _resolve_models(comps, start, track_id, models, conditions, fits_dir,
         if per_c and per_c > 0 and (_as_num(m.get("b")) or 0) <= 0 \
                 and m.get("kind") == "linear":
             m = dict(m)
+            m["_bRaw"] = m.get("b")          # 原始（负）斜率：可靠性判定要用它
             m["b"] = per_c
             m["_assumed"] = True
-        if not m.get("_assumed") and (_as_num(m.get("b")) or 0) <= 0 \
-                and m.get("kind") == "linear":
+        if not m.get("_assumed") and _effective_slope(m) <= 0:
             # 负斜率不是"胎越跑越快"，是油量/赛道演化没扣干净（第一轮报告）。
             # 把它钳成 0 拿去优化，等于告诉程序"这套胎不要钱" —— 优化器会立刻
             # 把几十圈塞给它。三轮审计实测：钳 0 会推荐「C5 4 圈 + C3 21 圈」。
@@ -629,7 +643,7 @@ def plan_race(total_laps, start_compound, track_id, *, pit_loss_s=DEFAULT_PIT_LO
     if len(usable) < len(comps):
         notes.append("本场可用的配方只有 %s" % "/".join(usable))
 
-    offsets, off_ok, off_why = _offsets_usable(model_map, usable)
+    offsets, off_ok, off_why = _offsets_usable(model_map, usable, start)
     if off_ok:
         notes.append("成本含配方基线差（相对起跑胎 %s）：%s"
                      % (start, "、".join("%s %+0.2f s/圈" % (c, v)
@@ -673,6 +687,10 @@ def _result(track_id, total, start, pit_loss_s, ver, cands, families, notes,
         if best["stops"] > 0:
             window = _window(families.get(best["stops"]), best["totalCostS"])
         marginal = _marginal(total, model_map[start], life_map[start], pit_loss_s)
+        if marginal is not None and marginal < mist:
+            notes.append("边际判据给出的第 %d 圈早于最小段长 %d，与停站方案不自洽 → 不采纳"
+                         % (marginal, mist))
+            marginal = None
         if marginal is None:
             worst = max([(_lap_charge(model_map[start], lap, life_map[start])[0] or 0.0)
                          for lap in range(1, total)] or [0.0])
@@ -681,6 +699,10 @@ def _result(track_id, total, start, pit_loss_s, ver, cands, families, notes,
                          % (worst, pit_loss_s))
     notes.extend(_plan_notes(start, best, cands, model_map, life_map, ms, mist))
     reliability, degraded = _reliability(start, usable, model_map, assume)
+    if assume:
+        notes.append("本次用了假设掉速（%s）：这是敏感性分析，不是实测值"
+                     % (", ".join("%s %+.2f s/圈" % (k, v) for k, v in sorted(assume.items()))
+                        if isinstance(assume, dict) else "%+.2f s/圈（仅起跑胎）" % assume))
     if degraded:
         notes.insert(0, "⚠ 可靠性 %s：%s" % (reliability, "；".join(degraded)))
     return {"available": True, "reason": "",
@@ -688,7 +710,8 @@ def _result(track_id, total, start, pit_loss_s, ver, cands, families, notes,
             "pitLossS": float(pit_loss_s), "modelVersion": ver,
             "reliability": reliability, "degradedReasons": degraded,
             "compoundOffsetS": offsets, "compoundOffsetUsable": off_ok,
-            "assumedDegSPerLap": (_as_num(assume) or None),
+            "assumedDegSPerLap": (assume if isinstance(assume, dict)
+                                  else (_as_num(assume) or None)),
             "candidates": cands, "best": best, "window": window,
             "marginalPitFrom": marginal, "notes": notes}
 
@@ -710,7 +733,7 @@ def _collect(families, max_stops):
     return cands
 
 
-def _offsets_usable(model_map, usable):
+def _offsets_usable(model_map, usable, start=None):
     """配方基线差能不能用。返回 (offsets dict, usable: bool, reason)。
 
     为什么要这么小心（2026-12-13 三轮审计 P0-2 的落地判断）：
@@ -731,7 +754,12 @@ def _offsets_usable(model_map, usable):
         srcs.add(str(m.get("source") or ""))
     if len(srcs) > 1:
         return {}, False, "各配方标定来源不同（%s），基准圈速不可比" % "、".join(sorted(srcs))
-    ref = _as_num((model_map.get(usable[0]) or {}).get("a")) or 0.0
+    # 基准必须是**起跑胎**（参考系），不是最软的那套 —— 否则 notes 说"相对起跑胎"、
+    # 数字却相对别的胎（三轮复核实测：巴西 C3 起跑时报出自己 +0.575 的荒谬偏移）。
+    ref_m = model_map.get(start if start is not None else usable[0]) or {}
+    ref = _as_num(ref_m.get("a"))
+    if ref is None or ref <= 0:
+        return {}, False, "起跑配方 %s 没有基准圈速 a" % (start or usable[0])
     return {c: _compound_offset(model_map.get(c), {"a": ref}) for c in usable}, True, ""
 
 
@@ -853,10 +881,25 @@ def _reliability(start, usable, model_map, assume_deg_s_per_lap):
     `unusable` = 参战配方全都没有正斜率 —— 那这份"最优"只是"最少停站"，不能当策略。
     """
     reasons = []
-    negs = [c for c in usable if (_as_num((model_map.get(c) or {}).get("b")) or 0) <= 0]
-    start_b = _as_num((model_map.get(start) or {}).get("b")) or 0.0
-    assumed = _as_num(assume_deg_s_per_lap) or 0.0
-    if start_b <= 0 and assumed > 0:
+    def raw_b(c):
+        m = model_map.get(c) or {}
+        v = _as_num(m.get("_bRaw"))
+        return _effective_slope(m) if v is None else v
+
+    negs = [c for c in usable if raw_b(c) <= 0]
+    start_b = raw_b(start)
+    # 假设值可以是 float（只给起跑胎）或 dict（按配方给）；判定时保留原样
+    assumed = assume_deg_s_per_lap
+    if not isinstance(assumed, dict):
+        assumed = _as_num(assumed) or 0.0
+    if negs and all((model_map.get(c) or {}).get("_assumed") for c in negs) \
+            and assumed:
+        return "assumed", ["参战配方的实测斜率都 ≤0，本次全部按假设值算：%s；"
+                           "这是敏感性，不是实测"
+                           % (", ".join("%s %+.2f" % (k, v) for k, v in sorted(assumed.items()))
+                              if isinstance(assumed, dict) else "%+.2f" % assumed)
+                           if isinstance(assumed, (dict, int, float)) else "见 assumedDegSPerLap"]
+    if start_b <= 0 and isinstance(assumed, (int, float)) and assumed > 0:
         return "assumed", ["起跑胎实测斜率 %+.3f s/圈不可用，本次按假设 %+.2f s/圈算；"
                            "这是敏感性，不是实测" % (start_b, assumed)]
     if negs and len(negs) == len(usable):
