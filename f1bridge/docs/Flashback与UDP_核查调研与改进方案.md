@@ -1,0 +1,524 @@
+# Flashback 与 UDP 收发：核查 · 调研 · 改进方案
+
+> 版本：2026-12-13 · 仓库 HEAD 基线 `5389fa1` · 游戏 F1 25，UDP Format **2025**
+> 性质：**只读核查 + 调研**，本文不含任何已落地的代码改动。所有结论都带证据；证据不足的写"待 raw 验证"。
+> 合并自两份过程文档（`改进方案_Flashback.md`、`调研_开源UDP与Flashback.md`），旧文档已删除，以本文为准。
+
+---
+
+## 目录
+
+- [0. 摘要：三句话 + 我的理解](#0-摘要三句话--我的理解)
+- [1. 方法与来源](#1-方法与来源)
+- [2. 协议事实](#2-协议事实)
+- [3. 我的理解：一次回退在数据流里到底发生了什么](#3-我的理解一次回退在数据流里到底发生了什么)
+- [4. 实测证据](#4-实测证据)
+- [5. 开源项目：三条流派与许可证](#5-开源项目三条流派与许可证)
+- [6. 当前实现逐项对照](#6-当前实现逐项对照)
+- [7. 改进方案（含代码草案与步骤）](#7-改进方案含代码草案与步骤)
+- [8. 待验证清单](#8-待验证清单)
+- [9. 参考链接](#9-参考链接)
+
+---
+
+## 0. 摘要：三句话 + 我的理解
+
+**三句话**
+
+1. **协议没问题，问题在两头**：我们没把官方白送的两个回退目标字段解出来（`overallFrameIdentifier` 解出来又丢掉、`FLBK` 的目标帧/目标时间只留了 hex）；另外回归测试自己把 uid 算错了，两个"失败"是假警报。
+2. **回退的真实语义是"时间轴回卷 + 墙钟不回卷"**：`fid`（模拟帧）退回去，`ofid`（总帧号）冻住不动，`FLBK` 事件告诉你退到哪一帧、哪个 sessionTime。所以判回退以**事件**为准，**帧号不能单独当判据**。
+3. **开源里最成熟的一条路根本不用帧号**：`FLBK → 目标 sessionTime → 把已完赛圈弹成不可变副本重开 → 圈内采样按时间截断`。我们用的是 `revision` 版本表，语义等价、更可追溯，但缺"目标时间"和"存档加载"这两块。
+
+**我的理解（一句话版）**
+
+> 玩家按回退，游戏做的不是"撤销刚才那几秒"，而是**把整场时间轴退到一个旧快照，然后从那里重新往前跑**。旧快照之后跑出来的所有数据——圈速、分段、胎温、油量、车损、罚时——全部作废；同一圈号会被**第二次**跑一遍。所以数据层面对回退的正确反应永远是两件事：**把作废的东西标掉**（而不是删掉，留着可追溯），**把进行中的那段截断**（而不是拼起来）。
+
+---
+
+## 1. 方法与来源
+
+| 来源类型 | 具体用它干什么 | 可信度 |
+|---|---|---|
+| EA 官方 UDP 结构定义（含 2025 / 2026 附件） | 字段名、类型、字节布局 | 最高（第一手） |
+| 8 个开源仓库的实际代码/文档 | 别人的实现选择、踩过的坑、许可证约束 | 中（可交叉验证） |
+| 我们自己的 6 GB raw（含 51 个真实 `FLBK`） | 逐字节验证布局与行为 | **最高（实测）** |
+| 仓库代码逐行核对 | 现状与差距 | 最高 |
+| 回归测试实跑 | 真实失败断言 | 最高 |
+
+验证过的东西不写"据说"。本文出现的每个偏移、每个数字，都能在 §4 找到出处。
+
+---
+
+## 2. 协议事实
+
+### 2.1 包头（29 字节，两种格式完全相同）
+
+| 偏移 | 类型 | 字段 | 备注 |
+|---|---|---|---|
+| 0 | u16 | `m_packetFormat` | **2025 或 2026，逐包读** |
+| 2 | u8 | `m_gameYear` | 25 |
+| 3 | u8 | `m_gameMajorVersion` | |
+| 4 | u8 | `m_gameMinorVersion` | |
+| 5 | u8 | `m_packetVersion` | 我们实测恒为 1 |
+| 6 | u8 | `m_packetId` | 分发键（**不是偏移 5**，交接文档记过这个坑） |
+| 7 | u64 | `m_sessionUID` | |
+| 15 | f32 | `m_sessionTime` | 回退时**回卷** |
+| 19 | u32 | `m_frameIdentifier` | 回退时**回卷**到目标帧 |
+| 23 | u32 | `m_overallFrameIdentifier` | **"doesn't go back after flashbacks"** |
+| 27 | u8 | `m_playerCarIndex` | |
+| 28 | u8 | `m_secondaryPlayerCarIndex` | 未使用时 255 |
+
+我们 `packets.py` 的 `HEADER = "<HBBBBBQfIIBB"` 与之**逐字节一致**，包头本身没有错。
+
+### 2.2 `FLBK` 事件（包 3，总长 45 字节）
+
+```
+29 包头 + 4 事件码("FLBK") + 12 联合体
+```
+
+联合体定义（官方结构原文）：
+
+```c
+struct {
+    uint32 flashbackFrameIdentifier;   // Frame identifier flashed back to
+    float  flashbackSessionTime;       // Session time flashed back to
+} Flashback;
+```
+
+即：**目标帧 @ 偏移 33（u32），目标时间 @ 偏移 37（f32），最后 4 字节未使用（恒 0）**。
+
+### 2.3 2025 与 2026 的差别（决定"要不要加格式闸"）
+
+| 项 | 2025 | 2026 |
+|---|---|---|
+| 单车数 | 22 | **24** |
+| Session 包 | 753 | **926** |
+| CarTelemetry 槽 | 60 | 59（`engineTemperature` u16→u8） |
+| CarStatus 槽 | 55 | 59（插入 `ersHarvestLimitPerLap` f32） |
+| 新增包 | — | CarTelemetry2（id 16，269 字节） |
+| ERS 模式 3 | Overtake | **Boost** |
+| `formula` | 0/2 | 新增 13 = F1 26 |
+
+> 这些数字来自 `rdgonzaga/f1-game-telemetry` 的 `docs/udp-spec.md`（MIT），并由其 `tests/test_fixtures.py` 拿真实录像验证过。**这是"换格式就静默错位"的直接原因**：926 字节的 Session 包进我们按 753 布局的解析器，不会抛异常，只会每个字段都读错位。
+
+---
+
+## 3. 我的理解：一次回退在数据流里到底发生了什么
+
+### 3.1 逐包时序（巴西 10-25，包 13650 附近真实数据）
+
+```
+包13647  pid=3  fid=1679  ofid=1679  st=23.942  BUTN
+包13648  pid=3  fid=1679  ofid=1679  st=23.942  BUTN
+包13650  pid=3  fid=1679  ofid=1679  st=23.942  FLBK   ← 事件包本身还是"回退前"的帧
+         └ payload: 目标帧=1146, 目标时间=15.054
+包13651  pid=3  fid=1146  ofid=1679  st=23.942  BUTN   ← fid 立刻掉到 1146，ofid 不动
+包13652  pid=1  fid=1146  ofid=1679  st=15.052  ...    ← 再隔一帧，st 才真的退回 15.05
+包13653  pid=7  fid=1146  ofid=1679  st=15.052  ...    ← 从这里开始是"新时间线"的数据
+```
+
+读出来的四条：
+
+| 观察 | 含义 |
+|---|---|
+| 事件包自己带的是**旧** fid/st | 不能用"这一包的时间"当回退目标，必须用**载荷**里的目标值 |
+| `fid` 在 1 个包内就掉到目标值 | 它是最快的信号，但**只代表"模拟帧"**，不代表时间轴 |
+| `st` 要晚 2–4 个包才更新 | 它是最慢的信号，我们现在的 0.5 s 阈值就是等它 |
+| `ofid` 冻在 1679 不动 | **它是唯一"不会回卷"的墙钟**，可以用来区分"真回退"与"包头重置" |
+
+### 3.2 为什么"那一圈仍然是一圈合法的整圈"
+
+这正是上一轮你纠正我的地方，现在有数据了：回退后游戏从线下重新计满一圈，跨线时给的是**完整圈速**，`currentLapInvalid` 也不一定置位。
+
+- 巴西正赛 13 次 `FLBK`，库里 **0 个 invalid 圈**；
+- 巴西正赛2 7 次、维加斯正赛 12 次，同样 **0 invalid**；
+- 同一圈可能被游戏发两条记录（一条 invalid，或两条都有效、差 30–40 ms，例：L8 = 78.198 / 78.162），我们去重时留最后一版。
+
+**所以"回退会毁掉数据"是错的；它会毁掉的是"回退前那一版的成绩"，而重跑出来的那一版是真实成绩。**
+
+### 3.3 为什么不能只靠"帧号变小"
+
+真实反例（同一份巴西 raw）：
+
+| 指标 | 数值 |
+|---|---|
+| `FLBK` 事件 | 13 |
+| 帧号明显回退（`fid` 掉 >5） | **14** |
+| 多出来的那一次 | 包 3663：`fid 597→0`、`ofid 597→0`、**`st` 一点没变（4.23→4.23）** |
+
+维加斯那份更明显：31 次事件 vs 37 次帧号回退，多出的 6 次全是 `ofid → 0`。
+
+**结论**：`fid` 回退 + `ofid` 也归零 + `st` 不变 = **包头重置**，不是回退。判据必须是「事件为准 + `ofid` 不减 + `st` 后退」的组合。
+
+### 3.4 为什么 `overallFrameIdentifier` 会被发明出来
+
+2023 年 3 月 EA 论坛的原始讨论（F1 22 时期）：
+
+> "…when a flashback occurs, both `m_sessionTime` and `m_frameIdentifier` wind back … making it impossible to detect in a reliable way the event (e.g. if the FLBK event is lost or arrives out-of-order)."
+
+Codemasters 回复：
+
+> "In the case of flashbacks, the new variable will hopefully do what is required."
+
+那个 "new variable" 就是 `m_overallFrameIdentifier`。**它的用途是当墙钟，不是当回退检测器。** 这解释了我们实测到的"回退时它冻结、不减小"。
+
+---
+
+## 4. 实测证据
+
+### 4.1 协议布局：13 个真实事件逐个对上
+
+数据：`raw/raw_20261025_151531_00.bin`（巴西，10-25 正赛），解析 `pid==3` 且 `data[29:33]==b"FLBK"`。
+
+| 包序 | 事件时 fid | 事件时 st | 载荷 u32 | 载荷 float | 事件后 fid | 事件后 st |
+|---|---|---|---|---|---|---|
+| 13650 | 1679 | 23.942 | **1146** | **15.054** | 1146 | 15.052 |
+| 47204 | 4239 | 63.076 | **3622** | **52.780** | 3622 | 52.850 |
+| 92909 | 11416 | 181.743 | **10555** | **167.381** | 10555 | 167.430 |
+| 197160 | 28666 | 460.827 | **27821** | **446.736** | 27821 | 446.7xx |
+| 225081 | 32516 | 525.049 | **31638** | **510.406** | 31638 | 510.4xx |
+| 234634 | 33247 | 537.256 | **32366** | **522.562** | 32366 | 522.5xx |
+
+吻合度：`u32` **精确等于**事件后 `fid`；`float` 与恢复后实测 `st` 差 **≈2 ms**（游戏在恢复帧已推进 2 ms）；末 4 字节恒 0。
+
+### 4.2 `ofid` 的单调性
+
+| 文件 | `FLBK` | `fid` 回退 | `ofid` 变小 | 变小的性质 |
+|---|---|---|---|---|
+| 巴西 10-25（501,103 包） | 13 | 14 | 1 | 归 0，伴随 `fid` 归 0、`st` 不变 → 包头重置 |
+| 维加斯 12-09（499,258 包） | 31 | 37 | 6 | 全是 `ofid → 0` |
+
+抽样看趋势（巴西）：`ofid` 从 3016 一路涨到 78219，`fid` 从 3016 涨到 71302，**两者会漂移但都不回卷**（回退时的冻结是唯一例外）。
+
+### 4.3 库里三个有真实回退的场次
+
+| 场次 | raw 里 `FLBK` | 库内圈数 | 库内 `invalid` |
+|---|---|---|---|
+| session 28 巴西正赛 | 13 | 36 | **0** |
+| session 22 巴西正赛2 | 7 | 28 | **0** |
+| session 55 维加斯正赛 | 12（两段 raw 合计） | 23 | **0** |
+
+### 4.4 两个"失败"测试的真实根因（本文最重要的纠错）
+
+`replaytest` 的 `flashback` / `finish` 两条一直在红。交接文档写"六场景全绿"（错），我上一轮写"既有缺陷在圈事件机"（也错）。手工按同样步骤走同一条落库链路：
+
+```
+事件: SessionChanged, LapClosed 1, LapClosed 2, LapClosed 3, LapClosed 4,
+      LapInvalidated(4, reason=flashback), LapClosed 4
+写入: success=5  failed=0  invalidated=1
+库内: (1,valid=1,rev=1,90000) (2,1,1,90000) (3,1,1,90000) (4,1,**rev=2**,**91000**)
+版本: (4, flashback) (4, superseded)
+```
+
+**产品行为完全正确**——正是断言想要的。失败原因只是 uid 对不上：
+
+| 位置 | 写法 | 值 |
+|---|---|---|
+| `replaytest.py:50` `_fresh_db()` | `bridge.STATE["sessionUID"] = UID` | `424242424242` |
+| `lapctx.py:713` `_synth_pkt()` | `"sessionUID": 777` 写死 | `777` |
+| `replaytest.py:62` `_rows()` | 用 `_cur_uid()` 查库 | `424242424242` → 0 行 |
+
+数据写在 777 名下，测试拿 424242424242 去查 → 永远 0 行。`finish` 同样（`success=3`、查询 0 行）。
+
+**所以：圈事件机没有已知缺陷；这两条红灯是测试装置的账单，1 行就能修。**
+
+### 4.5 性能（我们的现状）
+
+| 指标 | 我们 | `rdgonzaga` |
+|---|---|---|
+| 单包处理 P95 | **0.073 ms（73 µs）** | 1.1–2.7 µs（已解析包） |
+| 差异原因 | 每次解**全部 22 台车** + 建大量 dict | 只解玩家槽位 `29 + playerCarIndex*slot` |
+
+---
+
+## 5. 开源项目：三条流派与许可证
+
+### 5.1 仓库一览（许可证与推送时间已用 GitHub API 核实）
+
+| 仓库 | 语言 | 许可证 | 最近推送 | 星 | 价值 |
+|---|---|---|---|---|---|
+| `rdgonzaga/f1-game-telemetry` | Python | **MIT** | 2026-12-11 | 1 | ★★★★★ 唯一把 flashback + 存档加载 + 双格式都写透的 |
+| `volodymyr-fed/F1Game.UDP` | C# | **MIT** | 2026-11-23 | 4 | ★★★★ 25.1.1 / 26.0.0 双版本结构，交叉核对偏移 |
+| `MacManley/f1-25-udp` | C++/ESP | **MIT** | 2026-07-06 | 16 | ★★★ 29 字节包头与 FLBK 的独立佐证 |
+| `chrimp/F1-25_UDP_Py` | Python | **MIT** | 2025-06-08 | 0 | ★★ Construct 声明式解析（另一种写法） |
+| `SebastianGuevara/F1-25-Trace` | Python | **AGPL-3.0** | 2026-10-19 | 0 | ★★★ 位置驱动回退（**代码不可抄**） |
+| `bobbythehuman/F1-Game-Telemetry` | Python | **GPL-3.0** | 2026-02-12 | 0 | ★★ 官方规格 PDF/txt 历史镜像 |
+| `yashbhal/pitwall` | Python | **无** | 2026-09-14 | 0 | ★★ 下游过滤派：分析时丢 flashback 圈 |
+| `SlenderMan1978/F1-25-UDP-Telemetry` | Python | **无** | 2026-01-07 | 0 | ★★ CSV 采集 + 退化拟合（k_0/k_1_lin/k_1_quad/k_2_quad） |
+
+> **许可证纪律**：AGPL/GPL 只能读思路；**无许可证 = 默认版权保留**，也不能抄。MIT 的四家可以借鉴代码（仍建议自己写，避免风格冲突）。
+
+### 5.2 流派 A：事件 + 目标时间（`rdgonzaga`，MIT，最成熟）
+
+```python
+def _rewind(self, target_session_time: float) -> None:
+    session = self.session; lap = self.lap
+    while session.laps and session.laps[-1].end_session_time > target_session_time:
+        lap = session.laps.pop().reopened()
+        self._closed_lap_number = None
+        self.on_event(LapReopened(session, lap))
+    if lap is not None:
+        lap.samples.truncate_from(target_session_time)
+    self.lap = lap
+    self._last_lap_time_ms = None        # 回退前的圈速可能含被撤销的圈
+    self._history = ()
+
+def reopened(self) -> Lap:
+    """A copy to keep driving after a flashback, leaving the completed lap as it was reported."""
+    return Lap(self.number, self.start_session_time, invalid=self.invalid,
+               start_distance=self.start_distance, end_distance=self.end_distance,
+               sector1_ms=self.sector1_ms, sector2_ms=self.sector2_ms,
+               samples=self.samples.copy())
+
+def truncate_from(self, session_time: float) -> None:
+    cut = bisect_left(self.session_time, session_time)
+    if cut < len(self.session_time):
+        for column in self.columns():
+            del column[cut:]
+```
+
+要点：**只用目标时间，不用帧号**；已完赛圈弹出成**不可变副本**（"报出去的圈不篡改"）；圈内样本二分截断。另有两条兜底：**圈号变小**（事件丢包）与**任意 `sessionTime` 不前进**。
+
+### 5.3 流派 B：位置驱动（`F1-25-Trace`，AGPL，仅读思路）
+
+```python
+# flashback / rewind / reset: drop samples past the new position, and re-seed validity from this frame —
+# "restart lap" wipes the game's invalid flag, while a plain flashback keeps it set,
+# so the frame itself is the truth
+while samples and samples[-1][1] >= cl.lap_distance:
+    samples.pop()
+buf.invalid = bool(cl.invalid)
+```
+
+用 `lap_distance` 回退判定，弹掉越界采样。不依赖事件包，但只适用"有距离序列"的场景。
+
+### 5.4 流派 C：下游过滤（`pitwall`，无许可证）
+
+> `corner_detector.py` … discards passes that are not real attempts (**spins, flashbacks, pit laps**).
+
+只适合单项分析工具；我们要播报+落库，不能这么干。
+
+### 5.5 三条流派对比
+
+| 维度 | A 事件+时间 | B 位置 | C 下游过滤 | 我们（现状） |
+|---|---|---|---|---|
+| 依赖 | `FLBK` 目标时间 | `lap_distance` | 事后特征 | `FLBK` 标志 + `st` 回退 |
+| 事件丢包时 | 靠圈号/时间兜底 | 不受影响 | 不受影响 | 靠 `st` 兜底（0.5 s 粒度） |
+| 已完赛圈处理 | 弹出 + 不可变副本 | 不管 | 丢弃 | `revision` 版本表（可追溯） |
+| 圈内采样 | 按时间截断 | 按距离弹栈 | 不管 | 重置上下文后重开 |
+| 存档加载 | 有完整识别 | 无 | 无 | **无** |
+
+---
+
+## 6. 当前实现逐项对照
+
+| # | 位置 | 现状 | 差距 |
+|---|---|---|---|
+| 1 | `packets.py:170-183` `parse_header` | 解出 `ofid` 但**返回值里没有** | 墙钟被丢弃 |
+| 2 | `packets.py:444-452` `parse_event` | `FLBK` 只留 `rawData` 12 字节 hex | 目标帧/目标时间未解 |
+| 3 | `packets.py` 全包 | 只有"长度不够"才返回 None | **没有"长度不符就丢"**，2026 会静默错位 |
+| 4 | `packets.py` 解析粒度 | 每次解全部 22 台车 | 只解玩家槽位可省一个数量级 |
+| 5 | `lapctx.py:589-591` | `FLBK` → `_pending_rewind=True` | 正常 |
+| 6 | `lapctx.py:617-634` | 同圈回退：重置 ctx、重开同圈、发 `LapRewoundInLap` | 正常（与流派 A 等价） |
+| 7 | `lapctx.py:635-660` | 跨圈回退：撤销已封圈 + `revision`；>1 圈进 `FlashbackAnomaly` 保护模式 | 保护模式是否符合预期**待确认** |
+| 8 | `bridge.py:1573-1583` | 回退时清 `FLBK_PENDING` / `_reset_lost` / `TRACE` / `LOG` 缓存 / `RECORDER.mark` | 分散 5 处，`RIVALS` **未接** |
+| 9 | `rivals.py` | 全文无回退分支 | 跨圈回退时对手被撤销的圈不清理 |
+| 10 | `bridge.py` 收包 | `SO_REUSEADDR` + `SO_RCVBUF` 4 MB + 回读 + 独立写盘线程 | 已达标（比多数开源项目更讲究） |
+| 11 | 格式守卫 | 无 | 切 2026 会静默错位 |
+| 12 | `replaytest.py:50/62` + `lapctx.py:713` | uid 不一致（424… vs 777） | 两个假红灯 |
+
+---
+
+## 7. 改进方案（含代码草案与步骤）
+
+### 7.0 总原则
+
+- 每步**一个提交**，可单独 revert；
+- **先补字段（能看到），再改判据（怎么用）**；
+- 不动 `garage` 表结构与版本机制（实测已正确）；
+- 不碰策略/拟合/播报判据（与本议题无关）；
+- 不引入新依赖（不引 Construct）。
+
+### 7.1 P0-1 修测试 uid（1 行，先做）
+
+```python
+# lapctx.py:713  _synth_pkt
+d = {"packetId": pid, "sessionTime": st, "frameIdentifier": fid,
+     "sessionUID": 777}          # ← 改为与 replaytest 的 UID 共用常量
+```
+
+或（更稳）改测试侧：
+
+```python
+# replaytest.py:50
+bridge.STATE["sessionUID"] = lapctx.SYNTH_UID   # 新增常量，与 _synth_pkt 共用
+```
+
+**验收**：`python replaytest.py` → **6/6 全绿**（现在 4/6）。
+**回滚**：单提交 revert。
+
+### 7.2 P0-2 让 `parse_header` 交出墙钟
+
+```python
+# packets.py:170-183
+return {
+    "packetFormat": fmt, "gameYear": year, "packetVersion": pver,
+    "packetId": pid, "sessionUID": uid, "sessionTime": round(stime, 3),
+    "frameIdentifier": fid,
+    "overallFrameIdentifier": ofid,      # ← 新增
+    "playerCarIndex": player,
+}
+```
+
+风险：多一个键，现有调用方全是 `.get()` → 无破坏。
+**验收**：`python selftest.py`；`python udpcover.py`（覆盖率 265 → 266，需重跑并提交 `udp-coverage.md`）。
+
+### 7.3 P0-3 解出 `FLBK` 目标（8 行）
+
+```python
+# packets.py:444-452 附近，紧跟 rawData 之后
+elif code == "FLBK" and len(data) >= d + 8:
+    fb_fid, fb_st = struct.unpack_from("<If", data, d)
+    out.update(flashbackFrameId=fb_fid, flashbackSessionTime=round(fb_st, 3))
+    # 联合体里没有车号，不要用这个事件判"是谁回退的"
+```
+
+**验收**：只读校验脚本扫巴西 / 维加斯两份 raw，断言「`flashbackFrameId` == 事件后首个包的 `frameIdentifier`」**13/13、31/31** 命中；`flashbackSessionTime` 与恢复后实测 `st` 差 < 50 ms。
+
+### 7.4 P0-4 包长精确匹配（挡 2026 静默错位）
+
+```python
+# packets.py 新增
+PKT_LEN = {
+    2025: {0:1349, 1:753, 2:1285, 3:45, 4:1284, 5:1133, 6:1352, 7:1239,
+           8:1042, 9:954, 10:1041, 11:1460, 12:231, 13:273, 14:101, 15:1131},
+    2026: {0:1325, 1:926, 2:1399, 3:45, 4:1470, 5:1233, 6:1448, 7:1445,
+           8:1134, 9:1062, 10:1133, 11:1460, 12:231, 13:273, 14:104, 15:1231,
+           16:269},
+}
+
+def len_ok(data):
+    """长度对不上就丢，并记一笔。格式不认识（非 2025/2026）也丢。"""
+    if len(data) < HEADER.size:
+        return False, "short"
+    fmt, pid = struct.unpack_from("<H", data, 0)[0], data[6]
+    table = PKT_LEN.get(fmt)
+    if table is None:
+        return False, "format:%d" % fmt
+    want = table.get(pid)
+    if want is None:
+        return False, "pid:%d" % pid
+    return (len(data) == want), ("len:%d!=%d" % (len(data), want))
+```
+
+> 表里 2026 的数字来自 `rdgonzaga/docs/udp-spec.md`，**2025 的数字有一部分要和官方附件复核**（我们现在的 `SESSION_HEAD` 等结构只为 2025 写过，长度是推出来的）。上线前必须用真实 raw 全量回放验一遍：**允许 0 个"长度不符"**。
+> 这条同时给了一个新的可观测指标：`lenMismatch` 计数。若某天用户切了 2026，计数会瞬间爆表而不是数据悄悄变乱。
+
+### 7.5 P1-1 回退判据：事件为准 + `ofid` 交叉验证
+
+现状只有两条腿（`FLBK` 标志 / `st` 回退 >0.5 s）。加上 `ofid` 后：
+
+```
+真回退 = FLBK_pending
+      或 (ofid 不减小 且 fid < last_fid - 5)
+      或 (st < last_st - 0.5 且 ofid >= last_ofid)
+
+不是回退（只清基准、不动圈）：
+      ofid == 0  或  (fid == 0 且 ofid == 0)
+```
+
+依据：§4.2 的 14 vs 13、37 vs 31 两次反例。
+`ofid` 需要从 `parse_header` 一路透传到 `lapctx`（`bridge.on_packet` 已经在传 header 字典，只需别丢）。
+
+### 7.6 P1-2 统一 `_on_rewind()`，把 `RIVALS` 接进来
+
+现在 `bridge.py:1573-1583` 散着 5 个清理动作，`RIVALS` 没接。改成：
+
+```python
+def _on_rewind(target_fid, target_st, lap_now):
+    """所有横切状态在这里清；以后新增模块只要加一行。"""
+    FLBK_PENDING[0] = True
+    _reset_lost(); TRACE.reset(); LOG.reset_lap_cache()
+    if RECORDER is not None: RECORDER.mark("flashback")
+    RIVALS.on_rewind(lap_now)        # 新增
+```
+
+`RIVALS.on_rewind(lap_now)`：把 `lap >= lap_now` 的对手圈记录标 `stale`（或删除）。**只在回退时触发**，正常路径零影响。
+
+### 7.7 P1-3 `lap_distance` 兜底（可选，低成本）
+
+`LapData` 已带 `lapDistance`；圈内若出现"距离回退"，即便 `FLBK` 丢包也能判回退。这是流派 B 的核心，作为第三道保险。
+
+### 7.8 P2-1 存档加载识别（mid-session save）
+
+判据（`rdgonzaga` 的实测特征 + issue #62）：
+
+```
+SEND → 新 sessionUID → sessionTime 比 SEND 时的值小（且 >0）
+      → 同 track_id / session_type / total_laps
+      → 首条 LapData 的 currentLapNum 与 lap_distance 与历史样本吻合（10 m 容差）
+⇒ 当回退处理，不新建会话
+```
+不做这条的后果：用一次 mid-session save，一场比赛会裂成 4 场（他们的 issue 里有完整包级日志）。
+
+### 7.9 P2-2 只解玩家槽位（性能）
+
+`29 + playerCarIndex * slot_size`。收益：P95 从 73 µs 往 10 µs 量级走。风险：所有"全场 22 车"的功能（对手、TyreSets、SessionHistory）要单独保留全解路径。**只在确实卡了再做。**
+
+### 7.10 实施顺序与验收
+
+| 步 | 动作 | 验收 | 回滚 |
+|---|---|---|---|
+| 1 | P0-1 测试 uid | `python replaytest.py` 6/6 | revert |
+| 2 | P0-2 交出 `ofid` | `selftest.py` + `udpcover.py` | revert |
+| 3 | P0-3 解 `FLBK` | 校验脚本 13/13、31/31 | revert |
+| 4 | P0-4 包长门 | 巴西+维加斯 raw 全量回放 0 次 `lenMismatch` | revert |
+| 5 | P1-1 判据加 `ofid` | `lapctx.py --selftest` + `replaytest.py` | revert |
+| 6 | P1-2 `_on_rewind` + `RIVALS` | `rivals.py --selftest` + 回放 | revert |
+| 7 | P1-3 距离兜底 | 合成用例（删掉 FLBK 包） | revert |
+| 8 | P2-1 存档加载 | 合成 `SEND+SSTA` 序列 | revert |
+
+**每步的固定动作**（项目老规矩）：
+`python selftest.py ; python lint.py ; python codemap.py --check ; python replaytest.py`
+
+### 7.11 明确不改的东西
+
+| 模块 | 原因 |
+|---|---|
+| `garage.py` 表结构与 `invalid/revision/lap_revisions` | 实测已正确（§4.4） |
+| `stint_fit.py` / `tyre_model.py` / `racestrategy.py` | 吃圈表，回退已在落库层处理 |
+| raw 落盘格式 | 只追加 + `RECORDER.mark` 已有 |
+| `coach.py` 播报判据 | 罚时靠 `FLBK_PENDING` 已清 |
+| 引入 Construct / 重写解析器 | 收益只是写法，风险大 |
+
+---
+
+## 8. 待验证清单
+
+| # | 问题 | 怎么定 |
+|---|---|---|
+| 1 | `FLBK` 是否**永远**发？丢包时命中率多高？ | 人为丢 5% 包回放，统计 `FLBK` 命中 vs `fid` 回退次数 |
+| 2 | 跨线回退（`currentLapNum` 减小）我们怎么处理？ | **刻意练习**：退过终点线一次，留 raw |
+| 3 | 回退是否撤销车损（前翼 44%→0%）？ | 撞坏前翼后回退，看 `CarDamage` 记录 |
+| 4 | 回退是否撤销罚时？ | 吃罚单后回退，看 `PENA` 与 `events` 表 |
+| 5 | `FlashbackAnomaly`（跨 >1 圈）保护模式是否符合预期？ | 连续退 2 圈以上 |
+| 6 | 2026 格式下我们的偏移 | 切格式后重新核对官方 2026 附件 + `F1Game.UDP` v26.0.0 |
+| 7 | `ofid` 的"冻结"是否恒定（不只巴西一份） | 维加斯/卡塔尔 raw 重复 §4.2 的统计 |
+
+---
+
+## 9. 参考链接
+
+| 内容 | 链接 | 许可证 |
+|---|---|---|
+| 官方 UDP 规格（2025 / 2026 附件） | https://forums.ea.com/blog/f1-games-game-info-hub-en/ea-sports%E2%84%A2-f1%C2%AE25-udp-specification/12187347 | EA |
+| 协议与游戏行为笔记（引用最多） | https://github.com/rdgonzaga/f1-game-telemetry/blob/main/docs/udp-spec.md | MIT |
+| 回退实现 `tracker.py` | https://github.com/rdgonzaga/f1-game-telemetry/blob/main/f1telemetry/tracker.py | MIT |
+| 存档加载裂场的包级证据（issue #62） | https://github.com/rdgonzaga/f1-game-telemetry/issues/62 | MIT |
+| 位置驱动回退 `recorder.py` | https://github.com/SebastianGuevara/F1-25-Trace/blob/main/f1trace/recorder.py | AGPL-3.0（仅读） |
+| 双格式 C# 结构 | https://github.com/volodymyr-fed/F1Game.UDP | MIT |
+| 微控制器侧解析 | https://github.com/MacManley/f1-25-udp | MIT |
+| 官方规格历史镜像 | https://github.com/bobbythehuman/F1-Game-Telemetry | GPL-3.0（仅读） |
+| 下游过滤派 | https://github.com/yashbhal/pitwall | 无（仅读） |
+| CSV 采集 + 退化拟合 | https://github.com/SlenderMan1978/F1-25-UDP-Telemetry | 无（仅读） |
+| Flashback 检测的历史讨论 | https://forums.ea.com/discussions/-/-/8418481 | EA 论坛 |
