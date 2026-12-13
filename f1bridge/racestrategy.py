@@ -1252,6 +1252,16 @@ def _save(plan, args):
     d = os.path.join(HERE, "plans")
     os.makedirs(d, exist_ok=True)
     name = "plan_%d_%d_%s.json" % (args.track, args.laps, plan["startCompound"])
+    # 产物必须自带「怎么算出来的」：默认参数下这些赛道会被拒（实测负斜率），
+    # 这两份是**带假设**生成的。不写清楚，下一个人会拿它当实测结论。
+    plan = dict(plan)
+    plan["generatedWith"] = {
+        "argv_assume_deg": getattr(args, "assume_deg", None),
+        "pitLossS": plan.get("pitLossS"),
+        "minStint": getattr(args, "min_stint", None),
+        "maxStops": getattr(args, "max_stops", None),
+        "note": "带 assume-deg 生成；默认参数下本赛道会被拒绝（实测掉速为负）",
+    }
     with open(os.path.join(d, name), "w", encoding="utf-8") as f:
         json.dump(plan, f, ensure_ascii=False, indent=1)
     print("已写入 plans/%s" % name)

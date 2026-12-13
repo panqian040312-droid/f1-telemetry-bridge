@@ -1055,7 +1055,7 @@
    "ai_stops_%d.json",
    "json"
   ],
-  "lines": 1262
+  "lines": 1272
  },
  "racingline.py": {
   "funcs": [

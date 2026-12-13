@@ -7,7 +7,8 @@
 覆盖：
   A. normalize_compound：库里两套写法（C2/C3/C5 与 软/中/硬）必须分清，
      视觉名一律 compoundId=None（不许推 C 号）。
-  B. 快照库取数：153 圈、契约字段齐全、track 筛选、胎龄 0 合法、圈尾油量口径；
+  B. 库取数：圈数与库内 valid 圈一致（不写死数字 —— 桥在跑，库每天在长）、
+     契约字段齐全、track 筛选、胎龄 0 合法、圈尾油量口径；
      并且**只读**打开（不改 mtime、不做 schema 迁移）。
   C. raw 现算：巴西片段能读出圈、配方=C3 且颜色=黄、圈首/圈尾油量都在。
 
@@ -93,7 +94,13 @@ def test_db(c):
     after = (os.path.getmtime(SNAPSHOT), os.path.getsize(SNAPSHOT))
     c.check("只读取数不改库（mtime/大小不变）", before == after,
             "%r -> %r" % (before, after))
-    c.check("读出 153 圈（G0 基线）", len(laps) == 153, "%d 圈" % len(laps))
+    # 2026-12-13：原来写死 153 圈（G0 快照），桥一录新场次就红 → 改成与库内 valid 圈比
+    import sqlite3
+    con = sqlite3.connect("file:%s?mode=ro" % SNAPSHOT.replace("\\", "/"), uri=True)
+    expect = con.execute("select count(*) from laps where valid=1").fetchone()[0]
+    con.close()
+    c.check("圈数 == 库内 valid 圈数（%d）" % expect, len(laps) == expect,
+            "%d vs %d" % (len(laps), expect))
     c.check("契约字段齐全", not [k for k in CONTRACT if k not in laps[0]],
             repr([k for k in CONTRACT if k not in laps[0]]))
     c.check("按圈号排序（同场内递增）",

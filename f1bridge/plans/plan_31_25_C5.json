@@ -143,5 +143,12 @@
   "3 停已实现（有候选）：max_stops≤3，4 段且相邻配方不同，最小段长 4 圈",
   "成本口径：逐圈离散求和；pitCostS = 停站次数 × pit_loss_s；过 cliff 的圈 ×2",
   "本次用了假设掉速（C3 +0.05 s/圈, C5 +0.45 s/圈）：这是敏感性分析，不是实测值"
- ]
+ ],
+ "generatedWith": {
+  "argv_assume_deg": "C5=0.45,C3=0.05",
+  "pitLossS": 22.0,
+  "minStint": 4,
+  "maxStops": 3,
+  "note": "带 assume-deg 生成；默认参数下本赛道会被拒绝（实测掉速为负）"
+ }
 }

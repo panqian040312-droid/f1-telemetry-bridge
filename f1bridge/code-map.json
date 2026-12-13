@@ -4494,7 +4494,7 @@
  },
  "racestrategy.py": {
   "doc": "确定性策略数学：几停 + 第几圈进（纯函数、离线、可手算复算）。",
-  "lines": 1262,
+  "lines": 1272,
   "funcs": [
    {
     "name": "get_model",
