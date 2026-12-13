@@ -75,6 +75,19 @@ def _dir_stamp(path):
         return None
 
 
+def _legacy_mtime(fits_dir):
+    """`stints.json` 的 mtime —— 旧标定也进缓存键。
+
+    三轮审计 P2-1：缓存键只看 fits 目录 mtime，改了 stints.json（另一个文件）
+    常驻进程里永远读不到新值。桥是常驻进程，这不是理论问题。
+    """
+    try:
+        return os.path.getmtime(
+            os.path.join(os.path.dirname(_fits_path(fits_dir)), "stints.json"))
+    except OSError:
+        return None
+
+
 def _to_float(v):
     try:
         f = float(v)
@@ -143,7 +156,8 @@ def _load_fits(fits_dir):
     目录 mtime 没变就直接用缓存 —— 桥每圈都会问，不能每圈重读磁盘。
     """
     path = _fits_path(fits_dir)
-    stamp = _dir_stamp(path)
+    # 缓存键两段：fits 目录 mtime + stints.json mtime（旧标定是另一个文件）
+    stamp = (_dir_stamp(path), _legacy_mtime(fits_dir))
     key = (path, stamp)
     with _LOCK:
         hit = _DIR_CACHE.get(key)
