@@ -1333,14 +1333,17 @@ def _on_lap_event(ev):
     if kind == "LapRewoundInLap":
         # 同圈回退，或 FLBK 阶段1 之后的确认回声（带 rewindSeq/st）
         _on_rewind("lapctx", lap_now=ev.get("lap"), uid=LAPCTX.uid,
-                   rewind_seq=ev.get("rewindSeq"), event_st=ev.get("st"))
+                   rewind_seq=ev.get("rewindSeq"), event_st=ev.get("st"),
+                   event_fid=ev.get("fid"))
     elif kind == "LapInvalidated" and ev.get("reason") == "flashback":
         _on_rewind("lapctx", lap_now=ev.get("to") or ev.get("lap"), uid=LAPCTX.uid,
-                   rewind_seq=ev.get("rewindSeq"), event_st=ev.get("st"))
+                   rewind_seq=ev.get("rewindSeq"), event_st=ev.get("st"),
+                   event_fid=ev.get("fid"))
     elif kind == "FlashbackAnomaly":
         # 2026-12-16 审计 P1-A：跨两类以上回退走这里（以前完全没接，RIVALS 永不裁）
         _on_rewind("lapctx", lap_now=ev.get("to"), uid=LAPCTX.uid,
-                   rewind_seq=ev.get("rewindSeq"), event_st=ev.get("st"))
+                   rewind_seq=ev.get("rewindSeq"), event_st=ev.get("st"),
+                   event_fid=ev.get("fid"))
     _persist_lap_event(ev)
     fh = _lap_event_fh()
     if fh is not None:
@@ -1487,7 +1490,9 @@ def _reset_lost():
     _LOSS.clear()
 
 
-_REWIND_PENDING = {}     # FLBK(阶段1)已到、等 LapData 确认目标圈号（阶段2 再裁 RIVALS）
+_REWIND_PENDING = []     # 挂起队列：FLBK(阶段1)已到、尚未被 lapctx 确认的回退目标（可多个并发）
+_REWIND_PENDING_MAX = 16
+_REWIND_PENDING_TTL = 10.0
 _REWIND_LAST = {}        # 已处理的 lapctx 回退事件键 {uid, seq} —— 身份去重，不看墙钟
 
 
@@ -1512,23 +1517,73 @@ def _rewind_prune_rivals(lap_now):
         return False
 
 
+def _pending_score(pend, cur_uid, event_st, event_fid, now):
+    """给候选挂起打分；不匹配返回 None，分数越小越优先。
+
+    2026-12-16 复核补强：同一弯反复回退时不同回退的目标 st 可能很接近，
+    仅靠 uid+时间区间分不开。这里把**目标帧号**也用上，但**不要求精确相等**
+    （恢复包可能丢/延迟，实测有的是目标帧下一包、有的晚几帧）：
+      · 时间轴主判据：两边都有 st → 恢复 st − 目标 st ∈ [-0.5, +5.0] s
+        （实测 44 个事件 ∈ [-0.002, +2.46]）；缺 st 时退到挂起 2 s 内
+      · 帧号作排序/佐证：恢复 fid ≥ 目标 fid 且差 ≤ 600 帧（60 Hz ≈ 10 s）
+        记 fid_rank=0（吻合），否则 1（只靠时间/缺字段）
+    """
+    p_uid = pend.get("uid")
+    if p_uid is not None and cur_uid is not None and p_uid != cur_uid:
+        return None
+    age = now - (pend.get("at") or 0.0)
+    if age > _REWIND_PENDING_TTL:
+        return None
+    pst = pend.get("st")
+    pfid = pend.get("fid")
+    dd = None
+    if pst is not None and event_st is not None:
+        dd = event_st - pst
+        if not (-0.5 <= dd <= 5.0):
+            return None
+    elif age > 2.0:
+        return None
+    fid_rank = 1
+    if pfid is not None and event_fid is not None:
+        df = event_fid - pfid
+        if 0 <= df <= 600:
+            fid_rank = 0
+    return (fid_rank, abs(dd) if dd is not None else 999.0,
+            -float(pend.get("at") or 0.0))
+
+
+def _take_pending(cur_uid, event_st, event_fid, now):
+    """从挂起队列取出最匹配的一条（调用方持有 LOCK）；顺手清过期项。"""
+    best_i, best_sc = None, None
+    for i, p in enumerate(_REWIND_PENDING):
+        sc = _pending_score(p, cur_uid, event_st, event_fid, now)
+        if sc is not None and (best_sc is None or sc < best_sc):
+            best_i, best_sc = i, sc
+    picked = _REWIND_PENDING.pop(best_i) if best_i is not None else None
+    _REWIND_PENDING[:] = [p for p in _REWIND_PENDING
+                          if now - (p.get("at") or 0.0) <= _REWIND_PENDING_TTL]
+    return picked
+
+
 def _on_rewind(source="FLBK", target_fid=None, target_st=None, lap_now=None,
-               uid=None, rewind_seq=None, event_st=None):
-    """回退统一入口（两阶段）。2026-12-16 审计 P1-A / P1-B 修正。
+               uid=None, rewind_seq=None, event_st=None, event_fid=None):
+    """回退统一入口（两阶段）。2026-12-16 审计 P1-A / P1-B + 复核修正。
 
     阶段1（source="FLBK"）：这批包到达时 `_feed_lapctx` 只置了 `_pending_rewind`，
     `LAPCTX.lap` 还是**回退前的旧圈号**（如 12→10 时仍是 12）。立刻清缓存没问题，
     但那时裁 RIVALS 会裁太少（12→10 只删 >12 的，11/12 的旧圈速留着）。
-    所以这里只清缓存 + 记下挂起目标，不碰 RIVALS；同时不拿它当去重依据。
+    所以这里只清缓存 + 把目标**追加进挂起队列**，不碰 RIVALS。
+    队列（不是单个 dict）：连续多个 FLBK 先于 LapData 到达时，先前挂起不会被覆盖。
 
     阶段2（source="lapctx"）：下一帧 LapData 经 lapctx 判出的回退事件
     （LapRewoundInLap / LapInvalidated(flashback) / FlashbackAnomaly）带**已确认的
-    目标圈号**、场次 uid、sessionTime 和本次回退唯一序号 rewindSeq。
-    · 有挂起且同场次、目标时间对得上 → 同一次回退的确认：只裁 RIVALS、补记目标，
-      **不重复计数、不重复清场**（即使距 FLBK 已超过 0.5 s）。
-    · 没有挂起（或挂起已过期/场次不同）→ FLBK 丢包时靠 fid/st/lapDistance 兜出的
-      独立回退：按老规矩清场 + 计数 + 裁 RIVALS。
-    去重：按 (uid, rewindSeq) 识别同一条 lapctx 通知是否已处理，不再用 0.5 s 墙钟。
+    目标圈号**、场次 uid、sessionTime、恢复帧号 fid 和本次回退唯一序号 rewindSeq。
+    · 在挂起队列里按 uid + 目标时间区间找候选，并用目标帧号排序（见 _pending_score；
+      不要求帧号完全相等）→ 取最匹配的一条作为同一次回退的确认：只裁 RIVALS、
+      补记目标，**不重复计数、不重复清场**。
+    · 没有匹配挂起（FLBK 丢包或挂起已过期）→ 靠 fid/st/lapDistance 兜出的独立回退：
+      按老规矩清场 + 计数 + 裁 RIVALS。
+    去重：按 (uid, rewindSeq) 识别同一条 lapctx 通知是否已处理，不用墙钟去重。
     返回 True = 本次有执行（阶段1 清场 / 阶段2 确认 / 独立回退），False = 重复通知跳过。
     """
     now = time.time()
@@ -1542,9 +1597,10 @@ def _on_rewind(source="FLBK", target_fid=None, target_st=None, lap_now=None,
             STATE["lastFlashbackAt"] = round(now, 1)
             STATE["lastRewindTarget"] = {"fid": target_fid, "st": target_st,
                                          "source": "FLBK", "uid": cur_uid}
-            _REWIND_PENDING.clear()
-            _REWIND_PENDING.update({"uid": cur_uid, "fid": target_fid,
+            _REWIND_PENDING.append({"uid": cur_uid, "fid": target_fid,
                                     "st": target_st, "at": now})
+            if len(_REWIND_PENDING) > _REWIND_PENDING_MAX:
+                del _REWIND_PENDING[:-_REWIND_PENDING_MAX]
         _rewind_clear_caches()
         return True
 
@@ -1554,34 +1610,19 @@ def _on_rewind(source="FLBK", target_fid=None, target_st=None, lap_now=None,
         last = _REWIND_LAST.get("key")
         if rewind_seq is not None and last == (cur_uid, rewind_seq):
             return False            # 同一条回退通知重复到达：不重复清场/计数
-        pend = dict(_REWIND_PENDING)
-        matched = False
-        if pend:
-            p_uid = pend.get("uid")
-            same_uid = p_uid is None or cur_uid is None or p_uid == cur_uid
-            fresh = (now - (pend.get("at") or 0)) <= 2.0
-            st_ok = True
-            if pend.get("st") is not None and event_st is not None:
-                dd = event_st - pend["st"]
-                st_ok = -0.5 <= dd <= 5.0    # 实测恢复 st − 目标 ∈ [-0.002, +2.46] s
-            elif pend.get("st") is not None and event_st is None:
-                st_ok = fresh
-            matched = same_uid and st_ok and (fresh or (pend.get("st") is not None
-                                                         and event_st is not None))
+        pend = _take_pending(cur_uid, event_st, event_fid, now)
         if rewind_seq is not None:
             _REWIND_LAST["key"] = (cur_uid, rewind_seq)
-        if matched:
-            _REWIND_PENDING.clear()
+        if pend is not None:
             tgt = dict(STATE.get("lastRewindTarget") or {})
             tgt.update({"fid": pend.get("fid"), "st": pend.get("st"),
-                        "source": "FLBK", "uid": cur_uid,
-                        "lap": lap_now, "confirmedBy": "lapctx",
-                        "confirmedAt": round(now, 1)})
+                        "source": "FLBK", "uid": cur_uid, "lap": lap_now,
+                        "confirmedBy": "lapctx", "confirmedAt": round(now, 1),
+                        "recoveredFid": event_fid})
             STATE["lastRewindTarget"] = tgt
             _rewind_prune_rivals(lap_now)
             return True
         # 独立回退（FLBK 丢包）：清场 + 计数 + 裁 RIVALS
-        _REWIND_PENDING.clear()
         STATE["rewinds"] = STATE.get("rewinds", 0) + 1
         STATE["lastRewindAt"] = round(now, 1)
         STATE["lastRewindTarget"] = {"fid": target_fid, "st": target_st,

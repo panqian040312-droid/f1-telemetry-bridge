@@ -434,6 +434,20 @@ buf.invalid = bool(cl.invalid)
 
 **没改**：`RIVALS.on_rewind` 的 `>` / `==` 圈号语义、`_dist_rewound` 阈值（按审计建议先留）。`lapctx._on_lap_number` 抽了 `_rewound_now` 保持 120 行内。
 
+### 7.0.4 复核补强（2026-12-16 第四轮，挂起队列 + 目标帧号排序）
+
+针对审计修正后再复核提出的两点：
+
+| 关注点 | 改动 |
+|---|---|
+| `_REWIND_PENDING` 只能存一个挂起 | 改成**挂起队列**（list，上限 16、TTL 10 s）：连续多个 FLBK 先于 LapData 到达时逐条追加、不覆盖；`_take_pending` 取最匹配的一条消费，过期项顺手清理 |
+| 仅靠 uid + 时间区间匹配（同弯反复回退 st 很近） | lapctx 回退事件新增 `fid`（确认回退的恢复帧号）；匹配时**目标帧号参与排序**：恢复帧 ≥ 目标帧且 ≤ 600 帧（丢包/延迟容忍）记 `fid_rank=0` 优先于仅时间吻合；**不要求帧号精确相等**；缺 `event_fid` 时退回时间区间 |
+
+**测试**（`tests/test_rewind_detect.py` 47 条；`--real-raw` 49 条）新增：
+- t11 队列/匹配：两个 FLBK 先到各自保留；确认按帧号各配各的；同一 st 极近的两条靠帧号区分（不靠 FIFO）；恢复帧晚 3 帧仍吻合；缺 fid 退回时间匹配
+- t12 自然链路：连续两个 FLBK 包先到，随后两个 LapData 分别确认（seq 1/2、fid 601/571），对手表两次裁剪（4 → 3）、挂起队列清空、rewind 只计 2 次
+- 回归：`selftest`/`lint`/`lapctx --selftest` 12/`rivals --selftest` 14/`test_flashback_protocol` 29/`replaytest` 6/6/其余单测 exit=0
+
 ### 7.1 P0-1 修测试 uid（1 行，先做）——✔ 已落地
 
 ```python

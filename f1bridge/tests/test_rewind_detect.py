@@ -153,7 +153,7 @@ def t07_bridge_on_rewind():
     lapctx 带确认圈号回来再裁；去重按 (uid, rewindSeq)，不看 0.5 s 墙钟。"""
     import bridge
     old_riv = bridge.RIVALS
-    old_pend = dict(bridge._REWIND_PENDING)
+    old_pend = list(bridge._REWIND_PENDING)
     old_last = dict(bridge._REWIND_LAST)
     old_tgt = bridge.STATE.get("lastRewindTarget")
     try:
@@ -210,7 +210,7 @@ def t07_bridge_on_rewind():
     finally:
         bridge.RIVALS = old_riv
         bridge._REWIND_PENDING.clear()
-        bridge._REWIND_PENDING.update(old_pend)
+        bridge._REWIND_PENDING.extend(old_pend)
         bridge._REWIND_LAST.clear()
         bridge._REWIND_LAST.update(old_last)
         if old_tgt is not None:
@@ -257,7 +257,7 @@ def t08_cross_lap_flbk_then_lapdata():
                   "stops": [2, 4, 5], "name": "X", "pos": 1, "ts": {"lap": 5}}
     old_riv = bridge.RIVALS
     bridge.RIVALS = rv
-    old_pend = dict(bridge._REWIND_PENDING)
+    old_pend = list(bridge._REWIND_PENDING)
     old_last = dict(bridge._REWIND_LAST)
     before = bridge.STATE.get("rewinds", 0)
     try:
@@ -291,7 +291,7 @@ def t08_cross_lap_flbk_then_lapdata():
     finally:
         bridge.RIVALS = old_riv
         bridge._REWIND_PENDING.clear()
-        bridge._REWIND_PENDING.update(old_pend)
+        bridge._REWIND_PENDING.extend(old_pend)
         bridge._REWIND_LAST.clear()
         bridge._REWIND_LAST.update(old_last)
 
@@ -306,7 +306,7 @@ def t09_multilap_anomaly_triggers_cleanup():
                   "stops": [2, 3, 4, 5], "name": "X", "pos": 1, "ts": {"lap": 5}}
     old_riv = bridge.RIVALS
     bridge.RIVALS = rv
-    old_pend = dict(bridge._REWIND_PENDING)
+    old_pend = list(bridge._REWIND_PENDING)
     old_last = dict(bridge._REWIND_LAST)
     before = bridge.STATE.get("rewinds", 0)
     try:
@@ -334,7 +334,7 @@ def t09_multilap_anomaly_triggers_cleanup():
     finally:
         bridge.RIVALS = old_riv
         bridge._REWIND_PENDING.clear()
-        bridge._REWIND_PENDING.update(old_pend)
+        bridge._REWIND_PENDING.extend(old_pend)
         bridge._REWIND_LAST.clear()
         bridge._REWIND_LAST.update(old_last)
 
@@ -367,6 +367,139 @@ def t10_event_history_has_flbk_targets():
               ev[1]["d"])
     finally:
         bridge.STATE["events"] = old_ev
+
+
+def t11_pending_queue_multiple_flbk():
+    """复核关注 1/2：挂起改队列（连续 FLBK 不覆盖）+ 目标帧号参与排序匹配。
+
+    · 两个 FLBK 先到、对应确认后到：两条都还在队列里，按序/按帧号各配各的；
+    · 同一目标 st 极近的两条挂起：靠目标帧号区分，不靠先入先出；
+    · 帧号不是硬性相等：恢复 fid 比目标晚几帧（丢包/延迟）仍算吻合；
+    · 缺 event_fid 时退回时间区间匹配。
+    """
+    import bridge
+    old_pend = list(bridge._REWIND_PENDING)
+    old_last = dict(bridge._REWIND_LAST)
+    old_riv = bridge.RIVALS
+    try:
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_LAST.clear()
+        bridge.RIVALS = type("R", (), {
+            "on_rewind": lambda self, n: bridge._RTEST.append(n)})()
+        bridge._RTEST = []
+        before = bridge.STATE.get("rewinds", 0)
+        f0 = bridge.STATE.get("flashbacks", 0)
+
+        # ---- 两个 FLBK 先到，中间没有任何 LapData ----
+        bridge._on_rewind("FLBK", 500, 10.005, uid=777)
+        bridge._on_rewind("FLBK", 400, 5.005, uid=777)
+        check("两条 FLBK 都留在挂起队列里（不覆盖）",
+              len(bridge._REWIND_PENDING) == 2, bridge._REWIND_PENDING)
+        check("阶段1 仍未裁对手", bridge._RTEST == [], bridge._RTEST)
+
+        # 对应确认 1：目标 500/10.005，恢复 fid=500 st=10.020
+        bridge._on_rewind("lapctx", lap_now=9, uid=777, rewind_seq=1,
+                          event_st=10.020, event_fid=500)
+        check("确认1 配到第一条（fid=500）→ 裁对手到 9，队列剩 1 条",
+              bridge._RTEST == [9] and len(bridge._REWIND_PENDING) == 1,
+              (bridge._RTEST, bridge._REWIND_PENDING))
+        # 对应确认 2：目标 400/5.005，恢复时丢了几包 fid=403 st=5.030
+        bridge._on_rewind("lapctx", lap_now=7, uid=777, rewind_seq=2,
+                          event_st=5.030, event_fid=403)
+        check("确认2 配到第二条（fid 403 晚于目标 400 仍吻合）→ 裁 7，队列清空",
+              bridge._RTEST == [9, 7] and bridge._REWIND_PENDING == [],
+              (bridge._RTEST, bridge._REWIND_PENDING))
+        check("两次 FLBK 各计一次 rewind/flashback，阶段2 不重复计数",
+              bridge.STATE.get("rewinds", 0) - before == 2
+              and bridge.STATE.get("flashbacks", 0) - f0 == 2,
+              (bridge.STATE.get("rewinds", 0) - before,
+               bridge.STATE.get("flashbacks", 0) - f0))
+
+        # ---- 同一弯反复回退：两条挂起 st 几乎相同（甚至相同），靠帧号配 ----
+        bridge._REWIND_PENDING.clear()
+        bridge._on_rewind("FLBK", 800, 20.000, uid=777)
+        bridge._on_rewind("FLBK", 700, 20.001, uid=777)
+        # 先来的确认属于第二条（fid=700），不是队头 fid=800
+        bridge._on_rewind("lapctx", lap_now=6, uid=777, rewind_seq=3,
+                          event_st=20.050, event_fid=700)
+        left = [p.get("fid") for p in bridge._REWIND_PENDING]
+        check("st 极近时按目标帧号配到 fid=700，队列剩 fid=800",
+              bridge._RTEST[-1] == 6 and left == [800], (bridge._RTEST, left))
+        # 缺 event_fid 的回退通知：退回时间区间，消费剩下的 fid=800
+        bridge._on_rewind("lapctx", lap_now=5, uid=777, rewind_seq=4,
+                          event_st=20.060, event_fid=None)
+        check("缺 event_fid 时仍能按时间区间匹配剩下那条",
+              bridge._RTEST[-1] == 5 and bridge._REWIND_PENDING == [],
+              (bridge._RTEST, bridge._REWIND_PENDING))
+    finally:
+        bridge.RIVALS = old_riv
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_PENDING.extend(old_pend)
+        bridge._REWIND_LAST.clear()
+        bridge._REWIND_LAST.update(old_last)
+
+
+def t12_two_flbk_before_lapdata_natural():
+    """连续两个 FLBK 先到、对应 LapData 后到的自然链路（LapTracker→bridge→RIVALS）。"""
+    import bridge, rivals
+    tr = lapctx.LapTracker()
+    _feed_synth(tr, 5)                         # 在跑第 5 圈，closed=1..4
+    rv = rivals.RivalTracker()
+    rv.cars[3] = {"laps": [(1, 1), (2, 2), (3, 3), (4, 4), (5, 5)],
+                  "stops": [2, 3, 4, 5], "name": "X", "pos": 1, "ts": {"lap": 5}}
+    old_riv = bridge.RIVALS
+    bridge.RIVALS = rv
+    old_pend = list(bridge._REWIND_PENDING)
+    old_last = dict(bridge._REWIND_LAST)
+    before = bridge.STATE.get("rewinds", 0)
+    try:
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_LAST.clear()
+        # 两个 FLBK 连续到达（中间没有 LapData）
+        tr.on_packet(lapctx._synth_pkt(3, 163.0, 610, code="FLBK"))
+        bridge._on_rewind("FLBK", 601, 141.0, uid=lapctx.SYNTH_UID)
+        tr.on_packet(lapctx._synth_pkt(3, 163.1, 620, code="FLBK"))
+        bridge._on_rewind("FLBK", 571, 121.5, uid=lapctx.SYNTH_UID)
+        check("两个 FLBK 都挂在队列", len(bridge._REWIND_PENDING) == 2,
+              bridge._REWIND_PENDING)
+
+        # LapData 1：回到第 4 圈 st=141.5 fid=601
+        p1 = lapctx._synth_pkt(2, 141.5, 601, lapData={
+            "currentLapNum": 4, "position": 5, "sector1": 30000,
+            "sector2": 30000, "pitStatusId": 0})
+        e1 = tr.on_packet(p1)
+        check("第 1 个 LapData 确认回退并带 fid",
+              e1 and e1[0].get("fid") == 601 and e1[0].get("rewindSeq") == 1,
+              [(e["type"], e.get("fid"), e.get("rewindSeq")) for e in e1])
+        _dispatch(tr, e1)
+        check("第 1 次确认后对手裁到 4、队列剩 1 条",
+              [l for l, _ in rv.cars[3]["laps"]] == [1, 2, 3, 4]
+              and len(bridge._REWIND_PENDING) == 1,
+              (rv.cars[3]["laps"], bridge._REWIND_PENDING))
+
+        # LapData 2：回到第 3 圈 st=121.8 fid=571（靠 st 回退腿判出）
+        p2 = lapctx._synth_pkt(2, 121.8, 571, lapData={
+            "currentLapNum": 3, "position": 5, "sector1": 30000,
+            "sector2": 30000, "pitStatusId": 0})
+        e2 = tr.on_packet(p2)
+        check("第 2 个 LapData 确认第二次回退（带 fid/rewindSeq=2）",
+              e2 and e2[0].get("fid") == 571 and e2[0].get("rewindSeq") == 2,
+              [(e["type"], e.get("fid"), e.get("rewindSeq")) for e in e2])
+        _dispatch(tr, e2)
+        check("第 2 次确认后对手只留 ≤3、挂起队列清空",
+              [l for l, _ in rv.cars[3]["laps"]] == [1, 2, 3]
+              and rv.cars[3]["stops"] == [2, 3] and "ts" not in rv.cars[3]
+              and bridge._REWIND_PENDING == [],
+              (rv.cars[3]["laps"], bridge._REWIND_PENDING))
+        check("两次回退合计 rewind 计数 +2",
+              bridge.STATE.get("rewinds", 0) - before == 2,
+              bridge.STATE.get("rewinds", 0) - before)
+    finally:
+        bridge.RIVALS = old_riv
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_PENDING.extend(old_pend)
+        bridge._REWIND_LAST.clear()
+        bridge._REWIND_LAST.update(old_last)
 
 
 def t08_real_raw():
@@ -418,7 +551,8 @@ def t08_real_raw():
 CASES = [t01_ofid_guard, t02_st_drop, t03_header_reset_clears_baseline,
          t04_dist_fallback, t05_legacy_no_ofid, t06_rivals_on_rewind,
          t07_bridge_on_rewind, t08_cross_lap_flbk_then_lapdata,
-         t09_multilap_anomaly_triggers_cleanup, t10_event_history_has_flbk_targets]
+         t09_multilap_anomaly_triggers_cleanup, t10_event_history_has_flbk_targets,
+         t11_pending_queue_multiple_flbk, t12_two_flbk_before_lapdata_natural]
 
 
 def main():

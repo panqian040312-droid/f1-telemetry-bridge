@@ -695,7 +695,8 @@ class LapTracker(object):
                 self.ctx = None
                 self._open_lap(n, st, fid)
                 evs.append(self._emit({"type": "LapRewoundInLap", "lap": n,
-                                       "at": st, "st": st, "rewindSeq": rseq}))
+                                       "at": st, "st": st, "fid": fid,
+                                       "rewindSeq": rseq}))
                 return evs
             # 圈号也退了：不要在这里 return，交给下面的 Flashback 分支去撤销；
             # 拦在这里会让"跨圈倒带"永远不产生 LapInvalidated（只靠下一帧补救，
@@ -710,12 +711,12 @@ class LapTracker(object):
                 self.counts["anomalies"] += 1
                 evs.append(self._emit({"type": "FlashbackAnomaly", "from": self.lap,
                                        "to": n, "affected": killed,
-                                       "st": st, "rewindSeq": rseq}))
+                                       "st": st, "fid": fid, "rewindSeq": rseq}))
             elif killed:
                 self.counts["invalidated"] += 1
                 evs.append(self._emit({"type": "LapInvalidated", "lap": killed[0],
                                        "reason": "flashback", "to": n,
-                                       "st": st, "rewindSeq": rseq}))
+                                       "st": st, "fid": fid, "rewindSeq": rseq}))
             # 时间和帧都会倒退，台账里旧样本必须作废
             self.ledger.reset_after_rewind()
             self.ctx = None

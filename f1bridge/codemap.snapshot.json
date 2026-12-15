@@ -194,6 +194,7 @@
    "_on_lap_event",
    "_on_penalty",
    "_on_rewind",
+   "_pending_score",
    "_persist_lap_event",
    "_radio_log",
    "_raw_put",
@@ -205,6 +206,7 @@
    "_rewind_prune_rivals",
    "_run",
    "_store_tables",
+   "_take_pending",
    "_track_flags",
    "_track_incidents",
    "_track_lost",
@@ -245,7 +247,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2505
+  "lines": 2546
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -606,7 +608,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 984
+  "lines": 985
  },
  "lapdata.py": {
   "funcs": [
