@@ -309,6 +309,10 @@ class LapTracker(object):
         self._prev_compound = None
         self._last_st = None             # 上一包的 sessionTime，用来发现"时间往回跳"
         self._pending_rewind = False     # 游戏发了 FLBK 事件，下一帧重置圈内上下文
+        # ---- 2026-12-16 回退判据的三条基准（P1-1 / P1-3）----
+        self._last_ofid = None           # overallFrameIdentifier：官方"回退时不后退"的墙钟
+        self._max_fid = None             # 本时间线见过的最大 frameIdentifier
+        self._last_dist = None           # 上一包的 lapDistanceM（同圈内突然变小 = 位置回退）
 
     # ---- 工具 -----------------------------------------------------
     def _emit(self, ev):
@@ -329,6 +333,10 @@ class LapTracker(object):
         self.revision = {}
         self.anomaly = False
         self.ledger = Ledger(self.ledger.lag, self.ledger.future_tol)
+        self._last_ofid = None
+        self._max_fid = None
+        self._last_dist = None
+        self._pending_rewind = False
 
     def _open_lap(self, n, st, fid, boundary=None):
         """开一圈新上下文，并抓圈首基准（配方/胎龄/油量）。"""
@@ -509,6 +517,7 @@ class LapTracker(object):
         pid = parsed.get("packetId")
         st = parsed.get("sessionTime")
         fid = parsed.get("frameIdentifier")
+        ofid = parsed.get("overallFrameIdentifier")
         uid = parsed.get("sessionUID")
 
         # 场次切换：UID 变了就收尾旧场子，重新开。
@@ -517,6 +526,14 @@ class LapTracker(object):
         # 清空，正好落在跨线附近的两圈直接丢了（库里缺第 7、8 圈）。
         if uid == 0:
             uid = self.uid
+
+        # 包头重置（菜单/换场前发 fid=0 & ofid=0、时间不变的 0 帧）：这是新时间线的
+        # 开始，不是回退。实测巴西包 3663：fid 597→0、ofid 597→0、st 4.23 不变，
+        # 随后换场到新 uid。不清掉旧 max_fid，新时间线从 0 起涨会被误判成"帧号回退"。
+        if (ofid is not None and fid is not None and ofid == 0 and fid == 0
+                and self._last_ofid not in (None, 0)):
+            self._max_fid = None
+            self._last_ofid = 0
 
         if uid is not None and uid != self.uid:
             evs.append(self._emit({"type": "SessionChanged", "uid": uid,
@@ -556,7 +573,10 @@ class LapTracker(object):
                     self._sticky_invalid = True
 
             if n is not None:
-                evs.extend(self._on_lap_number(n, st, fid, lp))
+                evs.extend(self._on_lap_number(n, st, fid, lp, ofid))
+            _d = lp.get("lapDistanceM")
+            if _d is not None:
+                self._last_dist = _d
 
         elif pid == 7:
             s = parsed.get("carStatus") or {}
@@ -602,9 +622,27 @@ class LapTracker(object):
 
         if st is not None and st > 0:
             self._last_st = st
+        if fid is not None and (self._max_fid is None or fid > self._max_fid):
+            self._max_fid = fid
+        if ofid is not None:
+            self._last_ofid = ofid
         return evs
 
-    def _on_lap_number(self, n, st, fid, lp):
+    def _dist_rewound(self, lp, n):
+        """同圈 lapDistance 回跳 → 回退（P1-3，FLBK 丢包 + 帧号也拿不到时的第三信号）。
+
+        实测（巴西 501,103 包 + 维加斯 499,258 包）：
+          · 同圈距离掉 >50 m 共 10 + 37 次；凡带 FLBK 的（10 + 28）全部对上；
+          · 维加斯剩下 9 次：7 次是"st=0/换 uid"的场次开始，**2 次是正常过线**
+            （6200→0，圈号晚一包才升）——所以新距离必须 >100 m（排除过线回卷），
+            uid 变化由 `_reset_session` 兜住。
+        """
+        d = lp.get("lapDistanceM")
+        if d is None or self._last_dist is None or n != self.lap:
+            return False
+        return d < self._last_dist - 50 and d > 100
+
+    def _on_lap_number(self, n, st, fid, lp, ofid=None):
         """圈号比较 —— 事件状态机的核心。"""
         evs = []
 
@@ -614,18 +652,37 @@ class LapTracker(object):
             self._open_lap(n, st, fid)
             return evs
 
-        # ---- 同圈倒带：圈号没退，但时间往回跳（或游戏发了 FLBK）----
+        # ---- 同圈倒带：圈号没退，但时间/帧号/距离往回走（或游戏发了 FLBK）----
         # 只靠圈号判断会漏：F1 25 的倒带常常只回几十秒（甚至只在弯里退一点），
         # 圈号根本不减。漏掉的后果是圈内累计（分段缓存、ERS 峰值、胎温均值）
         # 继续沿用上一遍的数据，重跑那圈的 S1/S2 与上一遍一模一样。
+        #
+        # 2026-12-16（P1-1/P1-3）四条腿，缺 ofid 时退回旧口径（兼容合成帧）：
+        #   ① FLBK 事件（最准，但会丢包）
+        #   ② fid 回退：fid < max_fid - 5 且 ofid 没减小（官方：ofid 回退时不后退）
+        #   ③ st 回退：st < last_st - 0.5 且 ofid 没减小
+        #   ④ 同圈 lapDistance 回退（见 _dist_rewound）
+        # ofid 减小（包头重置/换场）时 ②③ 一律不判 —— 否则巴西 14 次 fid 回退里
+        # 那 1 次、维加斯 37 次里 6 次"假回退"（fid/ofid 同归 0）会被当真。
+        ofid_ok = (ofid is None or self._last_ofid is None
+                   or ofid >= self._last_ofid)
         rewound = bool(self._pending_rewind)
-        if (not rewound and st is not None and st > 0
-                and self._last_st is not None and st < self._last_st - 0.5):
-            rewound = True
+        if not rewound and ofid_ok:
+            if (self._max_fid is not None and fid is not None
+                    and fid < self._max_fid - 5):
+                rewound = True
+            elif (st is not None and st > 0 and self._last_st is not None
+                  and st < self._last_st - 0.5):
+                rewound = True
+            elif self._dist_rewound(lp, n):
+                rewound = True
         if rewound:
             self._pending_rewind = False
             self.ledger.reset_after_rewind()
             self._last_st = st
+            if fid is not None:
+                self._max_fid = fid
+            self._last_dist = None
             if n == self.lap:
                 self.ctx = None
                 self._open_lap(n, st, fid)

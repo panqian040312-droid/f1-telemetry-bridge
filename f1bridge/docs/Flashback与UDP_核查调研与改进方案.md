@@ -376,6 +376,42 @@ buf.invalid = bool(cl.invalid)
 
 **未做（仍待批）**：P1-1 起全部——判据 `ofid` 交叉验证、`_on_rewind` 统一+RIVALS、`lap_distance` 兜底、存档加载识别、玩家槽位优化。
 
+### 7.0.2 落地记录（2026-12-16 第二轮，P1-1 ~ P1-3）
+
+**已做**（P1-1 / P1-2 / P1-3）：
+
+| 文件 | 改了什么 |
+|---|---|
+| `lapctx.py` | `LapTracker` 增 `_last_ofid` / `_max_fid` / `_last_dist`；回退判据四条腿：① `FLBK` ② `fid < max_fid−5` 且 `ofid` 不减 ③ `st` 掉 >0.5 s 且 `ofid` 不减 ④ 同圈 `lapDistance` 掉 >50 m 且新距离 >100 m（`_dist_rewound`）。`ofid==0 and fid==0` 视为包头重置：清 `_max_fid`、不判回退 |
+| `bridge.py` | 新增 `_on_rewind(source, target_fid, target_st, lap_now)`：统一清 `FLBK_PENDING` / `_reset_lost` / `TRACE` / `LOG` / `RECORDER`，并接 `RIVALS.on_rewind(lap_now)`；`lapctx` 判出的 `LapRewoundInLap` / `LapInvalidated(flashback)` 也走它（0.5 s 内同源回声去重）；`STATE` 增 `rewinds` / `lastRewindAt` / `lastRewindTarget` |
+| `rivals.py` | 新增 `on_rewind(lap_now)`：删 `laps`/`stops` 里 `> lap_now` 的条目、丢 `ts.lap > lap_now` 的轮胎快照。**只删 `>` 不删 `==`** —— 实测圈号语义是"读到这条时在跑的圈"（首条 (2, 78770) 是第 1 圈的完赛圈速） |
+| `tests/test_rewind_detect.py`（新） | 22 条：ofid 交叉验证（真回退/重置不误判）、st 旧腿、重置后基准清、距离兜底/过线回卷不误判/小抖动不触发/换圈不插手、无 ofid 兼容、`RIVALS.on_rewind` 语义、`bridge._on_rewind` 去重、真实 raw（`--real-raw`，~13 s） |
+
+**实测（这是 P1-1/P1-3 的全部依据）**
+
+| 场景 | 结果 |
+|---|---|
+| 巴西 501,103 包 / 维加斯 499,258 包，**旧判据 vs 新判据**（不丢包） | 回退事件序列**完全一致**（巴西 12 LapRewoundInLap + 2 LapInvalidated；维加斯 31 + 2）— 零误伤、零改动 |
+| 同两场，**人为丢掉全部 `FLBK` 事件包** | 巴西：旧判据只抓到 **1** 次同圈回退；新判据抓到 **12**（+2 跨圈）→ 补齐了 11 次 |
+| 同圈 `lapDistance` 回跳 >50 m | 巴西 10 次全部伴 `FLBK`；维加斯 37 次：28 伴 `FLBK`、**2 次是正常过线**（6200→0，圈号晚一包）、7 次是 `st=0` 的场次开始 → 所以加了 `新距离 >100 m` + uid 重置兜底 |
+| 包头重置反例 | 巴西包 3663 `fid 597→0, ofid 597→0, st 4.23 不变` → 新判据不触发（旧口径仅靠 `st` 没掉才侥幸没误判） |
+
+**验收（真实输出）**
+
+| 命令 | 结果 |
+|---|---|
+| `python tests\test_rewind_detect.py` | 20 通过 / 0 失败 |
+| `python tests\test_rewind_detect.py --real-raw` | **22 / 0**（`无 FLBK 时 LapRewoundInLap=12, LapInvalidated=2`） |
+| `python replaytest.py` | **6 通 / 0 败**（仍是） |
+| `python tests\test_flashback_protocol.py` | 20 / 0 |
+| `python lapctx.py --selftest` / `rivals.py --selftest` / `selftest.py` / `lint.py` | 12 / 14 / 全通过 / 通过 |
+
+**暂缓（P2，明确写理由，不是忘了）**
+
+- **P2-1 存档加载识别**：需要按 (sessionTime, lapDistance) 存一圈内样本窗、并在 `SessionChanged` 前判断 `SEND→新 UID→st 更小→同赛道/圈数/首条 LapData 距离 10 m 内`，才能把"读档"当回退而不是换场。**我们没有任何一份 mid-session save 的真实 raw**（现有 6 GB raw 全是连续场），只能凭开源文档造合成用例，按本仓库纪律不拿未验证的判据上实时链路。**要做先录一份**：进正赛 → 跑几圈 → 存档退出 → 读档 → 跑完 → 把 raw 给我。
+- **P2-2 只解玩家槽位**：会改变 `parse_packet` 对全 22 车字段（`gridLap`/`gridTelemetry`/`gridStatus`/`gridDamage`/`gridMotion`）的输出形状，`rivals`、`undercut`、`交通` 都直接吃这些表 —— 收益是 P95 从 ~0.09 ms 往 0.01 ms 走，但当前 60 Hz 下 0.09 ms 远没到瓶颈。不值得现在动。
+- 另：P1-1 判据里 `fid` 回退仅看 **pid 2（玩家 LapData）** 触发 —— 与旧口径一致，因为全部判据都在 `_on_lap_number` 内。`FLBK` 丢包且之后持续没有 LapData（如回退后回菜单）时不会判回退，这种情况本就不会产出圈。
+
 ### 7.1 P0-1 修测试 uid（1 行，先做）——✔ 已落地
 
 ```python
@@ -454,7 +490,7 @@ def len_ok(data):
 > 表里 2026 的数字来自 `rdgonzaga/docs/udp-spec.md`，**2025 的数字有一部分要和官方附件复核**（我们现在的 `SESSION_HEAD` 等结构只为 2025 写过，长度是推出来的）。上线前必须用真实 raw 全量回放验一遍：**允许 0 个"长度不符"**。
 > 这条同时给了一个新的可观测指标：`lenMismatch` 计数。若某天用户切了 2026，计数会瞬间爆表而不是数据悄悄变乱。
 
-### 7.5 P1-1 回退判据：事件为准 + `ofid` 交叉验证
+### 7.5 P1-1 回退判据：事件为准 + `ofid` 交叉验证 —— ✔ 已落地（见 §7.0.2）
 
 现状只有两条腿（`FLBK` 标志 / `st` 回退 >0.5 s）。加上 `ofid` 后：
 
@@ -470,7 +506,7 @@ def len_ok(data):
 依据：§4.2 的 14 vs 13、37 vs 31 两次反例。
 `ofid` 需要从 `parse_header` 一路透传到 `lapctx`（`bridge.on_packet` 已经在传 header 字典，只需别丢）。
 
-### 7.6 P1-2 统一 `_on_rewind()`，把 `RIVALS` 接进来
+### 7.6 P1-2 统一 `_on_rewind()`，把 `RIVALS` 接进来 —— ✔ 已落地（见 §7.0.2）
 
 现在 `bridge.py:1573-1583` 散着 5 个清理动作，`RIVALS` 没接。改成：
 
@@ -485,11 +521,11 @@ def _on_rewind(target_fid, target_st, lap_now):
 
 `RIVALS.on_rewind(lap_now)`：把 `lap >= lap_now` 的对手圈记录标 `stale`（或删除）。**只在回退时触发**，正常路径零影响。
 
-### 7.7 P1-3 `lap_distance` 兜底（可选，低成本）
+### 7.7 P1-3 `lap_distance` 兜底（可选，低成本）—— ✔ 已落地（见 §7.0.2）
 
 `LapData` 已带 `lapDistance`；圈内若出现"距离回退"，即便 `FLBK` 丢包也能判回退。这是流派 B 的核心，作为第三道保险。
 
-### 7.8 P2-1 存档加载识别（mid-session save）
+### 7.8 P2-1 存档加载识别（mid-session save）—— ⏸ 暂缓：缺真实读档 raw（见 §7.0.2）
 
 判据（`rdgonzaga` 的实测特征 + issue #62）：
 
@@ -501,7 +537,7 @@ SEND → 新 sessionUID → sessionTime 比 SEND 时的值小（且 >0）
 ```
 不做这条的后果：用一次 mid-session save，一场比赛会裂成 4 场（他们的 issue 里有完整包级日志）。
 
-### 7.9 P2-2 只解玩家槽位（性能）
+### 7.9 P2-2 只解玩家槽位（性能）—— ⏸ 暂缓：非瓶颈（见 §7.0.2）
 
 `29 + playerCarIndex * slot_size`。收益：P95 从 73 µs 往 10 µs 量级走。风险：所有"全场 22 车"的功能（对手、TyreSets、SessionHistory）要单独保留全解路径。**只在确实卡了再做。**
 

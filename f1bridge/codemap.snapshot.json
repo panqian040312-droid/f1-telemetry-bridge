@@ -193,6 +193,7 @@
    "_msgbox",
    "_on_lap_event",
    "_on_penalty",
+   "_on_rewind",
    "_persist_lap_event",
    "_radio_log",
    "_raw_put",
@@ -241,7 +242,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2383
+  "lines": 2426
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -602,7 +603,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 917
+  "lines": 974
  },
  "lapdata.py": {
   "funcs": [
@@ -1180,7 +1181,7 @@
   "files": [
    "v2_7_test.json"
   ],
-  "lines": 585
+  "lines": 619
  },
  "selftest.py": {
   "funcs": [

@@ -132,6 +132,40 @@ class RivalTracker(object):
         c = self.cars.setdefault(idx, {"laps": [], "stops": [], "name": None})
         c["name"] = name or c["name"]
 
+    def on_rewind(self, lap_now):
+        """回退到第 lap_now 圈（这一圈重跑）：丢掉更晚的圈/进站/轮胎快照。
+
+        圈号语义（和 ingest 一致）：`laps` / `stops` 里的圈号是"读到这条时车在跑的
+        圈"。所以 `l > lap_now` 才是被回退撤销掉的部分；`== lap_now` 那条是
+        lap_now−1 的已完赛圈速，仍然有效，不能删（2026-12-16 实测：某车首条是
+        (2, 78770) —— 在跑第 2 圈时读到的就是第 1 圈的时间）。
+        只在回退时调用；正常路径零影响。返回被动过的车数。
+        """
+        try:
+            ln = int(lap_now)
+        except (TypeError, ValueError):
+            return 0
+        touched = 0
+        for c in self.cars.values():
+            hit = False
+            laps = c.get("laps") or []
+            keep = [(l, t) for (l, t) in laps if l <= ln]
+            if len(keep) != len(laps):
+                c["laps"] = keep
+                hit = True
+            st = c.get("stops") or []
+            ks = [x for x in st if x <= ln]
+            if len(ks) != len(st):
+                c["stops"] = ks
+                hit = True
+            ts = c.get("ts")
+            if isinstance(ts, dict) and ts.get("lap") is not None and ts["lap"] > ln:
+                c.pop("ts", None)       # 轮胎快照来自被撤销的未来，别再信
+                hit = True
+            if hit:
+                touched += 1
+        return touched
+
     def ingest(self, grid_lap, player_idx=None):
         """喂一帧 22 车表（packets.parse_grid_lap 的输出）。只在圈号前进时记一条。"""
         for g in grid_lap or []:

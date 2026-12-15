@@ -1330,6 +1330,12 @@ def _persist_lap_event(ev):
 def _on_lap_event(ev):
     """圈事件：落盘 + 写数据库 + 更新 /state 计数。"""
     kind = ev.get("type") or "?"
+    if kind == "LapRewoundInLap":
+        # lapctx 自己判出的回退（FLBK 丢包时靠 st/fid/lapDistance 兜的）：
+        # 同一回退的回声上面会去重，不会重复计数
+        _on_rewind("lapctx", lap_now=ev.get("lap"))
+    elif kind == "LapInvalidated" and ev.get("reason") == "flashback":
+        _on_rewind("lapctx", lap_now=ev.get("to") or ev.get("lap"))
     _persist_lap_event(ev)
     fh = _lap_event_fh()
     if fh is not None:
@@ -1476,6 +1482,50 @@ def _reset_lost():
     _LOSS.clear()
 
 
+_REWIND_AT = [0.0]       # 上一次 _on_rewind 的时间（给 lapctx 回声去重）
+
+
+def _on_rewind(source="FLBK", target_fid=None, target_st=None, lap_now=None):
+    """回退的统一清场：FLBK 事件、以及 lapctx 判据（事件丢包时）都只走这里。
+
+    2026-12-16（P1-2）：以前只有 FLBK 分支做这 5 件事（且散在 on_packet 里），
+    lapctx 自己判出来的回退（FLBK 丢包，靠 st/fid/lapDistance 兜）不清任何缓存；
+    RIVALS 也从来没接过回退通知。现在统一成一处，新增横切模块只加一行。
+
+    去重：FLBK 先到（bridge 处理 pid==3 时），lapctx 的回声在随后第一帧 LapData
+    才发出（同一个回退）。`source == "lapctx"` 且 0.5 s 内刚清过 → 跳过不重复计数。
+    返回 True = 真的执行了清场。
+    """
+    now = time.time()
+    if source == "lapctx" and (now - _REWIND_AT[0]) < 0.5:
+        return False
+    _REWIND_AT[0] = now
+    with LOCK:
+        STATE["rewinds"] = STATE.get("rewinds", 0) + 1
+        STATE["lastRewindAt"] = round(now, 1)
+        if source == "FLBK":
+            STATE["flashbacks"] = STATE.get("flashbacks", 0) + 1
+            STATE["lastFlashbackAt"] = round(now, 1)
+        if target_fid is not None or target_st is not None:
+            STATE["lastRewindTarget"] = {"fid": target_fid, "st": target_st,
+                                         "source": source}
+    FLBK_PENDING[0] = True        # 让播报线程把手里的罚时状态清掉
+    _reset_lost()                 # 帧号会倒退，丢帧统计的基准要作废
+    TRACE.reset()
+    LOG.reset_lap_cache()         # 分段缓存：否则重跑那圈拼上一遍的 S1/S2
+    if RECORDER is not None:
+        RECORDER.mark("flashback")
+    # 对手：被撤销的圈不能留在那（跨圈回退时）
+    if lap_now is None:
+        lap_now = LAPCTX.lap
+    if lap_now is not None:
+        try:
+            RIVALS.on_rewind(lap_now)
+        except Exception:          # noqa: BLE001  对手表坏了不许影响收包
+            pass
+    return True
+
+
 def _track_lost(pid, fid, uid):
     """按帧号差判断这一包之前丢了几条。返回新丢的条数，0 = 没丢。
 
@@ -1580,15 +1630,8 @@ def on_packet(data):
             # 回退：罚时、圈速、本圈操作记录全作废，立刻清空。
             # 这比"等 15 秒看他退没退"靠谱得多。
             if parsed["code"] == "FLBK":
-                with LOCK:
-                    STATE["flashbacks"] = STATE.get("flashbacks", 0) + 1
-                    STATE["lastFlashbackAt"] = round(time.time(), 1)
-                FLBK_PENDING[0] = True        # 让播报线程把手里的罚时状态清掉
-                _reset_lost()                 # 帧号会倒退，丢帧统计的基准要作废
-                TRACE.reset()
-                LOG.reset_lap_cache()         # 分段缓存也要清，否则重跑那圈会拼上一遍的 S1/S2
-                if RECORDER is not None:
-                    RECORDER.mark("flashback")   # 逐帧文件里留个界，分析时靠它分段
+                _on_rewind("FLBK", parsed.get("flashbackFrameId"),
+                           parsed.get("flashbackSessionTime"))
             elif parsed["code"] == "PENA":
                 _on_penalty(parsed)
         if pid == 6:
