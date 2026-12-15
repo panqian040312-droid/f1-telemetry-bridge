@@ -149,29 +149,224 @@ def t06_rivals_on_rewind():
 
 
 def t07_bridge_on_rewind():
-    """bridge._on_rewind 统一清场：计数、去重、RIVALS 接上。"""
+    """bridge._on_rewind 两阶段（审计 P1-A/P1-B）：FLBK 先清缓存、不裁对手；
+    lapctx 带确认圈号回来再裁；去重按 (uid, rewindSeq)，不看 0.5 s 墙钟。"""
     import bridge
-    old_t = bridge._REWIND_AT[0]
     old_riv = bridge.RIVALS
+    old_pend = dict(bridge._REWIND_PENDING)
+    old_last = dict(bridge._REWIND_LAST)
+    old_tgt = bridge.STATE.get("lastRewindTarget")
     try:
-        bridge._REWIND_AT[0] = 0.0
-        bridge.RIVALS = type("R", (), {"on_rewind": lambda self, n: bridge._RTEST.append(n)})()
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_LAST.clear()
+        bridge.RIVALS = type("R", (), {
+            "on_rewind": lambda self, n: bridge._RTEST.append(n)})()
         bridge._RTEST = []
         before = bridge.STATE.get("rewinds", 0)
         f0 = bridge.STATE.get("flashbacks", 0)
-        bridge._on_rewind("FLBK", 1146, 15.054, lap_now=7)
-        bridge._on_rewind("lapctx", lap_now=7)                # 回声：0.5s 内应跳过
-        check("FLBK 一次 + lapctx 回声不重复计数",
+
+        # 阶段1：FLBK 到达（12→11 场景）
+        bridge._on_rewind("FLBK", 1146, 15.054, uid=777)
+        check("阶段1 后 RIVALS 还没被裁（此时圈号还是旧的）",
+              bridge._RTEST == [], bridge._RTEST)
+        check("FLBK 计一次 flashback", bridge.STATE.get("flashbacks", 0) - f0 == 1)
+
+        # 阶段2：lapctx 带确认目标圈号 11 回来
+        bridge._on_rewind("lapctx", lap_now=11, uid=777,
+                          rewind_seq=1, event_st=15.080)
+        check("阶段2 按确认圈号 11 裁对手", bridge._RTEST == [11], bridge._RTEST)
+        check("两阶段只计 1 次 rewind",
               bridge.STATE.get("rewinds", 0) - before == 1,
               bridge.STATE.get("rewinds", 0) - before)
-        check("flashbacks 只在 FLBK 时 +1",
-              bridge.STATE.get("flashbacks", 0) - f0 == 1)
-        check("RIVALS.on_rewind 收到 lap_now=7（一次）", bridge._RTEST == [7], bridge._RTEST)
-        check("lastRewindTarget 记录了目标", (bridge.STATE.get("lastRewindTarget") or {}).get("fid") == 1146,
+        check("lastRewindTarget 补上 lap=11，仍保留 FLBK 的 fid/st",
+              (bridge.STATE.get("lastRewindTarget") or {}).get("lap") == 11
+              and (bridge.STATE.get("lastRewindTarget") or {}).get("fid") == 1146,
               bridge.STATE.get("lastRewindTarget"))
+
+        # 同一条通知重复到达：即使过很久（用同 seq 表示）也不重复处理
+        r = bridge._on_rewind("lapctx", lap_now=11, uid=777,
+                              rewind_seq=1, event_st=15.080)
+        check("同 rewindSeq 重复通知：跳过，不重复裁/计数",
+              r is False and bridge._RTEST == [11]
+              and bridge.STATE.get("rewinds", 0) - before == 1,
+              (r, bridge._RTEST))
+
+        # 两次不同回退间隔很短（第二次 FLBK 丢了）：都处理
+        bridge._on_rewind("lapctx", lap_now=8, uid=777,
+                          rewind_seq=2, event_st=30.0)
+        check("第二条独立回退(seq=2)也处理：计数 2、裁 8",
+              bridge._RTEST == [11, 8]
+              and bridge.STATE.get("rewinds", 0) - before == 2,
+              (bridge._RTEST, bridge.STATE.get("rewinds", 0) - before))
+
+        # 挂起目标属于别的场次 → 不算同一次回退；按独立回退处理
+        bridge._on_rewind("FLBK", 2000, 50.0, uid=111)
+        bridge._on_rewind("lapctx", lap_now=6, uid=222,
+                          rewind_seq=3, event_st=50.02)
+        check("场次 uid 不同的挂起不匹配 → 独立回退照常裁并计数",
+              bridge._RTEST[-1] == 6
+              and bridge.STATE.get("rewinds", 0) - before == 4,
+              (bridge._RTEST, bridge.STATE.get("rewinds", 0) - before))
     finally:
-        bridge._REWIND_AT[0] = old_t
         bridge.RIVALS = old_riv
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_PENDING.update(old_pend)
+        bridge._REWIND_LAST.clear()
+        bridge._REWIND_LAST.update(old_last)
+        if old_tgt is not None:
+            bridge.STATE["lastRewindTarget"] = old_tgt
+
+
+def _feed_synth(tr, laps, t0=100.0):
+    """把第 1..laps 圈合成帧喂给 tracker，返回事件列表。"""
+    evs = []
+    for n in range(1, laps + 1):
+        for p in lapctx._synth_frame(t0 + n * 10, n,
+                                     lap_ms=90000 if n > 1 else 0):
+            evs.extend(tr.on_packet(p))
+    return evs
+
+
+def _dispatch(tr, evs):
+    """把 lapctx 事件交给 bridge._on_lap_event（屏蔽落盘/日志副作用）。"""
+    import bridge
+    old_p, old_f = bridge._persist_lap_event, bridge._lap_event_fh
+    old_tr = bridge.LAPCTX
+    bridge._persist_lap_event = lambda ev: None
+    bridge._lap_event_fh = lambda: None
+    bridge.LAPCTX = tr
+    try:
+        for ev in evs:
+            bridge._on_lap_event(ev)
+    finally:
+        bridge._persist_lap_event, bridge._lap_event_fh = old_p, old_f
+        bridge.LAPCTX = old_tr
+
+
+def t08_cross_lap_flbk_then_lapdata():
+    """跨圈回退：FLBK 先到(旧圈号 5) → LapData 后到(确认目标 4) → 对手表按 4 裁。
+
+    审计 P1-A 的反例：旧实现 FLBK 时用 lap_now=LAPCTX.lap=5 裁（只删 >5，等于没删），
+    随后 lapctx 的回声又被 0.5 s 墙钟吞掉 → 对手表中的 5 号圈历史永远留着。
+    """
+    import bridge, rivals
+    tr = lapctx.LapTracker()
+    _feed_synth(tr, 5)                         # 在跑第 5 圈，closed=1..4
+    rv = rivals.RivalTracker()
+    rv.cars[3] = {"laps": [(1, 90000), (2, 90000), (4, 90000), (5, 90000)],
+                  "stops": [2, 4, 5], "name": "X", "pos": 1, "ts": {"lap": 5}}
+    old_riv = bridge.RIVALS
+    bridge.RIVALS = rv
+    old_pend = dict(bridge._REWIND_PENDING)
+    old_last = dict(bridge._REWIND_LAST)
+    before = bridge.STATE.get("rewinds", 0)
+    try:
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_LAST.clear()
+        # 模拟 FLBK 事件包：lapctx 只置 _pending_rewind；bridge 阶段1
+        fb = lapctx._synth_pkt(3, 163.2, 600, code="FLBK")
+        tr.on_packet(fb)
+        bridge._on_rewind("FLBK", 601, 141.0, uid=lapctx.SYNTH_UID)
+        check("阶段1 后对手表原样（还没拿旧圈号裁）",
+              rv.cars[3]["laps"] == [(1, 90000), (2, 90000), (4, 90000), (5, 90000)],
+              rv.cars[3]["laps"])
+
+        # 下一帧 LapData 回到第 4 圈（时间更早）→ lapctx 发出 LapInvalidated(to=4)
+        p = lapctx._synth_pkt(2, 141.5, 601, lapData={
+            "currentLapNum": 4, "position": 5, "sector1": 30000,
+            "sector2": 30000, "pitStatusId": 0})
+        evs = tr.on_packet(p)
+        check("lapctx 发出回退事件且带 rewindSeq/st",
+              evs and evs[0]["type"] == "LapInvalidated"
+              and evs[0].get("rewindSeq") == 1 and evs[0].get("st") == 141.5,
+              [(e["type"], e.get("rewindSeq"), e.get("st")) for e in evs])
+        _dispatch(tr, evs)
+        check("阶段2 用确认的目标 4 裁对手：laps/stops 只剩 ≤4，ts 被丢",
+              [l for l, _ in rv.cars[3]["laps"]] == [1, 2, 4]
+              and rv.cars[3]["stops"] == [2, 4] and "ts" not in rv.cars[3],
+              (rv.cars[3]["laps"], rv.cars[3]["stops"], rv.cars[3].get("ts")))
+        check("跨圈 FLBK + 回声只计 1 次 rewind",
+              bridge.STATE.get("rewinds", 0) - before == 1,
+              bridge.STATE.get("rewinds", 0) - before)
+    finally:
+        bridge.RIVALS = old_riv
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_PENDING.update(old_pend)
+        bridge._REWIND_LAST.clear()
+        bridge._REWIND_LAST.update(old_last)
+
+
+def t09_multilap_anomaly_triggers_cleanup():
+    """跨两圈以上回退发的是 FlashbackAnomaly（不是 LapInvalidated），必须也清对手。"""
+    import bridge, rivals
+    tr = lapctx.LapTracker()
+    _feed_synth(tr, 5)                         # closed=1..4
+    rv = rivals.RivalTracker()
+    rv.cars[3] = {"laps": [(1, 1), (2, 2), (3, 3), (4, 4), (5, 5)],
+                  "stops": [2, 3, 4, 5], "name": "X", "pos": 1, "ts": {"lap": 5}}
+    old_riv = bridge.RIVALS
+    bridge.RIVALS = rv
+    old_pend = dict(bridge._REWIND_PENDING)
+    old_last = dict(bridge._REWIND_LAST)
+    before = bridge.STATE.get("rewinds", 0)
+    try:
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_LAST.clear()
+        tr.on_packet(lapctx._synth_pkt(3, 163.2, 600, code="FLBK"))
+        bridge._on_rewind("FLBK", 601, 121.0, uid=lapctx.SYNTH_UID)
+        # 回到第 3 圈 → killed=[3,4] → FlashbackAnomaly(to=3)
+        p = lapctx._synth_pkt(2, 121.5, 601, lapData={
+            "currentLapNum": 3, "position": 5, "sector1": 30000,
+            "sector2": 30000, "pitStatusId": 0})
+        evs = tr.on_packet(p)
+        check("跨多圈回退发 FlashbackAnomaly(to=3) 且带 rewindSeq",
+              evs and evs[0]["type"] == "FlashbackAnomaly"
+              and evs[0].get("to") == 3 and evs[0].get("rewindSeq") == 1,
+              [(e["type"], e.get("to"), e.get("rewindSeq")) for e in evs])
+        _dispatch(tr, evs)
+        check("FlashbackAnomaly 也触发对手裁剪：只留 ≤3",
+              [l for l, _ in rv.cars[3]["laps"]] == [1, 2, 3]
+              and rv.cars[3]["stops"] == [2, 3] and "ts" not in rv.cars[3],
+              (rv.cars[3]["laps"], rv.cars[3]["stops"], rv.cars[3].get("ts")))
+        check("跨多圈 FLBK 同样只计 1 次 rewind",
+              bridge.STATE.get("rewinds", 0) - before == 1,
+              bridge.STATE.get("rewinds", 0) - before)
+    finally:
+        bridge.RIVALS = old_riv
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_PENDING.update(old_pend)
+        bridge._REWIND_LAST.clear()
+        bridge._REWIND_LAST.update(old_last)
+
+
+def t10_event_history_has_flbk_targets():
+    """审计 P2-A：事件历史 d 里必须有 FLBK 的目标帧/目标时间（连续两次各有）。"""
+    import bridge
+    old_ev = list(bridge.STATE.get("events") or [])
+    try:
+        bridge.STATE["events"] = []
+        with bridge.LOCK:
+            bridge._record_event_history({
+                "packetId": 3, "sessionTime": 10.0, "code": "FLBK",
+                "rawData": "aabbcc", "flashbackFrameId": 500,
+                "flashbackSessionTime": 5.5})
+            bridge._record_event_history({
+                "packetId": 3, "sessionTime": 20.0, "code": "FLBK",
+                "rawData": "ddeeff", "flashbackFrameId": 900,
+                "flashbackSessionTime": 15.25})
+        ev = bridge.STATE["events"]
+        check("连续两条 FLBK 历史都在", len(ev) == 2
+              and [e["code"] for e in ev] == ["FLBK", "FLBK"], ev)
+        check("第 1 条 d 里有目标 500 / 5.5",
+              ev[0]["d"].get("flashbackFrameId") == 500
+              and abs(ev[0]["d"].get("flashbackSessionTime") - 5.5) < 1e-9,
+              ev[0]["d"])
+        check("第 2 条 d 里有目标 900 / 15.25",
+              ev[1]["d"].get("flashbackFrameId") == 900
+              and abs(ev[1]["d"].get("flashbackSessionTime") - 15.25) < 1e-9,
+              ev[1]["d"])
+    finally:
+        bridge.STATE["events"] = old_ev
 
 
 def t08_real_raw():
@@ -222,7 +417,8 @@ def t08_real_raw():
 
 CASES = [t01_ofid_guard, t02_st_drop, t03_header_reset_clears_baseline,
          t04_dist_fallback, t05_legacy_no_ofid, t06_rivals_on_rewind,
-         t07_bridge_on_rewind]
+         t07_bridge_on_rewind, t08_cross_lap_flbk_then_lapdata,
+         t09_multilap_anomaly_triggers_cleanup, t10_event_history_has_flbk_targets]
 
 
 def main():

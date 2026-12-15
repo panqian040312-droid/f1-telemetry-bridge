@@ -700,7 +700,7 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 2426,
+  "lines": 2505,
   "funcs": [
    {
     "name": "_store_tables",
@@ -879,133 +879,154 @@
    },
    {
     "name": "_on_penalty",
-    "line": 1375,
+    "line": 1380,
     "args": 1,
     "doc": "罚单落库。**全场都记**，不靠 parsed[\"player\"] 过滤 ——",
     "private": true
    },
    {
     "name": "_reject_packet",
-    "line": 1396,
+    "line": 1401,
     "args": 4,
     "doc": "一包不该进当前状态时的统一出口：只计数、只告警，一个字段都不写。",
     "private": true
    },
    {
     "name": "_update_live",
-    "line": 1438,
+    "line": 1443,
     "args": 1,
     "doc": "把这一包的实时字段并进 LIVE —— 策略判据读的就是它。",
     "private": true
    },
    {
     "name": "_reset_lost",
-    "line": 1480,
+    "line": 1485,
     "args": 0,
     "doc": "场次变了 / 倒带之后重新学步长。倒带会让帧号倒退，旧基准必须作废。",
     "private": true
    },
    {
+    "name": "_rewind_clear_caches",
+    "line": 1494,
+    "args": 0,
+    "doc": "回退当下就能做的清理（不依赖目标圈号）。",
+    "private": true
+   },
+   {
+    "name": "_rewind_prune_rivals",
+    "line": 1504,
+    "args": 1,
+    "doc": "阶段2：拿**已确认的回退目标圈号**裁对手历史。",
+    "private": true
+   },
+   {
     "name": "_on_rewind",
-    "line": 1488,
-    "args": 4,
-    "doc": "回退的统一清场：FLBK 事件、以及 lapctx 判据（事件丢包时）都只走这里。",
+    "line": 1515,
+    "args": 7,
+    "doc": "回退统一入口（两阶段）。2026-12-16 审计 P1-A / P1-B 修正。",
     "private": true
    },
    {
     "name": "_track_lost",
-    "line": 1529,
+    "line": 1595,
     "args": 3,
     "doc": "按帧号差判断这一包之前丢了几条。返回新丢的条数，0 = 没丢。",
     "private": true
    },
    {
+    "name": "_record_event_history",
+    "line": 1644,
+    "args": 1,
+    "doc": "把一条事件包并入 STATE[\"events\"]（最近 50 条）。调用方需持有 LOCK。",
+    "private": true
+   },
+   {
     "name": "on_packet",
-    "line": 1578,
+    "line": 1666,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "garage_status",
-    "line": 1695,
+    "line": 1774,
     "args": 0,
     "doc": "落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。",
     "private": false
    },
    {
     "name": "pipeline_status",
-    "line": 1730,
+    "line": 1809,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "snapshot",
-    "line": 1748,
+    "line": 1827,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "run_http",
-    "line": 1931,
+    "line": 2010,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dump_loop",
-    "line": 1939,
+    "line": 2018,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "game_udp_settings",
-    "line": 1967,
+    "line": 2046,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 2000,
+    "line": 2079,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 2012,
+    "line": 2091,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 2021,
+    "line": 2100,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 2060,
+    "line": 2139,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 2394,
+    "line": 2473,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 2406,
+    "line": 2485,
     "args": 0,
     "doc": "",
     "private": true
@@ -1024,7 +1045,7 @@
    },
    {
     "name": "Handler",
-    "line": 1847,
+    "line": 1926,
     "methods": 3
    }
   ],
@@ -2599,7 +2620,7 @@
  },
  "lapctx.py": {
   "doc": "圈上下文 / 字段台账 / 圈事件状态机（P0-1）。",
-  "lines": 974,
+  "lines": 984,
   "funcs": [
    {
     "name": "_actual_name",
@@ -2617,35 +2638,35 @@
    },
    {
     "name": "_synth_pkt",
-    "line": 773,
+    "line": 783,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_pkt_only_lap",
-    "line": 779,
+    "line": 789,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_synth_frame",
-    "line": 787,
+    "line": 797,
     "args": 3,
     "doc": "一帧三种包。注意：真实的 60 Hz 下同一帧里三个包时间几乎相同，",
     "private": true
    },
    {
     "name": "_st_future_and_rewind",
-    "line": 817,
+    "line": 827,
     "args": 1,
     "doc": "未来样本 + 同圈倒带两条边界用例（从 _selftest 里拆出来，避免超长函数）。",
     "private": true
    },
    {
     "name": "_selftest",
-    "line": 866,
+    "line": 876,
     "args": 0,
     "doc": "用合成序列验证四条关键路径。不依赖任何外部数据。",
     "private": true
@@ -2670,7 +2691,7 @@
    {
     "name": "LapTracker",
     "line": 283,
-    "methods": 11
+    "methods": 12
    }
   ],
   "imports": [
@@ -3466,7 +3487,7 @@
  },
  "packets.py": {
   "doc": "F1 25 UDP 包结构定义与解析",
-  "lines": 1083,
+  "lines": 1089,
   "funcs": [
    {
     "name": "_enum",

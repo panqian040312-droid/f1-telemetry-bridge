@@ -197,9 +197,12 @@
    "_persist_lap_event",
    "_radio_log",
    "_raw_put",
+   "_record_event_history",
    "_record_latency",
    "_reject_packet",
    "_reset_lost",
+   "_rewind_clear_caches",
+   "_rewind_prune_rivals",
    "_run",
    "_store_tables",
    "_track_flags",
@@ -242,7 +245,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2426
+  "lines": 2505
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -603,7 +606,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 974
+  "lines": 984
  },
  "lapdata.py": {
   "funcs": [
@@ -828,7 +831,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 1083
+  "lines": 1089
  },
  "panel.py": {
   "funcs": [

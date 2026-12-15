@@ -1331,11 +1331,16 @@ def _on_lap_event(ev):
     """圈事件：落盘 + 写数据库 + 更新 /state 计数。"""
     kind = ev.get("type") or "?"
     if kind == "LapRewoundInLap":
-        # lapctx 自己判出的回退（FLBK 丢包时靠 st/fid/lapDistance 兜的）：
-        # 同一回退的回声上面会去重，不会重复计数
-        _on_rewind("lapctx", lap_now=ev.get("lap"))
+        # 同圈回退，或 FLBK 阶段1 之后的确认回声（带 rewindSeq/st）
+        _on_rewind("lapctx", lap_now=ev.get("lap"), uid=LAPCTX.uid,
+                   rewind_seq=ev.get("rewindSeq"), event_st=ev.get("st"))
     elif kind == "LapInvalidated" and ev.get("reason") == "flashback":
-        _on_rewind("lapctx", lap_now=ev.get("to") or ev.get("lap"))
+        _on_rewind("lapctx", lap_now=ev.get("to") or ev.get("lap"), uid=LAPCTX.uid,
+                   rewind_seq=ev.get("rewindSeq"), event_st=ev.get("st"))
+    elif kind == "FlashbackAnomaly":
+        # 2026-12-16 审计 P1-A：跨两类以上回退走这里（以前完全没接，RIVALS 永不裁）
+        _on_rewind("lapctx", lap_now=ev.get("to"), uid=LAPCTX.uid,
+                   rewind_seq=ev.get("rewindSeq"), event_st=ev.get("st"))
     _persist_lap_event(ev)
     fh = _lap_event_fh()
     if fh is not None:
@@ -1482,47 +1487,108 @@ def _reset_lost():
     _LOSS.clear()
 
 
-_REWIND_AT = [0.0]       # 上一次 _on_rewind 的时间（给 lapctx 回声去重）
+_REWIND_PENDING = {}     # FLBK(阶段1)已到、等 LapData 确认目标圈号（阶段2 再裁 RIVALS）
+_REWIND_LAST = {}        # 已处理的 lapctx 回退事件键 {uid, seq} —— 身份去重，不看墙钟
 
 
-def _on_rewind(source="FLBK", target_fid=None, target_st=None, lap_now=None):
-    """回退的统一清场：FLBK 事件、以及 lapctx 判据（事件丢包时）都只走这里。
-
-    2026-12-16（P1-2）：以前只有 FLBK 分支做这 5 件事（且散在 on_packet 里），
-    lapctx 自己判出来的回退（FLBK 丢包，靠 st/fid/lapDistance 兜）不清任何缓存；
-    RIVALS 也从来没接过回退通知。现在统一成一处，新增横切模块只加一行。
-
-    去重：FLBK 先到（bridge 处理 pid==3 时），lapctx 的回声在随后第一帧 LapData
-    才发出（同一个回退）。`source == "lapctx"` 且 0.5 s 内刚清过 → 跳过不重复计数。
-    返回 True = 真的执行了清场。
-    """
-    now = time.time()
-    if source == "lapctx" and (now - _REWIND_AT[0]) < 0.5:
-        return False
-    _REWIND_AT[0] = now
-    with LOCK:
-        STATE["rewinds"] = STATE.get("rewinds", 0) + 1
-        STATE["lastRewindAt"] = round(now, 1)
-        if source == "FLBK":
-            STATE["flashbacks"] = STATE.get("flashbacks", 0) + 1
-            STATE["lastFlashbackAt"] = round(now, 1)
-        if target_fid is not None or target_st is not None:
-            STATE["lastRewindTarget"] = {"fid": target_fid, "st": target_st,
-                                         "source": source}
+def _rewind_clear_caches():
+    """回退当下就能做的清理（不依赖目标圈号）。"""
     FLBK_PENDING[0] = True        # 让播报线程把手里的罚时状态清掉
     _reset_lost()                 # 帧号会倒退，丢帧统计的基准要作废
     TRACE.reset()
     LOG.reset_lap_cache()         # 分段缓存：否则重跑那圈拼上一遍的 S1/S2
     if RECORDER is not None:
         RECORDER.mark("flashback")
-    # 对手：被撤销的圈不能留在那（跨圈回退时）
+
+
+def _rewind_prune_rivals(lap_now):
+    """阶段2：拿**已确认的回退目标圈号**裁对手历史。"""
     if lap_now is None:
-        lap_now = LAPCTX.lap
-    if lap_now is not None:
-        try:
-            RIVALS.on_rewind(lap_now)
-        except Exception:          # noqa: BLE001  对手表坏了不许影响收包
-            pass
+        return False
+    try:
+        RIVALS.on_rewind(lap_now)
+        return True
+    except Exception:          # noqa: BLE001  对手表坏了不许影响收包
+        return False
+
+
+def _on_rewind(source="FLBK", target_fid=None, target_st=None, lap_now=None,
+               uid=None, rewind_seq=None, event_st=None):
+    """回退统一入口（两阶段）。2026-12-16 审计 P1-A / P1-B 修正。
+
+    阶段1（source="FLBK"）：这批包到达时 `_feed_lapctx` 只置了 `_pending_rewind`，
+    `LAPCTX.lap` 还是**回退前的旧圈号**（如 12→10 时仍是 12）。立刻清缓存没问题，
+    但那时裁 RIVALS 会裁太少（12→10 只删 >12 的，11/12 的旧圈速留着）。
+    所以这里只清缓存 + 记下挂起目标，不碰 RIVALS；同时不拿它当去重依据。
+
+    阶段2（source="lapctx"）：下一帧 LapData 经 lapctx 判出的回退事件
+    （LapRewoundInLap / LapInvalidated(flashback) / FlashbackAnomaly）带**已确认的
+    目标圈号**、场次 uid、sessionTime 和本次回退唯一序号 rewindSeq。
+    · 有挂起且同场次、目标时间对得上 → 同一次回退的确认：只裁 RIVALS、补记目标，
+      **不重复计数、不重复清场**（即使距 FLBK 已超过 0.5 s）。
+    · 没有挂起（或挂起已过期/场次不同）→ FLBK 丢包时靠 fid/st/lapDistance 兜出的
+      独立回退：按老规矩清场 + 计数 + 裁 RIVALS。
+    去重：按 (uid, rewindSeq) 识别同一条 lapctx 通知是否已处理，不再用 0.5 s 墙钟。
+    返回 True = 本次有执行（阶段1 清场 / 阶段2 确认 / 独立回退），False = 重复通知跳过。
+    """
+    now = time.time()
+
+    if source == "FLBK":
+        cur_uid = uid or (LAPCTX.uid or STATE.get("sessionUID"))
+        with LOCK:
+            STATE["rewinds"] = STATE.get("rewinds", 0) + 1
+            STATE["lastRewindAt"] = round(now, 1)
+            STATE["flashbacks"] = STATE.get("flashbacks", 0) + 1
+            STATE["lastFlashbackAt"] = round(now, 1)
+            STATE["lastRewindTarget"] = {"fid": target_fid, "st": target_st,
+                                         "source": "FLBK", "uid": cur_uid}
+            _REWIND_PENDING.clear()
+            _REWIND_PENDING.update({"uid": cur_uid, "fid": target_fid,
+                                    "st": target_st, "at": now})
+        _rewind_clear_caches()
+        return True
+
+    # ---- 阶段2 / 独立回退（lapctx 判定）----
+    cur_uid = uid or (LAPCTX.uid or STATE.get("sessionUID"))
+    with LOCK:
+        last = _REWIND_LAST.get("key")
+        if rewind_seq is not None and last == (cur_uid, rewind_seq):
+            return False            # 同一条回退通知重复到达：不重复清场/计数
+        pend = dict(_REWIND_PENDING)
+        matched = False
+        if pend:
+            p_uid = pend.get("uid")
+            same_uid = p_uid is None or cur_uid is None or p_uid == cur_uid
+            fresh = (now - (pend.get("at") or 0)) <= 2.0
+            st_ok = True
+            if pend.get("st") is not None and event_st is not None:
+                dd = event_st - pend["st"]
+                st_ok = -0.5 <= dd <= 5.0    # 实测恢复 st − 目标 ∈ [-0.002, +2.46] s
+            elif pend.get("st") is not None and event_st is None:
+                st_ok = fresh
+            matched = same_uid and st_ok and (fresh or (pend.get("st") is not None
+                                                         and event_st is not None))
+        if rewind_seq is not None:
+            _REWIND_LAST["key"] = (cur_uid, rewind_seq)
+        if matched:
+            _REWIND_PENDING.clear()
+            tgt = dict(STATE.get("lastRewindTarget") or {})
+            tgt.update({"fid": pend.get("fid"), "st": pend.get("st"),
+                        "source": "FLBK", "uid": cur_uid,
+                        "lap": lap_now, "confirmedBy": "lapctx",
+                        "confirmedAt": round(now, 1)})
+            STATE["lastRewindTarget"] = tgt
+            _rewind_prune_rivals(lap_now)
+            return True
+        # 独立回退（FLBK 丢包）：清场 + 计数 + 裁 RIVALS
+        _REWIND_PENDING.clear()
+        STATE["rewinds"] = STATE.get("rewinds", 0) + 1
+        STATE["lastRewindAt"] = round(now, 1)
+        STATE["lastRewindTarget"] = {"fid": target_fid, "st": target_st,
+                                     "source": source, "uid": cur_uid,
+                                     "lap": lap_now}
+    _rewind_clear_caches()
+    _rewind_prune_rivals(lap_now)
     return True
 
 
@@ -1575,6 +1641,28 @@ def _track_lost(pid, fid, uid):
 
 
 
+def _record_event_history(parsed):
+    """把一条事件包并入 STATE["events"]（最近 50 条）。调用方需持有 LOCK。
+
+    2026-12-16 审计 P2-A：`d` 的白名单原来没有 FLBK 的目标字段，
+    parse_event 解出来了但事件历史里查不到。现在带上 flashbackFrameId /
+    flashbackSessionTime；连续多次回退各自有记录。抽成函数是为了能单测。
+    """
+    ev = STATE.setdefault("events", [])
+    ev.append({"t": round(parsed.get("sessionTime") or 0, 2),
+               "code": parsed["code"],
+               "raw": parsed.get("rawData"),
+               "d": {k: parsed[k] for k in (
+                   "vehicleIdx", "speedKph", "overallFastest",
+                   "driverFastest", "fastestVehicleIdx", "fastestSpeedKph",
+                   "retireReason", "newTyres", "newVisual", "undecoded",
+                   "penaltyType", "infringementType", "penaltySec",
+                   "lapNum", "player",
+                   "flashbackFrameId", "flashbackSessionTime") if k in parsed}})
+    del ev[:-50]
+    return ev[-1]
+
+
 def on_packet(data):
     pid, parsed = pk.parse_packet(data)
     # 🔴 底账优先（P1-1）：认不出来的包更要留档。
@@ -1616,22 +1704,13 @@ def on_packet(data):
             # 留最近 50 条事件：已解出来的带上明文字段（d），
             # 解不了的码（比如 FTUP 这种规格没写结构的）保留原始 12 字节（raw）。
             with LOCK:
-                ev = STATE.setdefault("events", [])
-                ev.append({"t": round(parsed.get("sessionTime") or 0, 2),
-                           "code": parsed["code"],
-                           "raw": parsed.get("rawData"),
-                           "d": {k: parsed[k] for k in (
-                               "vehicleIdx", "speedKph", "overallFastest",
-                               "driverFastest", "fastestVehicleIdx", "fastestSpeedKph",
-                               "retireReason", "newTyres", "newVisual", "undecoded",
-                               "penaltyType", "infringementType", "penaltySec",
-                               "lapNum", "player") if k in parsed}})
-                del ev[:-50]
+                _record_event_history(parsed)
             # 回退：罚时、圈速、本圈操作记录全作废，立刻清空。
             # 这比"等 15 秒看他退没退"靠谱得多。
             if parsed["code"] == "FLBK":
                 _on_rewind("FLBK", parsed.get("flashbackFrameId"),
-                           parsed.get("flashbackSessionTime"))
+                           parsed.get("flashbackSessionTime"),
+                           uid=parsed.get("sessionUID"))
             elif parsed["code"] == "PENA":
                 _on_penalty(parsed)
         if pid == 6:

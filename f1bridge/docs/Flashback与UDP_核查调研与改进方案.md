@@ -412,6 +412,28 @@ buf.invalid = bool(cl.invalid)
 - **P2-2 只解玩家槽位**：会改变 `parse_packet` 对全 22 车字段（`gridLap`/`gridTelemetry`/`gridStatus`/`gridDamage`/`gridMotion`）的输出形状，`rivals`、`undercut`、`交通` 都直接吃这些表 —— 收益是 P95 从 ~0.09 ms 往 0.01 ms 走，但当前 60 Hz 下 0.09 ms 远没到瓶颈。不值得现在动。
 - 另：P1-1 判据里 `fid` 回退仅看 **pid 2（玩家 LapData）** 触发 —— 与旧口径一致，因为全部判据都在 `_on_lap_number` 内。`FLBK` 丢包且之后持续没有 LapData（如回退后回菜单）时不会判回退，这种情况本就不会产出圈。
 
+### 7.0.3 审计修正（2026-12-16 第三轮，针对 `docs/Flashback_P1_代码审计_2026-12-16.md`）
+
+审计基线 `4ef3880` 的 P1-A / P1-B / P2-A / P2-B 已修，P2-C 保留原判据只补测试：
+
+| 项 | 改动 |
+|---|---|
+| **P1-A** 跨圈回退两阶段 | `bridge._on_rewind` 拆分：`FLBK` 阶段1 只清缓存（`FLBK_PENDING`/丢帧基准/TRACE/LOG/RECORDER）+ 记挂起目标（uid/fid/st），**不裁 RIVALS**；等 lapctx 在下一帧 LapData 确认目标圈号后，`LapRewoundInLap` / `LapInvalidated(flashback)` / **`FlashbackAnomaly`（此前完全没接）** 三条路都进阶段2，按确认圈号裁 `RIVALS.on_rewind(target)`。`lapctx` 三类回退事件新增 `rewindSeq`（每次回退唯一序号）与 `st`（确认时 sessionTime） |
+| **P1-B** 身份去重 | 删掉「0.5 s 墙钟」窗口；改按 `(uid, rewindSeq)` 去重重复通知，挂起目标匹配看场次 uid + 目标时间区间（实测 Δ ∈ [−0.002, +2.46] s，取 [−0.5, +5] s）优先，墙钟只用于判断挂起是否过期（2 s）。两次真实回退再近也各自处理 |
+| **P2-A** 事件历史 | 抽出 `bridge._record_event_history()`，`d` 白名单补 `flashbackFrameId` / `flashbackSessionTime` |
+| **P2-B** 格式闸前移 | `packets.parse_packet` 算出 `formatOk=False` 后立刻返回（只含包头+诊断字段），不再按 2025 布局碰 2026 包体；`_reject_packet` 仍拒绝/计数/告警/留档 |
+| **P2-C** 距离盲区 | 保留原判据（`d > 100` 排除实测维加斯过线 6200→0）；确认丢低距离回跳时仍由 fid/st/FLBK 兜底 |
+
+**测试**（`tests/test_rewind_detect.py` 34 条含 `--real-raw` 36 条；`tests/test_flashback_protocol.py` 29 条）：
+- 新增 t07 两阶段/身份去重（FLBK 不提前裁、回声补裁、重复 seq 不重计、不同回退 <0.5 s 都处理、跨 uid 挂起不误配）
+- t08 跨圈 FLBK 先到 + LapData 后到：对手 laps/stops/ts 按确认目标 4 裁掉
+- t09 跨多圈 `FlashbackAnomaly(to=3)` 触发裁剪
+- t10 连续两条 FLBK 事件历史都有目标字段
+- t06（协议测试）2026 同长度事件包不解析包体、2025 对照照常解出
+- 回归：`selftest.py`、`lapctx --selftest` 12、`rivals --selftest` 14、`lint.py` 通过、`replaytest.py` **6/6**、`--real-raw` 36/36
+
+**没改**：`RIVALS.on_rewind` 的 `>` / `==` 圈号语义、`_dist_rewound` 阈值（按审计建议先留）。`lapctx._on_lap_number` 抽了 `_rewound_now` 保持 120 行内。
+
 ### 7.1 P0-1 修测试 uid（1 行，先做）——✔ 已落地
 
 ```python

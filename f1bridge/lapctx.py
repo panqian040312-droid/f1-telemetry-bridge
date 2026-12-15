@@ -313,6 +313,7 @@ class LapTracker(object):
         self._last_ofid = None           # overallFrameIdentifier：官方"回退时不后退"的墙钟
         self._max_fid = None             # 本时间线见过的最大 frameIdentifier
         self._last_dist = None           # 上一包的 lapDistanceM（同圈内突然变小 = 位置回退）
+        self._rewind_seq = 0             # 回退序号：每次回退 +1，事件带出去给 bridge 去重（不看墙钟）
 
     # ---- 工具 -----------------------------------------------------
     def _emit(self, ev):
@@ -642,28 +643,19 @@ class LapTracker(object):
             return False
         return d < self._last_dist - 50 and d > 100
 
-    def _on_lap_number(self, n, st, fid, lp, ofid=None):
-        """圈号比较 —— 事件状态机的核心。"""
-        evs = []
+    def _rewound_now(self, n, st, fid, lp, ofid):
+        """本帧是否判为回退（同圈倒带或跨圈回退）。四腿：
 
-        # 第一次拿到圈号：开一圈，不产生事件
-        if self.lap is None:
-            self.lap = n
-            self._open_lap(n, st, fid)
-            return evs
-
-        # ---- 同圈倒带：圈号没退，但时间/帧号/距离往回走（或游戏发了 FLBK）----
-        # 只靠圈号判断会漏：F1 25 的倒带常常只回几十秒（甚至只在弯里退一点），
-        # 圈号根本不减。漏掉的后果是圈内累计（分段缓存、ERS 峰值、胎温均值）
-        # 继续沿用上一遍的数据，重跑那圈的 S1/S2 与上一遍一模一样。
-        #
-        # 2026-12-16（P1-1/P1-3）四条腿，缺 ofid 时退回旧口径（兼容合成帧）：
-        #   ① FLBK 事件（最准，但会丢包）
-        #   ② fid 回退：fid < max_fid - 5 且 ofid 没减小（官方：ofid 回退时不后退）
-        #   ③ st 回退：st < last_st - 0.5 且 ofid 没减小
-        #   ④ 同圈 lapDistance 回退（见 _dist_rewound）
-        # ofid 减小（包头重置/换场）时 ②③ 一律不判 —— 否则巴西 14 次 fid 回退里
-        # 那 1 次、维加斯 37 次里 6 次"假回退"（fid/ofid 同归 0）会被当真。
+        只靠圈号判断会漏：F1 25 的倒带常常只回几十秒（甚至只在弯里退一点），
+        圈号根本不减。漏掉的后果是圈内累计（分段缓存、ERS 峰值、胎温均值）
+        继续沿用上一遍的数据，重跑那圈的 S1/S2 与上一遍一模一样。
+        ① FLBK 事件（最准，但会丢包）
+        ② fid 回退：fid < max_fid - 5 且 ofid 没减小（官方：ofid 回退时不后退）
+        ③ st 回退：st < last_st - 0.5 且 ofid 没减小
+        ④ 同圈 lapDistance 回退（见 _dist_rewound）
+        ofid 减小（包头重置/换场）时 ②③ 一律不判 —— 否则巴西 14 次 fid 回退里
+        那 1 次、维加斯 37 次里 6 次"假回退"（fid/ofid 同归 0）会被当真。
+        """
         ofid_ok = (ofid is None or self._last_ofid is None
                    or ofid >= self._last_ofid)
         rewound = bool(self._pending_rewind)
@@ -676,8 +668,24 @@ class LapTracker(object):
                 rewound = True
             elif self._dist_rewound(lp, n):
                 rewound = True
+        return rewound
+
+    def _on_lap_number(self, n, st, fid, lp, ofid=None):
+        """圈号比较 —— 事件状态机的核心。"""
+        evs = []
+
+        # 第一次拿到圈号：开一圈，不产生事件
+        if self.lap is None:
+            self.lap = n
+            self._open_lap(n, st, fid)
+            return evs
+
+        # 同圈倒带 / 跨圈回退判据（四条腿见 _rewound_now）
+        rewound = self._rewound_now(n, st, fid, lp, ofid)
         if rewound:
             self._pending_rewind = False
+            self._rewind_seq += 1
+            rseq = self._rewind_seq          # 同一次回退的唯一标识（给 bridge 去重/两阶段）
             self.ledger.reset_after_rewind()
             self._last_st = st
             if fid is not None:
@@ -687,7 +695,7 @@ class LapTracker(object):
                 self.ctx = None
                 self._open_lap(n, st, fid)
                 evs.append(self._emit({"type": "LapRewoundInLap", "lap": n,
-                                       "at": st}))
+                                       "at": st, "st": st, "rewindSeq": rseq}))
                 return evs
             # 圈号也退了：不要在这里 return，交给下面的 Flashback 分支去撤销；
             # 拦在这里会让"跨圈倒带"永远不产生 LapInvalidated（只靠下一帧补救，
@@ -701,11 +709,13 @@ class LapTracker(object):
                 self.anomaly = True
                 self.counts["anomalies"] += 1
                 evs.append(self._emit({"type": "FlashbackAnomaly", "from": self.lap,
-                                       "to": n, "affected": killed}))
+                                       "to": n, "affected": killed,
+                                       "st": st, "rewindSeq": rseq}))
             elif killed:
                 self.counts["invalidated"] += 1
                 evs.append(self._emit({"type": "LapInvalidated", "lap": killed[0],
-                                       "reason": "flashback", "to": n}))
+                                       "reason": "flashback", "to": n,
+                                       "st": st, "rewindSeq": rseq}))
             # 时间和帧都会倒退，台账里旧样本必须作废
             self.ledger.reset_after_rewind()
             self.ctx = None

@@ -1009,6 +1009,12 @@ def parse_packet(data):
     out["sizeOk"] = KNOWN_SIZES.get(pid) == len(data)
     out["expectedBytes"] = KNOWN_SIZES.get(pid)
     out["formatOk"] = h["packetFormat"] in SUPPORTED_FORMATS
+    if not out["formatOk"]:
+        # 2026-12-16（审计 P2-B）：格式不对就**不按 2025 布局碰包体**。
+        # 以前照旧解析完包体、到 bridge._reject_packet 才拒 —— 白做解析且可能
+        # 把 2026 的字节按 2025 读成垃圾。这里只返回包头 + 诊断字段，契约
+        # 仍是 (pid, dict)；bridge._reject_packet 看 formatOk=False 照样拒绝/告警/留档。
+        return pid, out
 
     if pid in PER_CAR_PARSERS:
         key, fn = PER_CAR_PARSERS[pid]

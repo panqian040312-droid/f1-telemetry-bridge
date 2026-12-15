@@ -266,8 +266,35 @@ def t05_real_raw():
              % (label, n, matched, hits, max_delta if max_delta is not None else 0))
 
 
+def t06_format_gate_skips_body_parse():
+    """审计 P2-B：2026 格式的包在 parse_packet 里就不解析包体（不白做/不按误布局读）。"""
+    # 同长度 45 字节、载荷里写死 FLBK + 目标字段：2026 格式应只回首部+诊断字段
+    pkt26 = _header(fmt=2026, pid=3, fid=5, ofid=5, st=2.0) \
+        + b"FLBK" + struct.pack("<If", 900, 10.0) + b"\0\0\0\0"
+    pid, d26 = pk.parse_packet(pkt26)
+    check("2026 事件包：pid 仍认出", pid == 3)
+    check("formatOk=False 且 sizeOk=True（长度碰巧相同）",
+          d26 and d26.get("formatOk") is False and d26.get("sizeOk") is True,
+          d26 and (d26.get("formatOk"), d26.get("sizeOk")))
+    check("包体没被按 2025 布局解析（无 code/rawData/flashbackFrameId）",
+          d26 and "code" not in d26 and "rawData" not in d26
+          and "flashbackFrameId" not in d26,
+          sorted(k for k in (d26 or {}) if k in ("code", "rawData", "flashbackFrameId")))
+
+    # 2025 同一份字节的载荷：照常解析出 code 与目标字段（对照）
+    pkt25 = _header(pid=3, fid=5, ofid=5, st=2.0) \
+        + b"FLBK" + struct.pack("<If", 900, 10.0) + b"\0\0\0\0"
+    _, d25 = pk.parse_packet(pkt25)
+    check("对照 2025：同样载荷照常解出 FLBK 目标",
+          d25 and d25.get("code") == "FLBK"
+          and d25.get("flashbackFrameId") == 900, d25 and d25.get("code"))
+    # 诊断字段足够 _reject_packet 拒绝（不依赖包体）
+    for k in ("packetFormat", "packetName", "bytes", "expectedBytes", "formatOk"):
+        check("2026 诊断字段含 %s" % k, k in d26, sorted(d26.keys()))
+
+
 CASES = [t01_header_ofid, t02_event_flbk, t03_size_and_format_gate,
-         t04_bridge_reject, t05_real_raw]
+         t04_bridge_reject, t05_real_raw, t06_format_gate_skips_body_parse]
 
 
 def main():
