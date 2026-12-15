@@ -710,9 +710,12 @@ class LapTracker(object):
 
 # ---------------------------------------------------------------- 自检
 # ---------------------------------------------------------------- 合成包（自检/回放用）
+SYNTH_UID = 777                 # 合成包固定用这个场次 id；replaytest 必须与它一致
+
+
 def _synth_pkt(pid, st, fid, **kw):
     d = {"packetId": pid, "sessionTime": st, "frameIdentifier": fid,
-         "sessionUID": 777}
+         "sessionUID": SYNTH_UID}
     d.update(kw)
     return d
 

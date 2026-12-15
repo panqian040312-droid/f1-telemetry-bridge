@@ -34,7 +34,10 @@ import garage          # noqa: E402
 import lapctx          # noqa: E402
 
 HDR = struct.Struct("<dH")
-UID = 424242424242          # 合成场景用的固定场次 id（真实回放用包里的 uid）
+# 合成场景用的固定场次 id（真实回放用包里的 uid）。
+# 2026-12-16：必须与 lapctx.SYNTH_UID 一致 —— 以前这里写 424242424242、合成包却发 777，
+# 数据存在 777 名下、测试拿 424242424242 查库，flashback / finish 两条永远是 0 行。
+UID = lapctx.SYNTH_UID
 
 
 def _fresh_db(tag="case"):

@@ -37,6 +37,12 @@ KNOWN_SIZES = {
     13: 273, 14: 101, 15: 1131,
 }
 
+# 本代码只按 2025 布局写的包头+包体。2026 Season Pack（m_packetFormat=2026）的
+# 包头一样但包体全变（24 车、Session 753→926 …），而且有 4 个包长恰好相同
+# （Event/SessionHistory/TyreSets/MotionEx）—— 单靠"长度"挡不全，所以加这一道。
+# 依据：头字段 m_packetFormat 偏移 0（u16）。
+SUPPORTED_FORMATS = (2025,)
+
 # ---------------------------------------------------------------- 结构体
 
 # 包头 29 字节，F1 23 / 24 / 25 一致
@@ -178,7 +184,12 @@ def parse_header(data):
     return {
         "packetFormat": fmt, "gameYear": year, "packetVersion": pver,
         "packetId": pid, "sessionUID": uid, "sessionTime": round(stime, 3),
-        "frameIdentifier": fid, "playerCarIndex": player,
+        "frameIdentifier": fid,
+        # 2026-12-16：官方定义它"doesn't go back after flashbacks" —— 回退时 fid 会
+        # 回卷，它是唯一不回卷的墙钟，用来区分"真回退"与"包头重置(fid/ofid 同时归 0)"。
+        # 以前解出来就丢了（返回值里没有这个键），下游只能靠 sessionTime 猜回退。
+        "overallFrameIdentifier": ofid,
+        "playerCarIndex": player,
     }
 
 
@@ -472,6 +483,16 @@ def parse_event(data, player_idx=0):
     elif code == "RTMT" and len(data) >= d + 2:
         veh, reason = struct.unpack_from("<2B", data, d)
         out.update(vehicleIdx=veh, retireReason=reason, player=(veh == player_idx))
+    elif code == "FLBK" and len(data) >= d + 8:
+        # 回退（Flashback）。官方联合体（2025/2026 都是 12 字节）：
+        #   uint32 flashbackFrameIdentifier;  // 回到哪一帧
+        #   float  flashbackSessionTime;      // 回到哪个 sessionTime
+        # 事件包自身头部带的是**回退前**的 fid/st（实测巴西包 13650：fid 1679 / st 23.94，
+        # 载荷 1146 / 15.054，下一包 fid 才变 1146）——所以目标只能从载荷取。
+        # 联合体里没有车号：`player` 不参与 FLBK 判定，别拿它判"是谁回退的"。
+        fb_fid, fb_st = struct.unpack_from("<If", data, d)
+        out.update(flashbackFrameId=fb_fid,
+                   flashbackSessionTime=round(fb_st, 3))
     elif code == "FTUP" and len(data) >= d + 9:
         # 换胎事件。官方规格**没有给这个结构**，按社区已知布局试解，
         # 并且校验：六个配方号必须都落在合法取值里，否则宁可不认。
@@ -987,6 +1008,7 @@ def parse_packet(data):
     out["bytes"] = len(data)
     out["sizeOk"] = KNOWN_SIZES.get(pid) == len(data)
     out["expectedBytes"] = KNOWN_SIZES.get(pid)
+    out["formatOk"] = h["packetFormat"] in SUPPORTED_FORMATS
 
     if pid in PER_CAR_PARSERS:
         key, fn = PER_CAR_PARSERS[pid]

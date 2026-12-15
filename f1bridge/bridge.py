@@ -1400,10 +1400,19 @@ def _reject_packet(pid, parsed, data, key):
        其余             → 认得的包但字节数变了，多半是规格微调
     调用时必须持有 LOCK（warn 内部会重入，安全）。
     """
-    if pid is not None and parsed.get("sizeOk", True):
+    if pid is not None and parsed.get("sizeOk", True) and parsed.get("formatOk", True):
         return False
     STATE["badPackets"] = STATE.get("badPackets", 0) + 1
-    if pid is None:
+    if pid is not None and not parsed.get("formatOk", True):
+        # 2026-12-16：格式不认识先于长度判断 —— 2026 有 4 个包长度与 2025 相同，
+        # 只看长度会放行那 4 个；而且"长度不一致"的提示会把人往"包被截断"上引。
+        STATE["formatMismatch"] = STATE.get("formatMismatch", 0) + 1
+        if not STATE.get("formatWarned"):
+            STATE["formatWarned"] = True
+            warn("游戏 UDP 格式是 %s，本代码只按 2025 布局解析 —— 数据已拒绝并保留原始包；"
+                 "请在游戏设置里把 UDP Format 切回 2025（或升级解析器）"
+                 % parsed.get("packetFormat"))
+    elif pid is None:
         STATE["unknownPackets"] = STATE.get("unknownPackets", 0) + 1
         warn("收到连包头都读不出来的数据（%d 字节）——格式可能整体变了；"
              "原始字节已进档，只差解析" % len(data))

@@ -241,7 +241,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2374
+  "lines": 2383
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -602,7 +602,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 914
+  "lines": 917
  },
  "lapdata.py": {
   "funcs": [
@@ -827,7 +827,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 1061
+  "lines": 1083
  },
  "panel.py": {
   "funcs": [
@@ -1165,7 +1165,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 274
+  "lines": 277
  },
  "rivals.py": {
   "funcs": [
@@ -1306,7 +1306,7 @@
    "garage.db",
    "json"
   ],
-  "lines": 881
+  "lines": 888
  },
  "sup.py": {
   "funcs": [
