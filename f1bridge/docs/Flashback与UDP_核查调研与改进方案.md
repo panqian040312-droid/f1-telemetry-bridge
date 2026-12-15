@@ -1,7 +1,7 @@
 # Flashback 与 UDP 收发：核查 · 调研 · 改进方案
 
-> 版本：2026-12-13 · 仓库 HEAD 基线 `5389fa1` · 游戏 F1 25，UDP Format **2025**
-> 性质：**只读核查 + 调研**，本文不含任何已落地的代码改动。所有结论都带证据；证据不足的写"待 raw 验证"。
+> 版本：**2026-12-16（v2）** · 核查/调研基线 `5389fa1` → P0 落地 `9757b99` · 游戏 F1 25，UDP Format **2025**
+> 性质：§1–§6 写于 12-13（核查+调研）；**§7 的 P0-1…P0-4 已于 12-16 落地**（见 §7.0 落地记录），P1/P2 仍是待批方案。所有结论都带证据；证据不足的写"待 raw 验证"。
 > 合并自两份过程文档（`改进方案_Flashback.md`、`调研_开源UDP与Flashback.md`），旧文档已删除，以本文为准。
 
 ---
@@ -25,7 +25,7 @@
 
 **三句话**
 
-1. **协议没问题，问题在两头**：我们没把官方白送的两个回退目标字段解出来（`overallFrameIdentifier` 解出来又丢掉、`FLBK` 的目标帧/目标时间只留了 hex）；另外回归测试自己把 uid 算错了，两个"失败"是假警报。
+1. **协议没问题，问题在两头**：我们没把官方白送的两个回退目标字段解出来（`overallFrameIdentifier` 解出来又丢掉、`FLBK` 的目标帧/目标时间只留了 hex）；另外回归测试自己把 uid 算错了，两个"失败"是假警报。**（12-16 已全部修掉：`9757b99`；`replaytest` 首次 6/6；此前我说"没有长度闸"也是错的——`sizeOk`/`_reject_packet` 早就存在，缺的是格式闸）**
 2. **回退的真实语义是"时间轴回卷 + 墙钟不回卷"**：`fid`（模拟帧）退回去，`ofid`（总帧号）冻住不动，`FLBK` 事件告诉你退到哪一帧、哪个 sessionTime。所以判回退以**事件**为准，**帧号不能单独当判据**。
 3. **开源里最成熟的一条路根本不用帧号**：`FLBK → 目标 sessionTime → 把已完赛圈弹成不可变副本重开 → 圈内采样按时间截断`。我们用的是 `revision` 版本表，语义等价、更可追溯，但缺"目标时间"和"存档加载"这两块。
 
@@ -179,7 +179,13 @@ Codemasters 回复：
 | 225081 | 32516 | 525.049 | **31638** | **510.406** | 31638 | 510.4xx |
 | 234634 | 33247 | 537.256 | **32366** | **522.562** | 32366 | 522.5xx |
 
-吻合度：`u32` **精确等于**事件后 `fid`；`float` 与恢复后实测 `st` 差 **≈2 ms**（游戏在恢复帧已推进 2 ms）；末 4 字节恒 0。
+吻合度：`u32` **精确等于**事件后首个包的 `fid`（**44/44 全量复核：巴西 13 + 维加斯 31，全部在 1 个包内命中**）；末 4 字节恒 0。
+
+`float` 的更正（12-16 全量统计，此前只测第一例说"差 2 ms"，不准）：
+- 13 个巴西事件：恢复后首个新 `st` = 目标 +0.025~+0.069 s（一例 −0.002）；
+- 31 个维加斯事件：26 个在 +0.016~+0.078 s，**5 个在 +2.405~+2.458 s**（成簇）；
+- 没有一例早于目标。
+⇒ `flashbackSessionTime` 只能当**下界 + 量级**，不能当"恢复瞬间的精确时间"；实测包 13650 的 2 ms 只是巧合。
 
 ### 4.2 `ofid` 的单调性
 
@@ -314,9 +320,9 @@ buf.invalid = bool(cl.invalid)
 
 | # | 位置 | 现状 | 差距 |
 |---|---|---|---|
-| 1 | `packets.py:170-183` `parse_header` | 解出 `ofid` 但**返回值里没有** | 墙钟被丢弃 |
-| 2 | `packets.py:444-452` `parse_event` | `FLBK` 只留 `rawData` 12 字节 hex | 目标帧/目标时间未解 |
-| 3 | `packets.py` 全包 | 只有"长度不够"才返回 None | **没有"长度不符就丢"**，2026 会静默错位 |
+| 1 | `packets.py` `parse_header` | ✔ 12-16：返回 `overallFrameIdentifier`（此前解出但返回值里没有） |
+| 2 | `packets.py` `parse_event` | ✔ 12-16：`FLBK` 解 `flashbackFrameId` / `flashbackSessionTime`（保留 `rawData` 兼容） |
+| 3 | `packets.py` 全包 + `bridge._reject_packet` | **已有**长度闸 `sizeOk`+`KNOWN_SIZES`（坏包只计数、不进状态）；但**没有格式闸**：2026 有 4 个包长度与 2025 相同（Event/SessionHistory/TyreSets/MotionEx）会漏过 | ✔ 12-16 已补 `formatOk`+`formatMismatch` |
 | 4 | `packets.py` 解析粒度 | 每次解全部 22 台车 | 只解玩家槽位可省一个数量级 |
 | 5 | `lapctx.py:589-591` | `FLBK` → `_pending_rewind=True` | 正常 |
 | 6 | `lapctx.py:617-634` | 同圈回退：重置 ctx、重开同圈、发 `LapRewoundInLap` | 正常（与流派 A 等价） |
@@ -324,8 +330,8 @@ buf.invalid = bool(cl.invalid)
 | 8 | `bridge.py:1573-1583` | 回退时清 `FLBK_PENDING` / `_reset_lost` / `TRACE` / `LOG` 缓存 / `RECORDER.mark` | 分散 5 处，`RIVALS` **未接** |
 | 9 | `rivals.py` | 全文无回退分支 | 跨圈回退时对手被撤销的圈不清理 |
 | 10 | `bridge.py` 收包 | `SO_REUSEADDR` + `SO_RCVBUF` 4 MB + 回读 + 独立写盘线程 | 已达标（比多数开源项目更讲究） |
-| 11 | 格式守卫 | 无 | 切 2026 会静默错位 |
-| 12 | `replaytest.py:50/62` + `lapctx.py:713` | uid 不一致（424… vs 777） | 两个假红灯 |
+| 11 | 格式守卫 | ✔ 12-16：`packets.SUPPORTED_FORMATS=(2025,)` → `formatOk`；`_reject_packet` 命中时记 `formatMismatch` 并**只告警一次** |
+| 12 | `replaytest.py:40` + `lapctx.py:713` | ✔ 12-16：`UID = lapctx.SYNTH_UID`（=777），`python replaytest.py` → **6 通 / 0 败** |
 
 ---
 
@@ -339,7 +345,38 @@ buf.invalid = bool(cl.invalid)
 - 不碰策略/拟合/播报判据（与本议题无关）；
 - 不引入新依赖（不引 Construct）。
 
-### 7.1 P0-1 修测试 uid（1 行，先做）
+### 7.0.1 落地记录（2026-12-16，commit `9757b99`）
+
+**已做**：P0-1 ~ P0-4。改动文件 5 个代码 + 1 个新测试 + 地图：
+
+| 文件 | 改了什么 |
+|---|---|
+| `packets.py` | `parse_header` 返回 `overallFrameIdentifier`；`parse_event` 解 `FLBK` 的 `flashbackFrameId`/`flashbackSessionTime`；新增 `SUPPORTED_FORMATS=(2025,)` 与 `out["formatOk"]` |
+| `bridge.py` | `_reject_packet`：多认一个 `formatOk`；命中记 `STATE["formatMismatch"]` 并**只告警一次**（文案点明"游戏 UDP 格式不是 2025，请切回 2025 或升级解析器"） |
+| `lapctx.py` | 新增 `SYNTH_UID = 777` 常量，`_synth_pkt` 用它（原来写死 777） |
+| `replaytest.py` | `UID = lapctx.SYNTH_UID`（原来 424242424242 与合成包对不上） |
+| `tests/test_flashback_protocol.py`（新） | 20 条断言：头字段/FLBK 解码/2025 全包长 sizeOk/2026 全包长 formatOk=False/坏包出口/真实 raw 44 个 FLBK 全量对账 |
+
+**验收（真实输出）**
+
+| 命令 | 结果 |
+|---|---|
+| `python replaytest.py` | **6 通 / 0 败**（`flashback`、`finish` 首次转绿；原 4 通 2 败） |
+| `python tests\test_flashback_protocol.py` | **20 通过 / 0 失败**（含巴西 501,103 包 13/13、维加斯 499,258 包 31/31） |
+| `python selftest.py` / `python lint.py` / `python codemap.py --check` | 全绿 / 通过 / 地图最新 |
+| `python lapctx.py --selftest` | 12 通过 |
+| 真 raw 走 `bridge.on_packet`（193,347 包） | `badPackets=0`、`sizeMismatch` 空、`formatMismatch=None` → **零误伤** |
+| `python udpcover.py` | 265/288（92%）不变（输出顺序仍不稳定，`udp-coverage.md` 未提交） |
+
+**与原方案的三处偏差（要记的）**
+
+1. **P0-4 不必新造**：`sizeOk` + `KNOWN_SIZES` + `_reject_packet` **本来就存在且已经生效**（12-13 调研时只看了 `parse_*` 里的长度判断，误判为"没有闸"）。真正缺的是**格式闸**：2026 有 4 个包（Event 45 / SessionHistory 1460 / TyreSets 231 / MotionEx 273）长度与 2025 完全相同，长度闸会放行它们。所以实际只补了 `formatOk`/`formatMismatch`，且动到了 `bridge.py`（原方案写"只碰 packets.py"）。
+2. **P0-1 不是改一边**：改成两边共用一个常量 `lapctx.SYNTH_UID`，而不是把 777 抄到 replaytest —— 下次再加合成用例不会再分裂。
+3. **FLBK"恢复时刻"的判据改了**：原方案写"`flashbackSessionTime` 与恢复后实测 st 差 < 50 ms"。全量实测后不成立（见 §4.1 更正）：目标帧 **44/44 在 1 包内精确命中**；恢复 st − 目标 ∈ [−0.002, +0.078] s 的 39 例，另有 **维加斯 5 例 +2.4 s 左右**。测试改成「目标帧 1 包内命中 + 恢复 st ∈ [目标−0.05, 目标+2.6]」。
+
+**未做（仍待批）**：P1-1 起全部——判据 `ofid` 交叉验证、`_on_rewind` 统一+RIVALS、`lap_distance` 兜底、存档加载识别、玩家槽位优化。
+
+### 7.1 P0-1 修测试 uid（1 行，先做）——✔ 已落地
 
 ```python
 # lapctx.py:713  _synth_pkt
@@ -385,10 +422,13 @@ elif code == "FLBK" and len(data) >= d + 8:
 
 **验收**：只读校验脚本扫巴西 / 维加斯两份 raw，断言「`flashbackFrameId` == 事件后首个包的 `frameIdentifier`」**13/13、31/31** 命中；`flashbackSessionTime` 与恢复后实测 `st` 差 < 50 ms。
 
-### 7.4 P0-4 包长精确匹配（挡 2026 静默错位）
+### 7.4 P0-4 包长精确匹配（挡 2026 静默错位）——✔ 以"格式闸"落地（原草案作废）
+
+> 12-16 落地时改为：长度闸复用既有 `KNOWN_SIZES/sizeOk`，只补 `formatOk`。
+> 下面是原草案，保留作对照；**不要按它新建 `PKT_LEN`**。
 
 ```python
-# packets.py 新增
+# packets.py 新增（未采用，作废）
 PKT_LEN = {
     2025: {0:1349, 1:753, 2:1285, 3:45, 4:1284, 5:1133, 6:1352, 7:1239,
            8:1042, 9:954, 10:1041, 11:1460, 12:231, 13:273, 14:101, 15:1131},
