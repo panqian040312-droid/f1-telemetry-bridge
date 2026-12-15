@@ -154,10 +154,12 @@ def t07_bridge_on_rewind():
     import bridge
     old_riv = bridge.RIVALS
     old_pend = list(bridge._REWIND_PENDING)
+    old_sum = list(bridge._REWIND_SUMMARY)
     old_last = dict(bridge._REWIND_LAST)
     old_tgt = bridge.STATE.get("lastRewindTarget")
     try:
         bridge._REWIND_PENDING.clear()
+        bridge._REWIND_SUMMARY.clear()
         bridge._REWIND_LAST.clear()
         bridge.RIVALS = type("R", (), {
             "on_rewind": lambda self, n: bridge._RTEST.append(n)})()
@@ -211,6 +213,8 @@ def t07_bridge_on_rewind():
         bridge.RIVALS = old_riv
         bridge._REWIND_PENDING.clear()
         bridge._REWIND_PENDING.extend(old_pend)
+        bridge._REWIND_SUMMARY.clear()
+        bridge._REWIND_SUMMARY.extend(old_sum)
         bridge._REWIND_LAST.clear()
         bridge._REWIND_LAST.update(old_last)
         if old_tgt is not None:
@@ -258,10 +262,12 @@ def t08_cross_lap_flbk_then_lapdata():
     old_riv = bridge.RIVALS
     bridge.RIVALS = rv
     old_pend = list(bridge._REWIND_PENDING)
+    old_sum = list(bridge._REWIND_SUMMARY)
     old_last = dict(bridge._REWIND_LAST)
     before = bridge.STATE.get("rewinds", 0)
     try:
         bridge._REWIND_PENDING.clear()
+        bridge._REWIND_SUMMARY.clear()
         bridge._REWIND_LAST.clear()
         # 模拟 FLBK 事件包：lapctx 只置 _pending_rewind；bridge 阶段1
         fb = lapctx._synth_pkt(3, 163.2, 600, code="FLBK")
@@ -292,6 +298,8 @@ def t08_cross_lap_flbk_then_lapdata():
         bridge.RIVALS = old_riv
         bridge._REWIND_PENDING.clear()
         bridge._REWIND_PENDING.extend(old_pend)
+        bridge._REWIND_SUMMARY.clear()
+        bridge._REWIND_SUMMARY.extend(old_sum)
         bridge._REWIND_LAST.clear()
         bridge._REWIND_LAST.update(old_last)
 
@@ -307,10 +315,12 @@ def t09_multilap_anomaly_triggers_cleanup():
     old_riv = bridge.RIVALS
     bridge.RIVALS = rv
     old_pend = list(bridge._REWIND_PENDING)
+    old_sum = list(bridge._REWIND_SUMMARY)
     old_last = dict(bridge._REWIND_LAST)
     before = bridge.STATE.get("rewinds", 0)
     try:
         bridge._REWIND_PENDING.clear()
+        bridge._REWIND_SUMMARY.clear()
         bridge._REWIND_LAST.clear()
         tr.on_packet(lapctx._synth_pkt(3, 163.2, 600, code="FLBK"))
         bridge._on_rewind("FLBK", 601, 121.0, uid=lapctx.SYNTH_UID)
@@ -335,6 +345,8 @@ def t09_multilap_anomaly_triggers_cleanup():
         bridge.RIVALS = old_riv
         bridge._REWIND_PENDING.clear()
         bridge._REWIND_PENDING.extend(old_pend)
+        bridge._REWIND_SUMMARY.clear()
+        bridge._REWIND_SUMMARY.extend(old_sum)
         bridge._REWIND_LAST.clear()
         bridge._REWIND_LAST.update(old_last)
 
@@ -379,10 +391,12 @@ def t11_pending_queue_multiple_flbk():
     """
     import bridge
     old_pend = list(bridge._REWIND_PENDING)
+    old_sum = list(bridge._REWIND_SUMMARY)
     old_last = dict(bridge._REWIND_LAST)
     old_riv = bridge.RIVALS
     try:
         bridge._REWIND_PENDING.clear()
+        bridge._REWIND_SUMMARY.clear()
         bridge._REWIND_LAST.clear()
         bridge.RIVALS = type("R", (), {
             "on_rewind": lambda self, n: bridge._RTEST.append(n)})()
@@ -435,6 +449,8 @@ def t11_pending_queue_multiple_flbk():
         bridge.RIVALS = old_riv
         bridge._REWIND_PENDING.clear()
         bridge._REWIND_PENDING.extend(old_pend)
+        bridge._REWIND_SUMMARY.clear()
+        bridge._REWIND_SUMMARY.extend(old_sum)
         bridge._REWIND_LAST.clear()
         bridge._REWIND_LAST.update(old_last)
 
@@ -450,10 +466,12 @@ def t12_two_flbk_before_lapdata_natural():
     old_riv = bridge.RIVALS
     bridge.RIVALS = rv
     old_pend = list(bridge._REWIND_PENDING)
+    old_sum = list(bridge._REWIND_SUMMARY)
     old_last = dict(bridge._REWIND_LAST)
     before = bridge.STATE.get("rewinds", 0)
     try:
         bridge._REWIND_PENDING.clear()
+        bridge._REWIND_SUMMARY.clear()
         bridge._REWIND_LAST.clear()
         # 两个 FLBK 连续到达（中间没有 LapData）
         tr.on_packet(lapctx._synth_pkt(3, 163.0, 610, code="FLBK"))
@@ -498,6 +516,199 @@ def t12_two_flbk_before_lapdata_natural():
         bridge.RIVALS = old_riv
         bridge._REWIND_PENDING.clear()
         bridge._REWIND_PENDING.extend(old_pend)
+        bridge._REWIND_SUMMARY.clear()
+        bridge._REWIND_SUMMARY.extend(old_sum)
+        bridge._REWIND_LAST.clear()
+        bridge._REWIND_LAST.update(old_last)
+
+
+def t13_fid_contradiction_not_consumed():
+    """复核 P1-C：帧号明确矛盾的候选不得被悄悄消费（挂起保留 + 计数 + 独立处理）。
+
+    故障注入序列：
+      A(fid=5000, st=80.0)、B(fid=4500, st=79.8) 先后挂起；
+      确认1 fid=4503 st=80.1 → 应配 fid 吻合的 B；
+      确认2 fid=4505 st=80.2 → 只剩 A，但 df=-495 矛盾：不许消费 A，
+        本次按独立回退裁对手 + 计数，A 留到正确确认或超时。
+    """
+    import bridge
+    old_pend = list(bridge._REWIND_PENDING)
+    old_sum = list(bridge._REWIND_SUMMARY)
+    old_last = dict(bridge._REWIND_LAST)
+    old_riv = bridge.RIVALS
+    try:
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_SUMMARY.clear()
+        bridge._REWIND_LAST.clear()
+        bridge.RIVALS = type("R", (), {
+            "on_rewind": lambda self, n: bridge._RTEST.append(n)})()
+        bridge._RTEST = []
+        before = bridge.STATE.get("rewinds", 0)
+        amb0 = bridge.STATE.get("pendingAmbiguous", 0)
+
+        bridge._on_rewind("FLBK", 5000, 80.0, uid=777)
+        bridge._on_rewind("FLBK", 4500, 79.8, uid=777)
+        bridge._on_rewind("lapctx", lap_now=9, uid=777, rewind_seq=1,
+                          event_st=80.100, event_fid=4503)
+        check("确认1 按目标帧号配到 B(4500)，队列剩 A(5000)",
+              bridge._RTEST == [9] and [p["fid"] for p in bridge._REWIND_PENDING] == [5000],
+              (bridge._RTEST, [p.get("fid") for p in bridge._REWIND_PENDING]))
+
+        r = bridge._on_rewind("lapctx", lap_now=8, uid=777, rewind_seq=2,
+                              event_st=80.200, event_fid=4505)
+        check("确认2（fid=4505）：帧号矛盾的 A 不被消费",
+              [p["fid"] for p in bridge._REWIND_PENDING] == [5000],
+              [p.get("fid") for p in bridge._REWIND_PENDING])
+        check("确认2 仍按独立回退处理：裁对手到 8、返回 True",
+              r is True and bridge._RTEST == [9, 8], (r, bridge._RTEST))
+        check("计数：2 次 FLBK + 1 次独立确认 = 3（矛盾配对不没收计数）",
+              bridge.STATE.get("rewinds", 0) - before == 3,
+              bridge.STATE.get("rewinds", 0) - before)
+        check("pendingAmbiguous +1 且记录诊断",
+              bridge.STATE.get("pendingAmbiguous", 0) - amb0 == 1
+              and (bridge.STATE.get("lastRewindAmbiguous") or {}).get("candidates") == 1,
+              (bridge.STATE.get("pendingAmbiguous", 0) - amb0,
+               bridge.STATE.get("lastRewindAmbiguous")))
+        check("挂起 A 仍在、未进摘要（没过期没被驱逐）",
+              bridge._REWIND_SUMMARY == [], bridge._REWIND_SUMMARY)
+
+        # 之后 A 的正确确认到达（恢复帧晚 4 帧：5004）→ 消费 A，不重复计数
+        bridge._on_rewind("lapctx", lap_now=7, uid=777, rewind_seq=3,
+                          event_st=80.300, event_fid=5004)
+        check("A 的正确确认仍能消费它（裁 7、不再加计数）",
+              bridge._REWIND_PENDING == [] and bridge._RTEST == [9, 8, 7]
+              and bridge.STATE.get("rewinds", 0) - before == 3,
+              (bridge._REWIND_PENDING, bridge._RTEST, bridge.STATE.get("rewinds", 0) - before))
+
+        # 反向：fid 比目标晚超过 600 帧（df>600）同样是矛盾
+        bridge._on_rewind("FLBK", 6000, 90.0, uid=777)
+        bridge._on_rewind("lapctx", lap_now=6, uid=777, rewind_seq=4,
+                          event_st=90.050, event_fid=7000)
+        check("df=1000>600：不消费挂起，计入 ambiguous 并按独立回退裁 6",
+              [p["fid"] for p in bridge._REWIND_PENDING] == [6000]
+              and bridge._RTEST == [9, 8, 7, 6]
+              and bridge.STATE.get("pendingAmbiguous", 0) - amb0 == 2,
+              ([p.get("fid") for p in bridge._REWIND_PENDING], bridge._RTEST,
+               bridge.STATE.get("pendingAmbiguous", 0) - amb0))
+    finally:
+        bridge.RIVALS = old_riv
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_PENDING.extend(old_pend)
+        bridge._REWIND_SUMMARY.clear()
+        bridge._REWIND_SUMMARY.extend(old_sum)
+        bridge._REWIND_LAST.clear()
+        bridge._REWIND_LAST.update(old_last)
+
+
+def t14_pause_beyond_ttl_late_confirm():
+    """复核 P1-D：FLBK 后挂起 TTL 过期（模拟暂停 >10s），晚到确认不得重复计数/清场。"""
+    import bridge
+    old_pend = list(bridge._REWIND_PENDING)
+    old_sum = list(bridge._REWIND_SUMMARY)
+    old_last = dict(bridge._REWIND_LAST)
+    old_riv = bridge.RIVALS
+    old_clear = bridge._rewind_clear_caches
+    calls = [0]
+
+    def _wrapped_clear():
+        calls[0] += 1
+        old_clear()
+
+    try:
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_SUMMARY.clear()
+        bridge._REWIND_LAST.clear()
+        bridge.RIVALS = type("R", (), {
+            "on_rewind": lambda self, n: bridge._RTEST.append(n)})()
+        bridge._RTEST = []
+        bridge._rewind_clear_caches = _wrapped_clear
+        before = bridge.STATE.get("rewinds", 0)
+        exp0 = bridge.STATE.get("pendingExpired", 0)
+        late0 = bridge.STATE.get("rewindLateConfirmed", 0)
+
+        bridge._on_rewind("FLBK", 500, 80.5, uid=777)
+        check("阶段1 清缓存一次", calls[0] == 1, calls)
+        # 模拟暂停：墙钟过去 15 s（sessionTime 不变），挂起超过 TTL 10 s
+        for p in bridge._REWIND_PENDING:
+            p["at"] = time.time() - 15.0
+        r = bridge._on_rewind("lapctx", lap_now=7, uid=777, rewind_seq=1,
+                              event_st=80.52, event_fid=500)
+        check("过期项移入摘要并计 pendingExpired",
+              bridge.STATE.get("pendingExpired", 0) - exp0 == 1,
+              bridge.STATE.get("pendingExpired", 0) - exp0)
+        check("晚到确认仍被识别为同一次回退：裁对手到 7、返回 True",
+              r is True and bridge._RTEST == [7], (r, bridge._RTEST))
+        check("不重复计数 rewinds（仍为 1）",
+              bridge.STATE.get("rewinds", 0) - before == 1,
+              bridge.STATE.get("rewinds", 0) - before)
+        check("不重复清场（只清过 1 次）", calls[0] == 1, calls)
+        check("rewindLateConfirmed +1，lastRewindTarget 标 matchedFrom=summary",
+              bridge.STATE.get("rewindLateConfirmed", 0) - late0 == 1
+              and (bridge.STATE.get("lastRewindTarget") or {}).get("matchedFrom") == "summary"
+              and (bridge.STATE.get("lastRewindTarget") or {}).get("lap") == 7,
+              (bridge.STATE.get("rewindLateConfirmed", 0) - late0,
+               bridge.STATE.get("lastRewindTarget")))
+        check("队列空、摘要已消费、无残留",
+              bridge._REWIND_PENDING == [] and bridge._REWIND_SUMMARY == [],
+              (bridge._REWIND_PENDING, bridge._REWIND_SUMMARY))
+    finally:
+        bridge._rewind_clear_caches = old_clear
+        bridge.RIVALS = old_riv
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_PENDING.extend(old_pend)
+        bridge._REWIND_SUMMARY.clear()
+        bridge._REWIND_SUMMARY.extend(old_sum)
+        bridge._REWIND_LAST.clear()
+        bridge._REWIND_LAST.update(old_last)
+
+
+def t15_queue_overflow_and_counters():
+    """复核 P2-D：队列上限驱逐有计数、被驱逐项仍能识别晚到确认。"""
+    import bridge
+    old_pend = list(bridge._REWIND_PENDING)
+    old_sum = list(bridge._REWIND_SUMMARY)
+    old_last = dict(bridge._REWIND_LAST)
+    old_riv = bridge.RIVALS
+    try:
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_SUMMARY.clear()
+        bridge._REWIND_LAST.clear()
+        bridge.RIVALS = type("R", (), {
+            "on_rewind": lambda self, n: bridge._RTEST.append(n)})()
+        bridge._RTEST = []
+        before = bridge.STATE.get("rewinds", 0)
+        ev0 = bridge.STATE.get("pendingEvicted", 0)
+        late0 = bridge.STATE.get("rewindLateConfirmed", 0)
+
+        for i in range(17):
+            bridge._on_rewind("FLBK", 1000 + i, 100.0 + i, uid=777)
+        check("挂起上限 16，最早的 1 条被驱逐并计 pendingEvicted",
+              len(bridge._REWIND_PENDING) == 16
+              and bridge.STATE.get("pendingEvicted", 0) - ev0 == 1,
+              (len(bridge._REWIND_PENDING), bridge.STATE.get("pendingEvicted", 0) - ev0))
+        check("被驱逐项进摘要（fid=1000，why=evicted）",
+              len(bridge._REWIND_SUMMARY) == 1
+              and bridge._REWIND_SUMMARY[0].get("fid") == 1000
+              and bridge._REWIND_SUMMARY[0].get("why") == "evicted",
+              bridge._REWIND_SUMMARY)
+        check("17 次 FLBK 计 17 次 rewind/flashback",
+              bridge.STATE.get("rewinds", 0) - before == 17)
+
+        bridge._on_rewind("lapctx", lap_now=5, uid=777, rewind_seq=1,
+                          event_st=100.02, event_fid=1000)
+        check("被驱逐 FLBK 的晚到确认仍识别：裁 5、不重复计数、计入摘要确认",
+              bridge._RTEST == [5] and bridge._REWIND_SUMMARY == []
+              and bridge.STATE.get("rewinds", 0) - before == 17
+              and bridge.STATE.get("rewindLateConfirmed", 0) - late0 == 1,
+              (bridge._RTEST, bridge._REWIND_SUMMARY,
+               bridge.STATE.get("rewinds", 0) - before,
+               bridge.STATE.get("rewindLateConfirmed", 0) - late0))
+    finally:
+        bridge.RIVALS = old_riv
+        bridge._REWIND_PENDING.clear()
+        bridge._REWIND_PENDING.extend(old_pend)
+        bridge._REWIND_SUMMARY.clear()
+        bridge._REWIND_SUMMARY.extend(old_sum)
         bridge._REWIND_LAST.clear()
         bridge._REWIND_LAST.update(old_last)
 
@@ -552,7 +763,9 @@ CASES = [t01_ofid_guard, t02_st_drop, t03_header_reset_clears_baseline,
          t04_dist_fallback, t05_legacy_no_ofid, t06_rivals_on_rewind,
          t07_bridge_on_rewind, t08_cross_lap_flbk_then_lapdata,
          t09_multilap_anomaly_triggers_cleanup, t10_event_history_has_flbk_targets,
-         t11_pending_queue_multiple_flbk, t12_two_flbk_before_lapdata_natural]
+         t11_pending_queue_multiple_flbk, t12_two_flbk_before_lapdata_natural,
+         t13_fid_contradiction_not_consumed, t14_pause_beyond_ttl_late_confirm,
+         t15_queue_overflow_and_counters]
 
 
 def main():

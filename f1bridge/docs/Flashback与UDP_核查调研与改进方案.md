@@ -448,6 +448,25 @@ buf.invalid = bool(cl.invalid)
 - t12 自然链路：连续两个 FLBK 包先到，随后两个 LapData 分别确认（seq 1/2、fid 601/571），对手表两次裁剪（4 → 3）、挂起队列清空、rewind 只计 2 次
 - 回归：`selftest`/`lint`/`lapctx --selftest` 12/`rivals --selftest` 14/`test_flashback_protocol` 29/`replaytest` 6/6/其余单测 exit=0
 
+### 7.0.5 复核 P1-C / P1-D / P2-D 修正（2026-12-16 第五轮）
+
+针对 `docs/Flashback_P1_挂起匹配与超时复核_2026-12-16.md`：
+
+| 项 | 改动 |
+|---|---|
+| **P1-C** 帧号矛盾仍被消费 | 匹配改三态：`confirmed`（缺任一 fid → 时间降级匹配 rank 1；双方都有 fid 且恢复帧 ∈ [目标帧, 目标帧+600] → rank 0）/ `ambiguous`（双方都有 fid 但 df<0 或 df>600，**不消费、挂起保留**，本次确认仍按独立回退清场+裁对手+计数）/ 无候选独立回退。矛盾命中计 `pendingAmbiguous` 并记 `lastRewindAmbiguous` |
+| **P1-D** TTL 用墙钟（暂停后确认被当独立回退） | 过期/被驱逐的挂起项不再直接丢弃：压入有界**摘要环**（容量 32、TTL 600 s，只用于识别同一次回退的晚到确认，不参与歧义关联）。确认晚到命中摘要 → 只裁 RIVALS、补记目标（`matchedFrom:"summary"`）、**不重复计数/清场**，计 `rewindLateConfirmed` |
+| **P2-D** 过期/驱逐/歧义不可观察 | `STATE` 新增 `pendingExpired`、`pendingEvicted`、`pendingAmbiguous`、`rewindLateConfirmed` 与 `lastRewindAmbiguous`；`/state` 整表拷贝 `STATE`，自动暴露 |
+
+**保留未动**：`[-0.5, +5.0]` s 时间窗、`0..600` 帧号窗、`RIVALS.on_rewind` 的 `>`/`==` 语义、`_dist_rewound` 阈值。
+
+**测试**（`tests/test_rewind_detect.py` 66 条；`--real-raw` 68 条）新增：
+- t13 帧号矛盾：A(5000)/B(4500) 挂起，确认配 B；df=−495 与 df=1000 都不消费挂起 A，按独立回退裁对手并计数 3、`pendingAmbiguous`+2；A 之后正确确认（fid=5004）仍能消费且不再加计数
+- t14 暂停超时：FLBK → 挂起 at 回拨 15 s（>TTL）→ LapData 确认；`pendingExpired`+1、命中摘要裁对手到 7、`rewinds` 仅 +1、清缓存仅 1 次、`matchedFrom=summary`
+- t15 队列溢出：连续 17 次 FLBK → 队列 16、`pendingEvicted`+1、最早项(fid=1000)进摘要；其晚到确认仍识别并裁剪，不重复计数
+
+**回归**：`selftest`、`lint`、`lapctx --selftest` 12、`rivals --selftest` 14、`test_flashback_protocol` 29、`replaytest` 6/6、其余 6 套单测 exit=0。
+
 ### 7.1 P0-1 修测试 uid（1 行，先做）——✔ 已落地
 
 ```python

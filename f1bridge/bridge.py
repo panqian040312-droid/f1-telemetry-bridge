@@ -1493,7 +1493,15 @@ def _reset_lost():
 _REWIND_PENDING = []     # 挂起队列：FLBK(阶段1)已到、尚未被 lapctx 确认的回退目标（可多个并发）
 _REWIND_PENDING_MAX = 16
 _REWIND_PENDING_TTL = 10.0
+_REWIND_SUMMARY = []     # 过期/被驱逐 FLBK 的有界身份摘要：只用于识别晚到确认，不再参与 ambiguous 关联
+_REWIND_SUMMARY_MAX = 32
+_REWIND_SUMMARY_TTL = 600.0
 _REWIND_LAST = {}        # 已处理的 lapctx 回退事件键 {uid, seq} —— 身份去重，不看墙钟
+
+
+def _bump(key, n=1):
+    """STATE 计数器 +n（调用方持有 LOCK）。"""
+    STATE[key] = STATE.get(key, 0) + n
 
 
 def _rewind_clear_caches():
@@ -1517,72 +1525,144 @@ def _rewind_prune_rivals(lap_now):
         return False
 
 
-def _pending_score(pend, cur_uid, event_st, event_fid, now):
-    """给候选挂起打分；不匹配返回 None，分数越小越优先。
+def _archive_pending(pend, why):
+    """把过期/被驱逐的挂起项压进有界摘要环（调用方持 LOCK）。
 
-    2026-12-16 复核补强：同一弯反复回退时不同回退的目标 st 可能很接近，
-    仅靠 uid+时间区间分不开。这里把**目标帧号**也用上，但**不要求精确相等**
-    （恢复包可能丢/延迟，实测有的是目标帧下一包、有的晚几帧）：
-      · 时间轴主判据：两边都有 st → 恢复 st − 目标 st ∈ [-0.5, +5.0] s
-        （实测 44 个事件 ∈ [-0.002, +2.46]）；缺 st 时退到挂起 2 s 内
-      · 帧号作排序/佐证：恢复 fid ≥ 目标 fid 且差 ≤ 600 帧（60 Hz ≈ 10 s）
-        记 fid_rank=0（吻合），否则 1（只靠时间/缺字段）
+    摘要不参与"歧义候选"匹配，只用于识别**同一次回退的晚到确认**：
+    暂停超过 TTL、确认包延迟或被队列驱逐后，确认回来时仍按已确认处理
+    （只裁 RIVALS，不重复计数/清场）。最老的在超出容量时丢掉。
     """
+    ent = dict(pend)
+    ent["archivedAt"] = time.time()
+    ent["why"] = why
+    _REWIND_SUMMARY.append(ent)
+    if len(_REWIND_SUMMARY) > _REWIND_SUMMARY_MAX:
+        del _REWIND_SUMMARY[:len(_REWIND_SUMMARY) - _REWIND_SUMMARY_MAX]
+
+
+def _prune_pending(now):
+    """TTL 过期项移入摘要（调用方持 LOCK）。每次丢弃都留计数，不静默。"""
+    keep = []
+    for p in _REWIND_PENDING:
+        if now - (p.get("at") or 0.0) > _REWIND_PENDING_TTL:
+            _archive_pending(p, "expired")
+            _bump("pendingExpired")
+        else:
+            keep.append(p)
+    _REWIND_PENDING[:] = keep
+
+
+def _trim_summary(now):
+    """摘要环按 TTL 清理（调用方持 LOCK）。"""
+    _REWIND_SUMMARY[:] = [p for p in _REWIND_SUMMARY
+                          if now - (p.get("archivedAt") or 0.0) <= _REWIND_SUMMARY_TTL]
+
+
+def _pending_eval(pend, cur_uid, event_st, event_fid, now):
+    """评估一条挂起候选。返回 ("confirmed"|"ambiguous", score) 或 None。"""
     p_uid = pend.get("uid")
     if p_uid is not None and cur_uid is not None and p_uid != cur_uid:
         return None
     age = now - (pend.get("at") or 0.0)
     if age > _REWIND_PENDING_TTL:
         return None
-    pst = pend.get("st")
-    pfid = pend.get("fid")
+    pst, pfid = pend.get("st"), pend.get("fid")
+    dd = None
+    if pst is not None and event_st is not None:
+        dd = event_st - pst
+        if not (-0.5 <= dd <= 5.0):     # 实测恢复 st − 目标 ∈ [-0.002, +2.46] s
+            return None
+    elif age > 2.0:
+        return None
+    score_base = (abs(dd) if dd is not None else 999.0,
+                  -float(pend.get("at") or 0.0))
+    if pfid is not None and event_fid is not None:
+        df = event_fid - pfid
+        if not (0 <= df <= 600):
+            # 双方都有帧号但明确矛盾：不消费、不当作 confirmed（挂起保留到超时/被正确确认）
+            return ("ambiguous", (1,) + score_base)
+        return ("confirmed", (0,) + score_base)   # 帧号吻合（不要求精确相等）
+    # 缺任一帧号：按既定降级策略，可靠时间轴匹配即可（rank 1）
+    return ("confirmed", (1,) + score_base)
+
+
+def _scan_pending(cur_uid, event_st, event_fid, now):
+    """返回 (最佳 confirmed 下标或 None, 矛盾候选数)。调用方持 LOCK。"""
+    best_i, best_sc, amb = None, None, 0
+    for i, p in enumerate(_REWIND_PENDING):
+        got = _pending_eval(p, cur_uid, event_st, event_fid, now)
+        if got is None:
+            continue
+        kind, sc = got
+        if kind == "confirmed":
+            if best_sc is None or sc < best_sc:
+                best_i, best_sc = i, sc
+        else:
+            amb += 1
+    return best_i, amb
+
+
+def _summary_eval(pend, cur_uid, event_st, event_fid, now):
+    """摘要项是否能识别这次晚到确认（只返回 confirmed 分数或 None）。"""
+    p_uid = pend.get("uid")
+    if p_uid is not None and cur_uid is not None and p_uid != cur_uid:
+        return None
+    if now - (pend.get("archivedAt") or 0.0) > _REWIND_SUMMARY_TTL:
+        return None
+    pst, pfid = pend.get("st"), pend.get("fid")
     dd = None
     if pst is not None and event_st is not None:
         dd = event_st - pst
         if not (-0.5 <= dd <= 5.0):
             return None
-    elif age > 2.0:
+    elif pst is None and pfid is None:
         return None
-    fid_rank = 1
+    rank = 1
     if pfid is not None and event_fid is not None:
         df = event_fid - pfid
-        if 0 <= df <= 600:
-            fid_rank = 0
-    return (fid_rank, abs(dd) if dd is not None else 999.0,
-            -float(pend.get("at") or 0.0))
+        if not (0 <= df <= 600):
+            return None
+        rank = 0
+    elif pst is None or event_st is None:
+        return None
+    return (rank, abs(dd) if dd is not None else 999.0,
+            -float(pend.get("archivedAt") or 0.0))
 
 
-def _take_pending(cur_uid, event_st, event_fid, now):
-    """从挂起队列取出最匹配的一条（调用方持有 LOCK）；顺手清过期项。"""
+def _take_summary(cur_uid, event_st, event_fid, now):
+    """从摘要里取最匹配的晚到确认（消费后移除）。调用方持 LOCK。"""
     best_i, best_sc = None, None
-    for i, p in enumerate(_REWIND_PENDING):
-        sc = _pending_score(p, cur_uid, event_st, event_fid, now)
+    for i, p in enumerate(_REWIND_SUMMARY):
+        sc = _summary_eval(p, cur_uid, event_st, event_fid, now)
         if sc is not None and (best_sc is None or sc < best_sc):
             best_i, best_sc = i, sc
-    picked = _REWIND_PENDING.pop(best_i) if best_i is not None else None
-    _REWIND_PENDING[:] = [p for p in _REWIND_PENDING
-                          if now - (p.get("at") or 0.0) <= _REWIND_PENDING_TTL]
-    return picked
+    if best_i is None:
+        return None
+    return _REWIND_SUMMARY.pop(best_i)
 
 
 def _on_rewind(source="FLBK", target_fid=None, target_st=None, lap_now=None,
                uid=None, rewind_seq=None, event_st=None, event_fid=None):
-    """回退统一入口（两阶段）。2026-12-16 审计 P1-A / P1-B + 复核修正。
+    """回退统一入口（两阶段）。2026-12-16 审计 P1-A / P1-B + 复核 P1-C / P1-D / P2-D。
 
     阶段1（source="FLBK"）：这批包到达时 `_feed_lapctx` 只置了 `_pending_rewind`，
     `LAPCTX.lap` 还是**回退前的旧圈号**（如 12→10 时仍是 12）。立刻清缓存没问题，
     但那时裁 RIVALS 会裁太少（12→10 只删 >12 的，11/12 的旧圈速留着）。
-    所以这里只清缓存 + 把目标**追加进挂起队列**，不碰 RIVALS。
-    队列（不是单个 dict）：连续多个 FLBK 先于 LapData 到达时，先前挂起不会被覆盖。
+    所以这里只清缓存 + 把目标追加进挂起队列（队列上限 16；满时最早的压进摘要并
+    计 `pendingEvicted`），不碰 RIVALS。
 
-    阶段2（source="lapctx"）：下一帧 LapData 经 lapctx 判出的回退事件
-    （LapRewoundInLap / LapInvalidated(flashback) / FlashbackAnomaly）带**已确认的
-    目标圈号**、场次 uid、sessionTime、恢复帧号 fid 和本次回退唯一序号 rewindSeq。
-    · 在挂起队列里按 uid + 目标时间区间找候选，并用目标帧号排序（见 _pending_score；
-      不要求帧号完全相等）→ 取最匹配的一条作为同一次回退的确认：只裁 RIVALS、
-      补记目标，**不重复计数、不重复清场**。
-    · 没有匹配挂起（FLBK 丢包或挂起已过期）→ 靠 fid/st/lapDistance 兜出的独立回退：
-      按老规矩清场 + 计数 + 裁 RIVALS。
+    阶段2（source="lapctx"）：下一帧 LapData 经 lapctx 判出的回退事件带**已确认的
+    目标圈号**、场次 uid、sessionTime、恢复帧号 fid 和回退唯一序号 rewindSeq。
+      1. 先按 TTL 把过期挂起移入摘要（计 `pendingExpired`）；
+      2. 在挂起队列里找 **confirmed** 候选（uid/时间轴相符；双方都有帧号时还需要
+         恢复帧 ∈ [目标帧, 目标帧+600] 才 confirmed；缺帧号则按时间降级匹配）；
+         取 score 最小的一条消费 → 只裁 RIVALS、补记目标，不重复计数/清场；
+      3. 挂起里没有 confirmed 时查摘要：晚到确认（暂停/TTL 过期/被驱逐）仍按确认
+         处理（不重复计数），计 `rewindLateConfirmed`；
+      4. 仍无 → 如果有**帧号明确矛盾**的候选，只计 `pendingAmbiguous` 并记
+         `lastRewindAmbiguous`（挂起项保留，不消费），本次确认仍按独立回退处理
+         （该事件本身是真的回退：必须清场 + 裁 RIVALS）；
+      5. 没有候选 → FLBK 丢包时靠 fid/st/lapDistance 兜出的独立回退。
     去重：按 (uid, rewindSeq) 识别同一条 lapctx 通知是否已处理，不用墙钟去重。
     返回 True = 本次有执行（阶段1 清场 / 阶段2 确认 / 独立回退），False = 重复通知跳过。
     """
@@ -1591,16 +1671,20 @@ def _on_rewind(source="FLBK", target_fid=None, target_st=None, lap_now=None,
     if source == "FLBK":
         cur_uid = uid or (LAPCTX.uid or STATE.get("sessionUID"))
         with LOCK:
-            STATE["rewinds"] = STATE.get("rewinds", 0) + 1
+            _bump("rewinds")
             STATE["lastRewindAt"] = round(now, 1)
-            STATE["flashbacks"] = STATE.get("flashbacks", 0) + 1
+            _bump("flashbacks")
             STATE["lastFlashbackAt"] = round(now, 1)
             STATE["lastRewindTarget"] = {"fid": target_fid, "st": target_st,
                                          "source": "FLBK", "uid": cur_uid}
             _REWIND_PENDING.append({"uid": cur_uid, "fid": target_fid,
                                     "st": target_st, "at": now})
             if len(_REWIND_PENDING) > _REWIND_PENDING_MAX:
-                del _REWIND_PENDING[:-_REWIND_PENDING_MAX]
+                ev = len(_REWIND_PENDING) - _REWIND_PENDING_MAX
+                for p in _REWIND_PENDING[:ev]:
+                    _archive_pending(p, "evicted")
+                del _REWIND_PENDING[:ev]
+                _bump("pendingEvicted", ev)
         _rewind_clear_caches()
         return True
 
@@ -1610,20 +1694,37 @@ def _on_rewind(source="FLBK", target_fid=None, target_st=None, lap_now=None,
         last = _REWIND_LAST.get("key")
         if rewind_seq is not None and last == (cur_uid, rewind_seq):
             return False            # 同一条回退通知重复到达：不重复清场/计数
-        pend = _take_pending(cur_uid, event_st, event_fid, now)
+        _prune_pending(now)
+        _trim_summary(now)
+        best_i, amb = _scan_pending(cur_uid, event_st, event_fid, now)
+        picked = _REWIND_PENDING.pop(best_i) if best_i is not None else None
+        late = False
+        if picked is None:
+            picked = _take_summary(cur_uid, event_st, event_fid, now)
+            if picked is not None:
+                late = True
+                _bump("rewindLateConfirmed")
+        if picked is None and amb:
+            _bump("pendingAmbiguous", amb)
+            STATE["lastRewindAmbiguous"] = {"at": round(now, 1),
+                                            "eventFid": event_fid,
+                                            "eventSt": event_st,
+                                            "candidates": amb}
         if rewind_seq is not None:
             _REWIND_LAST["key"] = (cur_uid, rewind_seq)
-        if pend is not None:
+        if picked is not None:
             tgt = dict(STATE.get("lastRewindTarget") or {})
-            tgt.update({"fid": pend.get("fid"), "st": pend.get("st"),
+            tgt.update({"fid": picked.get("fid"), "st": picked.get("st"),
                         "source": "FLBK", "uid": cur_uid, "lap": lap_now,
                         "confirmedBy": "lapctx", "confirmedAt": round(now, 1),
                         "recoveredFid": event_fid})
+            if late:
+                tgt["matchedFrom"] = "summary"
             STATE["lastRewindTarget"] = tgt
             _rewind_prune_rivals(lap_now)
             return True
-        # 独立回退（FLBK 丢包）：清场 + 计数 + 裁 RIVALS
-        STATE["rewinds"] = STATE.get("rewinds", 0) + 1
+        # 独立回退（FLBK 丢包 / 确认帧号矛盾）：清场 + 计数 + 裁 RIVALS
+        _bump("rewinds")
         STATE["lastRewindAt"] = round(now, 1)
         STATE["lastRewindTarget"] = {"fid": target_fid, "st": target_st,
                                      "source": source, "uid": cur_uid,

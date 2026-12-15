@@ -700,7 +700,7 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 2546,
+  "lines": 2647,
   "funcs": [
    {
     "name": "_store_tables",
@@ -906,141 +906,183 @@
     "private": true
    },
    {
+    "name": "_bump",
+    "line": 1502,
+    "args": 2,
+    "doc": "STATE 计数器 +n（调用方持有 LOCK）。",
+    "private": true
+   },
+   {
     "name": "_rewind_clear_caches",
-    "line": 1499,
+    "line": 1507,
     "args": 0,
     "doc": "回退当下就能做的清理（不依赖目标圈号）。",
     "private": true
    },
    {
     "name": "_rewind_prune_rivals",
-    "line": 1509,
+    "line": 1517,
     "args": 1,
     "doc": "阶段2：拿**已确认的回退目标圈号**裁对手历史。",
     "private": true
    },
    {
-    "name": "_pending_score",
-    "line": 1520,
-    "args": 5,
-    "doc": "给候选挂起打分；不匹配返回 None，分数越小越优先。",
+    "name": "_archive_pending",
+    "line": 1528,
+    "args": 2,
+    "doc": "把过期/被驱逐的挂起项压进有界摘要环（调用方持 LOCK）。",
     "private": true
    },
    {
-    "name": "_take_pending",
+    "name": "_prune_pending",
+    "line": 1543,
+    "args": 1,
+    "doc": "TTL 过期项移入摘要（调用方持 LOCK）。每次丢弃都留计数，不静默。",
+    "private": true
+   },
+   {
+    "name": "_trim_summary",
     "line": 1555,
+    "args": 1,
+    "doc": "摘要环按 TTL 清理（调用方持 LOCK）。",
+    "private": true
+   },
+   {
+    "name": "_pending_eval",
+    "line": 1561,
+    "args": 5,
+    "doc": "评估一条挂起候选。返回 (\"confirmed\"|\"ambiguous\", score) 或 None。",
+    "private": true
+   },
+   {
+    "name": "_scan_pending",
+    "line": 1589,
     "args": 4,
-    "doc": "从挂起队列取出最匹配的一条（调用方持有 LOCK）；顺手清过期项。",
+    "doc": "返回 (最佳 confirmed 下标或 None, 矛盾候选数)。调用方持 LOCK。",
+    "private": true
+   },
+   {
+    "name": "_summary_eval",
+    "line": 1605,
+    "args": 5,
+    "doc": "摘要项是否能识别这次晚到确认（只返回 confirmed 分数或 None）。",
+    "private": true
+   },
+   {
+    "name": "_take_summary",
+    "line": 1632,
+    "args": 4,
+    "doc": "从摘要里取最匹配的晚到确认（消费后移除）。调用方持 LOCK。",
     "private": true
    },
    {
     "name": "_on_rewind",
-    "line": 1568,
+    "line": 1644,
     "args": 8,
-    "doc": "回退统一入口（两阶段）。2026-12-16 审计 P1-A / P1-B + 复核修正。",
+    "doc": "回退统一入口（两阶段）。2026-12-16 审计 P1-A / P1-B + 复核 P1-C / P1-D / P2-D。",
     "private": true
    },
    {
     "name": "_track_lost",
-    "line": 1636,
+    "line": 1737,
     "args": 3,
     "doc": "按帧号差判断这一包之前丢了几条。返回新丢的条数，0 = 没丢。",
     "private": true
    },
    {
     "name": "_record_event_history",
-    "line": 1685,
+    "line": 1786,
     "args": 1,
     "doc": "把一条事件包并入 STATE[\"events\"]（最近 50 条）。调用方需持有 LOCK。",
     "private": true
    },
    {
     "name": "on_packet",
-    "line": 1707,
+    "line": 1808,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "garage_status",
-    "line": 1815,
+    "line": 1916,
     "args": 0,
     "doc": "落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。",
     "private": false
    },
    {
     "name": "pipeline_status",
-    "line": 1850,
+    "line": 1951,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "snapshot",
-    "line": 1868,
+    "line": 1969,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "run_http",
-    "line": 2051,
+    "line": 2152,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dump_loop",
-    "line": 2059,
+    "line": 2160,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "game_udp_settings",
-    "line": 2087,
+    "line": 2188,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 2120,
+    "line": 2221,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 2132,
+    "line": 2233,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 2141,
+    "line": 2242,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 2180,
+    "line": 2281,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 2514,
+    "line": 2615,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 2526,
+    "line": 2627,
     "args": 0,
     "doc": "",
     "private": true
@@ -1059,7 +1101,7 @@
    },
    {
     "name": "Handler",
-    "line": 1967,
+    "line": 2068,
     "methods": 3
    }
   ],

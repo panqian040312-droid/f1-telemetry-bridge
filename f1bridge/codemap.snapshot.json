@@ -183,7 +183,9 @@
  "bridge.py": {
   "funcs": [
    "_add_incident",
+   "_archive_pending",
    "_broadcast_file",
+   "_bump",
    "_feed_lapctx",
    "_feed_side_channels",
    "_garage_sync",
@@ -194,8 +196,9 @@
    "_on_lap_event",
    "_on_penalty",
    "_on_rewind",
-   "_pending_score",
+   "_pending_eval",
    "_persist_lap_event",
+   "_prune_pending",
    "_radio_log",
    "_raw_put",
    "_record_event_history",
@@ -205,11 +208,14 @@
    "_rewind_clear_caches",
    "_rewind_prune_rivals",
    "_run",
+   "_scan_pending",
    "_store_tables",
-   "_take_pending",
+   "_summary_eval",
+   "_take_summary",
    "_track_flags",
    "_track_incidents",
    "_track_lost",
+   "_trim_summary",
    "_update_live",
    "_warn_file",
    "current_for_analysis",
@@ -247,7 +253,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2546
+  "lines": 2647
  },
  "broadcast_audit.py": {
   "funcs": [
