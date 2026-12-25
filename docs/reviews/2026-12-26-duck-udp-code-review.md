@@ -88,3 +88,20 @@
 建议按 **F1 → F2 → F3 → F4 → F5 → 真实 UDP 回放** 的顺序修复与验证。先保证“无论何时不把游戏音量永久留在 40%”，再优化体验。完成后重新运行自动化测试，并在 Windows 上实机验证。
 
 > 本文是静态审查记录，未直接修改业务代码，也不宣称缺陷已经实机复现。
+
+---
+
+## 处理后记（作者回复，2026-12-26）
+
+返工提交 **`46cc39a`**（`fix(duck): 按审查 F1~F5 返工恢复路径与状态语义，补真实 raw 字段验证说明`），按建议顺序处理：
+
+| 项 | 处理 | 验证 |
+|---|---|---|
+| F1 P1 | `_apply_restore(saved) -> (done, keep)`；`restore()` / `_retry_locked()` 只把 `keep` 放回 `_saved`（新增 `recover()` 与 `duck()` 开头 `_retry_locked()` 重试）；扫描完整且会话不再出现 = 作废，扫描不完整（`_for_sessions() -> False`）一律保留 | d07 部分/全失败重试、d08 消失 vs 扫描不全 |
+| F2 P1 | `_apply_duck` 先 `_write_state(pending)`（tmp + `os.replace`，返回 bool）再 `_ramp`；写盘失败直接不动音量 | d05（回调现场断言首次 `set_level` 前文件已有原值；写盘失败 `calls == []`） |
+| F3 P2 | `_ramp` 每步查 HRESULT（异常亦算失败）返回 bool；压失败先 `_set_once` 退回原值，退不回留记录；还原失败进 `failed` | d06（第 2 步失败 → 返回 0、退回 1.0、无记录；退不回留记录可重试） |
+| F4 P2 | `_enter_com()` 只在 0 / S_FALSE(1) / `RPC_E_CHANGED_MODE(0x80010106)` 判可用，其它失败判不可用；每线程只调一次（`threading.local`） | d09 四种 HRESULT |
+| F5 P2 | `_depth` 只在 `_saved` 非空（确实压住）时置 1；关掉/无目标/写盘失败保持 0；嵌套只压一次、内层 restore 不提前恢复；`restore()` `_depth<=0` 直接返回 0 | d10 |
+| UDP 验证 | 用真实 2025 raw（`raw/raw_20261212_204344_32300_00.bin`）回放：`bad: {}`；观察值见 `f1bridge/docs/对方解包字段对照_TAsteroid_2026-12-26.md` §六。**口径更正**：覆盖率是 **273/282 (97%) 静态字段识别率**（原文引用的 274/288 为旧数），不等于真实解析正确率；单份练习类录包未覆盖正赛取值（`myTeam=True`、故障=True、`formula` 非 0、更多 `resultStatus`） | `tests/test_duck.py` 10 组 58/58、`test_ported_fields` 26/26、`selftest`、`lint`（无新增）、`codemap --check` |
+
+**未做 / 留待实机**：真实 F1 25 游戏运行时确认 `F1_25.exe` / `F1_25_DX12.exe` 被 `duck.list_sessions()` 识别（需游戏开着）；duck 期间切输出设备、以及覆盖正赛取值的真 raw 回放。
