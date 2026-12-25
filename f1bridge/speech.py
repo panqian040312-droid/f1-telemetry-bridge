@@ -100,11 +100,17 @@ def cut():
 
 
 def play_wav(path):
-    """用系统 API 直接播 WAV：不起进程、不占内存、可以被 cut() 打断。"""
+    """用系统 API 直接播 WAV：不起进程、不占内存、可以被 cut() 打断。
+
+    播之前把游戏那一路压到 4 成（duck.game_ducked），播完 / 被掐断 / 抛错都恢复。
+    只在真出声这一刻压，合成等待、缓存未命中那些时间不压 —— 不然游戏白小声几秒。
+    """
     import winsound
+    import duck
     _native[0] = True
     try:
-        winsound.PlaySound(path, winsound.SND_FILENAME)   # 同步，播完才返回
+        with duck.game_ducked():
+            winsound.PlaySound(path, winsound.SND_FILENAME)   # 同步，播完才返回
     finally:
         _native[0] = False
 
@@ -273,6 +279,12 @@ def watch(poll=0.12):
     if _watching:
         return
     _watching = True
+    try:
+        # 上次进程被硬杀在"说话中"会把游戏留在压低状态，启动先还回去
+        import duck
+        duck.recover()
+    except Exception:
+        pass
     try:
         _last_flag_mtime[0] = os.path.getmtime(CUT_FLAG)
     except OSError:

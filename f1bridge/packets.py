@@ -122,11 +122,15 @@ SESSION_TYPE = {
 # 以上编号以官方规格 PDF 的 Session types 表为准（10~14 是冲刺排位系列，15 才是正赛）
 WEATHER = {0: "晴", 1: "少云", 2: "阴", 3: "小雨", 4: "大雨", 5: "暴雨"}
 SAFETY_CAR = {0: "无", 1: "安全车", 2: "虚拟安全车", 3: "暖胎圈"}
+# 天气预报表里温度变化方向（int8：0=升、1=降、2=不变）。来自 2026-12-26 对照
+# TAsteroid/F1-25-telemetry-record 的 temp_change_name()（MIT）。
+TEMP_CHANGE = {0: "升", 1: "降", 2: "不变"}
 PIT_STATUS = {0: "在赛道", 1: "进站中", 2: "维修区"}
 TEAMS = {
     0: "梅赛德斯", 1: "法拉利", 2: "红牛", 3: "威廉姆斯", 4: "阿斯顿·马丁",
     5: "阿尔派", 6: "RB", 7: "哈斯", 8: "迈凯伦", 9: "索伯",
     41: "F1 通用", 104: "自定义车队", 129: "Konnersport",
+    255: "无",          # 2025 的 teamId=255 表示没有车队（2026 布局用 65535）
 }
 DRIVER_STATUS = {0: "车库", 1: "飞驰圈", 2: "回场圈", 3: "出场圈", 4: "在赛道上"}
 FUEL_MIX = {0: "省油", 1: "标准", 2: "浓", 3: "最浓"}
@@ -193,6 +197,28 @@ def parse_header(data):
     }
 
 
+def _parse_forecast(data):
+    """天气预报（64 条，每条给"多少分钟后的天气 + 降雨概率"）。"""
+    fc = []
+    for i in range(FORECAST_MAX):
+        off = FORECAST_OFFSET + i * FORECAST_SAMPLE.size
+        if off + FORECAST_SAMPLE.size > len(data):
+            break
+        st_, toff, we, tt, ttc, at, atc, rp = FORECAST_SAMPLE.unpack_from(data, off)
+        if toff == 0 and we == 0 and rp == 0 and i > 0:
+            break                       # 空槽
+        fc.append({"inMin": toff, "weather": _enum(WEATHER, we), "weatherId": we,
+                   "rainPercent": rp, "trackTempC": tt, "airTempC": at,
+                   # 2026-12-26 对照 TAsteroid 补：温度升降方向（ttc/atc 原本解了但扔了）
+                   "trackTempChange": _enum(TEMP_CHANGE, ttc),
+                   "trackTempChangeId": ttc,
+                   "airTempChange": _enum(TEMP_CHANGE, atc),
+                   "airTempChangeId": atc,
+                   "sessionTypeId": st_,
+                   "sessionType": _enum(SESSION_TYPE, st_)})
+    return fc
+
+
 def parse_session(data):
     if len(data) < HEADER.size + SESSION_HEAD.size:
         return None
@@ -233,6 +259,8 @@ def parse_session(data):
         "sessionType": _enum(SESSION_TYPE, stype),
         "sessionTypeId": stype,
         "trackId": track_id,
+        # 2026-12-26 对照 TAsteroid 补：m_formula 一直解出来了却没往外给
+        "formula": formula,
         "sessionTimeLeftSec": time_left,
         "sessionDurationSec": duration,
         "pitSpeedLimitKph": pit_limit,
@@ -246,19 +274,9 @@ def parse_session(data):
         "yellowZones": [z["idx"] for z in zones if z["flag"] == 3],
     }
 
-    # 天气预报（64 条，每条给"多少分钟后的天气 + 降雨概率"）
+    # 天气预报（64 条）
     if len(data) >= FORECAST_OFFSET + FORECAST_SAMPLE.size:
-        fc = []
-        for i in range(FORECAST_MAX):
-            off = FORECAST_OFFSET + i * FORECAST_SAMPLE.size
-            if off + FORECAST_SAMPLE.size > len(data):
-                break
-            st_, toff, we, tt, ttc, at, atc, rp = FORECAST_SAMPLE.unpack_from(data, off)
-            if toff == 0 and we == 0 and rp == 0 and i > 0:
-                break                       # 空槽
-            fc.append({"inMin": toff, "weather": _enum(WEATHER, we), "weatherId": we,
-                       "rainPercent": rp, "trackTempC": tt, "airTempC": at})
-        out["weatherForecast"] = fc
+        out["weatherForecast"] = _parse_forecast(data)
     # 尾部的规则/辅助设置（进站窗口、比赛长度、倒带限制、车损等级…）
     # 天气预报之后、三个 link id 之前：m_forecastAccuracy + m_aiDifficulty
     if len(data) > SESSION_TAIL_OFFSET - 12:
@@ -426,22 +444,32 @@ def parse_car_damage(data, player_idx):
     if base + CAR_DAMAGE.size > len(data):
         return None
     v = CAR_DAMAGE.unpack_from(data, base)
-    names = [
-        "frontLeftWingDamage", "frontRightWingDamage", "rearWingDamage",
-        "floorDamage", "diffuserDamage", "sidepodDamage",
-        "drsFault", "ersFault", "gearBoxDamage", "engineDamage",
-        "engineMguhWear", "engineEsWear", "engineCeWear", "engineIceWear",
-        "engineMgukWear", "engineTcWear", "engineBlown", "engineSeized",
-    ]
-    out = {
+    # 2026-12-26：四个故障/爆缸标志改成明确的 bool（coach.fault_call 本来就是按真假读），
+    # 并把键显式写出来 —— 以前用名字列表循环填，udpcover 的 AST 扫不到，误报成"还没解"。
+    return {
         "tyresWearPercent": [round(x, 2) for x in v[0:4]],
         "tyresDamagePercent": list(v[4:8]),
         "brakesDamagePercent": list(v[8:12]),
         "tyreBlistersPercent": list(v[12:16]),
+        "frontLeftWingDamage": v[16],
+        "frontRightWingDamage": v[17],
+        "rearWingDamage": v[18],
+        "floorDamage": v[19],
+        "diffuserDamage": v[20],
+        "sidepodDamage": v[21],
+        "drsFault": bool(v[22]),
+        "ersFault": bool(v[23]),
+        "gearBoxDamage": v[24],
+        "engineDamage": v[25],
+        "engineMguhWear": v[26],
+        "engineEsWear": v[27],
+        "engineCeWear": v[28],
+        "engineIceWear": v[29],
+        "engineMgukWear": v[30],
+        "engineTcWear": v[31],
+        "engineBlown": bool(v[32]),
+        "engineSeized": bool(v[33]),
     }
-    for i, n in enumerate(names):
-        out[n] = v[16 + i]
-    return out
 
 
 def parse_event(data, player_idx=0):
@@ -599,7 +627,10 @@ def parse_grid_lap(data):
                     "gapAheadMs": sector_to_ms(v[6], v[7]),
                     # 到领跑者的差距。有了全场的它，才能反推出"后车离我多远"
                     # —— 后车就是 leaderMs 比我大、且差值最小的那台。
-                    "leaderMs": sector_to_ms(v[8], v[9])})
+                    "leaderMs": sector_to_ms(v[8], v[9]),
+                    # 2026-12-26 对照 TAsteroid 补：完赛/退赛状态（他们用 >1 筛有效车）。
+                    # 原始 id；文字要显示再查 RESULT_STATUS。
+                    "resultStatus": v[26]})
     return out
 
 
@@ -758,9 +789,14 @@ def parse_car_setups(data):
             "ballast": v[21], "fuelLoadKg": round(v[22], 1),
         })
     end = off + GRID_MAX * CAR_SETUP.size
-    return {"offsetGuessed": off - HEADER.size,
-            "trailing": data[end:].hex() if len(data) > end else "",
-            "cars": cars}
+    out = {"offsetGuessed": off - HEADER.size,
+           "trailing": data[end:].hex() if len(data) > end else "",
+           "cars": cars}
+    # 2026-12-26 对照 TAsteroid 补：22×50 字节之后紧跟的 4 字节是 nextFrontWingValue
+    # （float32，下一次进站的前翼调整量）。只有按标准偏移 29 解出来时才算数。
+    if off == HEADER.size and len(data) >= end + 4:
+        out["nextFrontWingValue"] = round(struct.unpack_from("<f", data, end)[0], 2)
+    return out
 
 
 def parse_final_classification(data):
@@ -919,10 +955,15 @@ def parse_participants(data):
         out.append({
             "carIdx": i,
             "name": name,
+            # 2026-12-26 对照 TAsteroid 补：aiControlled（保留旧键 ai）、networkId、myTeam。
+            # myTeam 只有玩家那台是 1，靠它能在 22 台里直接认出自己，不用等 playerCarIndex。
             "ai": bool(v[0]),
+            "aiControlled": bool(v[0]),
             "driverId": v[1],
+            "networkId": v[2],
             "teamId": v[3],
             "team": TEAMS.get(v[3], "车队%d" % v[3]),
+            "myTeam": bool(v[4]),
             "raceNumber": v[5],
             "nationality": v[6],
             # 玩家的遥测公开设置：0=受限、1=公开。

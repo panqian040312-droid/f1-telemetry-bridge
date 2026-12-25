@@ -7,28 +7,25 @@
 | 包 | ID | 规格字段 | 已解 | 覆盖率 | 没人用的已解字段 |
 |---|---|---|---|---|---|
 | Motion | 0 | 18 | 18 | 100% | gLongitudinal、gVertical、pitch、roll |
-| Session | 1 | 78 | 70 | 90% | sessionTimeLeftSec、airTempC、pitReleaseAssist、numSafetyCarPeriods、dynamicRacingLine、lowFuelMode、ruleSet、pitSpeedLimitKph、equalCarPerformance、raceStarts |
-| Lap Data | 2 | 32 | 32 | 100% | totalWarnings、speedTrapFastestKph |
+| Session | 1 | 78 | 73 | 94% | sessionLengthId、timeOfDayMin、trackTempChangeId、formula、pitReleaseAssist、steeringAssist、dynamicRacingLineType、ruleSet、pitSpeedLimitKph、numMarshalZones、equalCarPerformance、tyreTemperatureMode、raceStarts |
+| Lap Data | 2 | 32 | 32 | 100% | totalDistanceM、gridPosition、cornerCuttingWarnings、speedTrapFastestKph |
 | Event | 3 | 1 | 1 | 100% | - |
-| Participants | 4 | 11 | 8 | 73% | driverId、raceNumber、nationality、telemetryPublic |
-| Car Setups | 5 | 23 | 23 | 100% | frontSuspension、rearCamber、diffOffThrottle、engineBraking、ballast |
-| Car Telemetry | 6 | 14 | 12 | 86% | clutch、engineTempC |
-| Car Status | 7 | 25 | 24 | 96% | tractionControl、antiLockBrakes、frontBrakeBias、pitLimiterOn、idleRpm、maxGears、drsActivationDistanceM |
-| Final Classification | 8 | 13 | 13 | 100% | gridPosition、numCars、numTyreStints |
-| Car Damage | 10 | 22 | 18 | 82% | brakesDamagePercent |
-| Session History | 11 | 13 | 8 | 62% | bestSector3LapNum |
+| Participants | 4 | 11 | 10 | 91% | aiControlled、driverId、networkId、teamId、numActive、nationality、telemetryPublic |
+| Car Setups | 5 | 23 | 23 | 100% | frontToe、rearAntiRollBar、diffOffThrottle、engineBraking、ballast |
+| Car Telemetry | 6 | 14 | 12 | 86% | clutch、engineTempC、tyresPressurePsi |
+| Car Status | 7 | 25 | 24 | 96% | tractionControl、antiLockBrakes、frontBrakeBias、pitLimiterOn、maxRpm、drsAllowed、enginePowerIceW |
+| Final Classification | 8 | 13 | 13 | 100% | gridPosition、numTyreStints |
+| Car Damage | 10 | 22 | 22 | 100% | engineMguhWear |
+| Session History | 11 | 13 | 8 | 62% | - |
 | Tyre Sets | 12 | 8 | 8 | 100% | recommendedSessionId |
-| Motion Ex | 13 | 28 | 28 | 100% | angularVelocity、angularAcceleration、frontAeroHeightM、chassisPitch |
+| Motion Ex | 13 | 28 | 28 | 100% | suspensionVelocity、localVelocityMs、angularAcceleration、wheelCamber、rearAeroHeightM、frontRollAngle、chassisYaw |
 | Lap Positions | 15 | 2 | 2 | 100% | - |
 
 ## 每个包还没解的字段
 
 ### 0 · Motion —— 全部解出
-### 1 · Session —— 还有 8 个
-- `m_formula`
+### 1 · Session —— 还有 5 个
 - `m_sliProNativeSupport`
-- `m_forecastAccuracy`
-- `m_aiDifficulty`  —— AI Difficulty
 - `m_collisions`  —— 0 = Off,
 - `m_mpOffForGriefing`  —— 0 = Disabled, 1 = Enabled
 - `m_cornerCuttingStringency`  —— 0 = Regular, 1 = Strict
@@ -36,9 +33,7 @@
 
 ### 2 · Lap Data —— 全部解出
 ### 3 · Event —— 全部解出
-### 4 · Participants —— 还有 3 个
-- `m_aiControlled`
-- `m_networkId`
+### 4 · Participants —— 还有 1 个
 - `m_showOnlineNames`  —— The player's show online names setting, 0 = off, 1 = on
 
 ### 5 · Car Setups —— 全部解出
@@ -50,12 +45,7 @@
 - `m_networkPaused`  —— Whether the car is paused in a network game
 
 ### 8 · Final Classification —— 全部解出
-### 10 · Car Damage —— 还有 4 个
-- `m_drsFault`  —— Indicator for DRS fault, 0 = OK, 1 = fault
-- `m_ersFault`  —— Indicator for
-- `m_engineBlown`
-- `m_engineSeized`  —— Engine
-
+### 10 · Car Damage —— 全部解出
 ### 11 · Session History —— 还有 5 个
 - `m_position`  —— Finishing position
 - `m_gridPosition`  —— Grid position of the car

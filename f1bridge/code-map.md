@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-16 01:23　文件 83 个　函数 771 个
+生成时间：2026-12-26 00:49　文件 84 个　函数 796 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -33,6 +33,7 @@
 | `desktop_icon.py` | 149 | 在桌面生成一个带 F1 图标的「F1控制台」快捷方式。 | — | — |
 | `drive.py` | 357 | 逐帧跑法分析：锁死、跑出赛道、逐圈速度对比 | — | — |
 | `driving.py` | 82 | 一圈的驾驶操作账本：用来回答"这圈为什么慢"。 | — | bridge.py |
+| `duck.py` | 469 | 播报时压低游戏音量 —— 只动 Windows「音量合成器」里游戏那一路的滑块。 | — | speech.py |
 | `ers.py` | 402 | ERS 口径与能量账的**唯一实现**。所有工具都从这里取数，不要再各自 unpack 包 7。 | packets, rawread | verify_ers.py |
 | `ers_advice.py` | 216 | ERS 该在哪段用、哪段留 —— 按赛道位置给结论，不是报余量。 | packets | — |
 | `ers_map.py` | 150 | 把拉斯维加斯一圈的遥测轨迹画成赛道图，标出 ERS 该放/该收的区段。 | — | — |
@@ -53,7 +54,7 @@
 | `manualtyre.py` | 144 | 对手轮胎手动录入（你能看到，就由你报，我们记）。 | — | listen.py, rivals.py |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
-| `packets.py` | 1089 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, ers_plan.py, lapdata.py, racestrategy.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py, trackmap.py |
+| `packets.py` | 1130 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, ers_plan.py, lapdata.py, racestrategy.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py, trackmap.py |
 | `panel.py` | 871 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
 | `pitentry.py` | 201 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
 | `practice.py` | 717 | 练习赛三组长距离 → 比赛策略 | atomicio | — |
@@ -77,7 +78,7 @@
 | `session_view.py` | 946 | session_view —— 场次复盘：把 bridge.py 录的逐帧遥测做成能回放、能看走线的一页。 | — | — |
 | `set-port.py` | 250 | 改 F1 25 的 UDP 遥测端口（直接改游戏的配置文件，不用在游戏里一格格按） | — | — |
 | `setup-hooks.py` | 76 | 把 tools/pre-commit 装进 .git/hooks/pre-commit。 | — | — |
-| `speech.py` | 300 | 喇叭的唯一出口：所有 TTS 都从这里走，所以能被"掐断"。 | tts_edge | bridge.py, radio.py, voice.py |
+| `speech.py` | 312 | 喇叭的唯一出口：所有 TTS 都从这里走，所以能被"掐断"。 | duck, tts_edge | bridge.py, radio.py, voice.py |
 | `stint_fit.py` | 888 | 轮胎退化拟合 v2（P1，赛后历史分析）。 | garage, lapdata, tyre_labels | race_report.py |
 | `sup.py` | 611 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | — | healthcheck.py, panel.py |
 | `telemetry_view.py` | 241 | telemetry_view —— 生成「单圈逐帧分析」网页（仿 Racenet Detailed Analysis）。 | — | — |
@@ -88,7 +89,7 @@
 | `ttslock.py` | 69 | 同一个喇叭，两套程序都想说话——得排队。 | — | bridge.py, voice.py |
 | `tyre_labels.py` | 215 | 轮胎配方与颜色的标签层（纯函数，无 IO、无第三方依赖）。 | — | garage.py, lapctx.py, lapdata.py, racestrategy.py, stint_fit.py, tyre_model.py |
 | `tyre_model.py` | 631 | 轮胎模型读取接口 —— 全项目唯一的「标定参数」入口。 | tyre_labels | racestrategy.py, rivals.py |
-| `udpcover.py` | 229 | UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。 | — | — |
+| `udpcover.py` | 241 | UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。 | — | — |
 | `verify_ers.py` | 14 | 兼容入口。**口径与实现全部收在 `ers.py`**，这里只做转发，不再重复解析。 | ers | — |
 | `voice.py` | 1035 | F1 25 语音助手 —— 比赛中说一句，它念出回答 | atomicio, coach, healthcheck, speech, ttslock | listen.py |
 | `wheel.py` | 236 | 直接读方向盘/手柄上的物理按键，不需要 JoyToKey 之类的映射软件。 | — | healthcheck.py, listen.py |
@@ -189,6 +190,7 @@
 | `索引.md` | `codemap.py` |
 | `脚本索引.md` | `codemap.py` |
 | `F1控制台.cmd` | `desktop_icon.py` |
+| `duck.json` | `duck.py` |
 | `ers_%d.json` | `ers_plan.py` |
 | `track_%d.json` | `ers_plan.py` |
 | `garage.db` | `garage.py` |
@@ -309,6 +311,7 @@
 - `packets.py` · `SESSION_TYPE`（0 项）：
 - `packets.py` · `WEATHER`（0 项）：
 - `packets.py` · `SAFETY_CAR`（0 项）：
+- `packets.py` · `TEMP_CHANGE`（0 项）：
 - `packets.py` · `PIT_STATUS`（0 项）：
 - `packets.py` · `TEAMS`（0 项）：
 - `packets.py` · `DRIVER_STATUS`（0 项）：
@@ -564,6 +567,16 @@
 - `report()` L183
 - `main()` L313
 
+### `duck.py`
+
+- `target_procs()` L54 — 要压的进程 exe 名集合（小写）。raw 给了就用 raw，否则读 F1_DUCK_PROCS。
+- `duck_ratio()` L61 — 压到原音量的几成。非法值退回默认 —— 这里绝不抛错拦住播报。
+- `enabled()` L72
+- `duck()` L343 — 压低目标进程的会话音量并记住原值。返回压了几路（0 = 没找到游戏或没开）。
+- `restore()` L368 — 恢复 duck() 压下去的音量。重入计数归零才真恢复。
+- `recover()` L387 — 把上次进程被硬杀（taskkill /F 等）没恢复的音量还给游戏。启动时或下次说话前调。
+- `list_sessions()` L425 — 诊断用：[(实例 id, exe, pid, 音量)]。
+
 ### `ers.py`
 
 - `snapshot_from_raw()` L76 — 从一条完整的包 7 负载里取 ERS 快照。返回 (字段元组) 或 None。
@@ -728,29 +741,29 @@
 
 ### `packets.py`
 
-- `ms_to_time()` L162 — 毫秒 -> 可读圈速；0 或无效返回 None
-- `sector_to_ms()` L171
-- `parse_header()` L179
-- `parse_session()` L196
-- `parse_lap_data()` L312
-- `parse_car_telemetry()` L353
-- `parse_car_status()` L376
-- `parse_car_damage()` L424
-- `parse_event()` L447 — 事件包（id=3）：只看两种。
-- `parse_session_history()` L525
-- `parse_grid_lap()` L581 — 22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。
-- `parse_grid_telemetry()` L606 — 22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。
-- `parse_grid_status()` L631 — 22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。
-- `parse_grid_damage()` L646 — 22 台车的磨损（四轮取最差）。
-- `parse_car_setups()` L714 — 调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。
-- `parse_final_classification()` L766 — 成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。
-- `parse_tyre_sets()` L796 — TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。
-- `parse_motion()` L857 — Motion（包 0）：玩家车的横向/纵向 g 值与姿态。
-- `parse_grid_motion()` L880 — 22 台车的世界坐标 —— 判"并排、贴身、谁把谁挤出线"只能靠它。
-- `parse_participants()` L903 — Participants（包 4）：22 台车是谁。
-- `parse_lap_positions()` L937 — LapPositions（包 15）：每一圈、每一台车的名次。
-- `parse_motion_ex()` L961 — Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。
-- `parse_packet()` L1000 — 解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。
+- `ms_to_time()` L166 — 毫秒 -> 可读圈速；0 或无效返回 None
+- `sector_to_ms()` L175
+- `parse_header()` L183
+- `parse_session()` L222
+- `parse_lap_data()` L330
+- `parse_car_telemetry()` L371
+- `parse_car_status()` L394
+- `parse_car_damage()` L442
+- `parse_event()` L475 — 事件包（id=3）：只看两种。
+- `parse_session_history()` L553
+- `parse_grid_lap()` L609 — 22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。
+- `parse_grid_telemetry()` L637 — 22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。
+- `parse_grid_status()` L662 — 22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。
+- `parse_grid_damage()` L677 — 22 台车的磨损（四轮取最差）。
+- `parse_car_setups()` L745 — 调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。
+- `parse_final_classification()` L802 — 成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。
+- `parse_tyre_sets()` L832 — TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。
+- `parse_motion()` L893 — Motion（包 0）：玩家车的横向/纵向 g 值与姿态。
+- `parse_grid_motion()` L916 — 22 台车的世界坐标 —— 判"并排、贴身、谁把谁挤出线"只能靠它。
+- `parse_participants()` L939 — Participants（包 4）：22 台车是谁。
+- `parse_lap_positions()` L978 — LapPositions（包 15）：每一圈、每一台车的名次。
+- `parse_motion_ex()` L1002 — Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。
+- `parse_packet()` L1041 — 解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。
 
 ### `panel.py`
 
@@ -973,12 +986,12 @@
 - `speak()` L57 — 跑一次系统语音，跑完返回 (returncode, stdout, stderr)。可以被 cut() 打断。
 - `cut()` L81 — 掐掉当前这句（本进程内）。返回是否真的掐了。
 - `play_wav()` L102 — 用系统 API 直接播 WAV：不起进程、不占内存、可以被 cut() 打断。
-- `sapi_say()` L176 — 系统语音退路：先落 WAV，把响度提上来，再播（顺便可被 cut() 掐断）。
-- `say_text()` L204 — 念一句话。返回跟 speak() 一样的 (returncode, out, err)。
-- `prewarm()` L238 — 启动时预热一次神经语音。
-- `request_cut()` L255 — 跨进程打断：本进程立刻停，同时写信号让对面也停。
-- `watch()` L266 — 起后台线程盯 cut.flag。
-- `clear_flag()` L295 — 程序启动时清掉上次残留的信号，免得第一句话被误掐。
+- `sapi_say()` L182 — 系统语音退路：先落 WAV，把响度提上来，再播（顺便可被 cut() 掐断）。
+- `say_text()` L210 — 念一句话。返回跟 speak() 一样的 (returncode, out, err)。
+- `prewarm()` L244 — 启动时预热一次神经语音。
+- `request_cut()` L261 — 跨进程打断：本进程立刻停，同时写信号让对面也停。
+- `watch()` L272 — 起后台线程盯 cut.flag。
+- `clear_flag()` L307 — 程序启动时清掉上次残留的信号，免得第一句话被误掐。
 
 ### `stint_fit.py`
 
@@ -1087,10 +1100,10 @@
 - `words()` L76 — 把 m_tyresSurfaceTemperature / tyresSurfaceTempC 都拆成词根集合。
 - `load_spec()` L89 — {struct 名: [(字段名, 注释)]}。名字可能是折行的残片，但字段一定完整。
 - `pick_struct()` L105 — 按独有字段认出是哪个 struct。
-- `code_keys()` L118 — packets.py 每个 parse 函数会吐出来的 key（扫所有 dict 字面量）。
-- `users()` L134 — 这个 key 除了 packets.py，还被哪些文件用过。
-- `render()` L146
-- `main()` L176
+- `code_keys()` L118 — packets.py 每个 parse 函数会吐出来的 key。
+- `users()` L146 — 这个 key 除了 packets.py，还被哪些文件用过。
+- `render()` L158
+- `main()` L188
 
 ### `voice.py`
 

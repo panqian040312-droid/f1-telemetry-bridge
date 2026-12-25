@@ -494,6 +494,39 @@
   "files": [],
   "lines": 82
  },
+ "duck.py": {
+  "funcs": [
+   "_apply_duck",
+   "_apply_restore",
+   "_clear_state",
+   "_enter_com",
+   "_exe_name",
+   "_for_sessions",
+   "_guid",
+   "_parse_procs",
+   "_ramp",
+   "_read_state",
+   "_recover_locked",
+   "_release",
+   "_selftest",
+   "_sessions_of_device",
+   "_vcall",
+   "_visit_session",
+   "_write_state",
+   "duck",
+   "duck_ratio",
+   "enabled",
+   "list_sessions",
+   "recover",
+   "restore",
+   "target_procs"
+  ],
+  "routes": [],
+  "files": [
+   "duck.json"
+  ],
+  "lines": 469
+ },
  "ers.py": {
   "funcs": [
    "main",
@@ -812,6 +845,7 @@
  "packets.py": {
   "funcs": [
    "_enum",
+   "_parse_forecast",
    "_setup_plausible",
    "ms_to_time",
    "parse_car_damage",
@@ -839,7 +873,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 1089
+  "lines": 1130
  },
  "panel.py": {
   "funcs": [
@@ -1278,7 +1312,7 @@
    "sapi_%d.wav",
    "spoken.txt"
   ],
-  "lines": 300
+  "lines": 312
  },
  "stint_fit.py": {
   "funcs": [
@@ -1514,7 +1548,7 @@
    "udp-coverage.md",
    "规格纯文本-可搜索.txt"
   ],
-  "lines": 229
+  "lines": 241
  },
  "verify_ers.py": {
   "funcs": [],

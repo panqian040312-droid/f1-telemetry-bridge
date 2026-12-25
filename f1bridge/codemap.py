@@ -43,7 +43,7 @@ CHANGELOG = "变更记录.md"
 CATEGORIES: list[tuple[str, list[str]]] = [
     ("一、常驻进程（比赛时在跑）", [
         "bridge.py", "listen.py", "voice.py", "sup.py", "panel.py", "tray.py",
-        "healthcheck.py", "speech.py", "radio.py", "tts_edge.py", "ttslock.py",
+        "healthcheck.py", "speech.py", "duck.py", "radio.py", "tts_edge.py", "ttslock.py",
         "mode.py", "wheel.py", "ai_direct.py", "asr_cloud.py",
     ]),
     ("二、解析与领域（被常驻进程 import）", [

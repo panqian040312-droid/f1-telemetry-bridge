@@ -116,7 +116,12 @@ def pick_struct(structs, feats):
 
 
 def code_keys(tree):
-    """packets.py 每个 parse 函数会吐出来的 key（扫所有 dict 字面量）。"""
+    """packets.py 每个 parse 函数会吐出来的 key。
+
+    两种写法都要算（2026-12-26 修）：dict 字面量 `{"a": 1}`，以及
+    下标赋值 `out["a"] = 1` —— 以前只扫前者，`out["forecastAccuracy"]`、
+    循环填出来的车损键都被误报成"还没解"。
+    """
     out = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef):
@@ -126,6 +131,13 @@ def code_keys(tree):
                     for k in n.keys:
                         if isinstance(k, ast.Constant) and isinstance(k.value, str):
                             keys.add(k.value)
+                elif isinstance(n, (ast.Assign, ast.AnnAssign)):
+                    targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+                    for t in targets:
+                        if (isinstance(t, ast.Subscript)
+                                and isinstance(t.slice, ast.Constant)
+                                and isinstance(t.slice.value, str)):
+                            keys.add(t.slice.value)
             if keys:
                 out[node.name] = keys
     return out

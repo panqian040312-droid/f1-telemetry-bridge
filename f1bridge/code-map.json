@@ -2203,6 +2203,201 @@
   "udp": {},
   "has_main": false
  },
+ "duck.py": {
+  "doc": "播报时压低游戏音量 —— 只动 Windows「音量合成器」里游戏那一路的滑块。",
+  "lines": 469,
+  "funcs": [
+   {
+    "name": "_parse_procs",
+    "line": 50,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "target_procs",
+    "line": 54,
+    "args": 1,
+    "doc": "要压的进程 exe 名集合（小写）。raw 给了就用 raw，否则读 F1_DUCK_PROCS。",
+    "private": false
+   },
+   {
+    "name": "duck_ratio",
+    "line": 61,
+    "args": 1,
+    "doc": "压到原音量的几成。非法值退回默认 —— 这里绝不抛错拦住播报。",
+    "private": false
+   },
+   {
+    "name": "enabled",
+    "line": 72,
+    "args": 0,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "_guid",
+    "line": 93,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_enter_com",
+    "line": 125,
+    "args": 0,
+    "doc": "当前线程 CoInitializeEx 一次（STA，和常规音频会话用法一致）。有别的模式也凑合用。",
+    "private": true
+   },
+   {
+    "name": "_vcall",
+    "line": 136,
+    "args": 4,
+    "doc": "调 COM 接口第 slot 个虚表槽。ptr 是接口指针整数值。",
+    "private": true
+   },
+   {
+    "name": "_release",
+    "line": 144,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_exe_name",
+    "line": 152,
+    "args": 1,
+    "doc": "PID → exe 小写文件名（如 f1_25.exe）。拿不到（系统会话 pid=0、权限）返回空串。",
+    "private": true
+   },
+   {
+    "name": "_visit_session",
+    "line": 169,
+    "args": 2,
+    "doc": "看一个音频会话：拿实例 id / PID / 音量，回调 fn(inst, exe, pid, level, set_level)。",
+    "private": true
+   },
+   {
+    "name": "_sessions_of_device",
+    "line": 207,
+    "args": 2,
+    "doc": "一台输出设备上的全部会话。",
+    "private": true
+   },
+   {
+    "name": "_for_sessions",
+    "line": 237,
+    "args": 1,
+    "doc": "枚举所有在用输出设备（不只默认设备——游戏可能挂在切走前的那台上）的会话。",
+    "private": true
+   },
+   {
+    "name": "_ramp",
+    "line": 275,
+    "args": 5,
+    "doc": "渐变，不要一下子跳 —— 音量阶跃会被听成「卡了一下」。失败就算了。",
+    "private": true
+   },
+   {
+    "name": "_apply_duck",
+    "line": 286,
+    "args": 2,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_apply_restore",
+    "line": 300,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_write_state",
+    "line": 314,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_read_state",
+    "line": 325,
+    "args": 0,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_clear_state",
+    "line": 334,
+    "args": 0,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "duck",
+    "line": 343,
+    "args": 0,
+    "doc": "压低目标进程的会话音量并记住原值。返回压了几路（0 = 没找到游戏或没开）。",
+    "private": false
+   },
+   {
+    "name": "restore",
+    "line": 368,
+    "args": 0,
+    "doc": "恢复 duck() 压下去的音量。重入计数归零才真恢复。",
+    "private": false
+   },
+   {
+    "name": "recover",
+    "line": 387,
+    "args": 0,
+    "doc": "把上次进程被硬杀（taskkill /F 等）没恢复的音量还给游戏。启动时或下次说话前调。",
+    "private": false
+   },
+   {
+    "name": "_recover_locked",
+    "line": 395,
+    "args": 0,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "list_sessions",
+    "line": 425,
+    "args": 0,
+    "doc": "诊断用：[(实例 id, exe, pid, 音量)]。",
+    "private": false
+   },
+   {
+    "name": "_selftest",
+    "line": 441,
+    "args": 0,
+    "doc": "",
+    "private": true
+   }
+  ],
+  "classes": [
+   {
+    "name": "GUID",
+    "line": 88,
+    "methods": 0
+   },
+   {
+    "name": "game_ducked",
+    "line": 407,
+    "methods": 2
+   }
+  ],
+  "imports": [],
+  "routes": [],
+  "is_http": false,
+  "files": [
+   "duck.json"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
  "ers.py": {
   "doc": "ERS 口径与能量账的**唯一实现**。所有工具都从这里取数，不要再各自 unpack 包 7。",
   "lines": 402,
@@ -3543,179 +3738,186 @@
  },
  "packets.py": {
   "doc": "F1 25 UDP 包结构定义与解析",
-  "lines": 1089,
+  "lines": 1130,
   "funcs": [
    {
     "name": "_enum",
-    "line": 151,
+    "line": 155,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "ms_to_time",
-    "line": 162,
+    "line": 166,
     "args": 1,
     "doc": "毫秒 -> 可读圈速；0 或无效返回 None",
     "private": false
    },
    {
     "name": "sector_to_ms",
-    "line": 171,
+    "line": 175,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_header",
-    "line": 179,
+    "line": 183,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
+    "name": "_parse_forecast",
+    "line": 200,
+    "args": 1,
+    "doc": "天气预报（64 条，每条给\"多少分钟后的天气 + 降雨概率\"）。",
+    "private": true
+   },
+   {
     "name": "parse_session",
-    "line": 196,
+    "line": 222,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_lap_data",
-    "line": 312,
+    "line": 330,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_telemetry",
-    "line": 353,
+    "line": 371,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_status",
-    "line": 376,
+    "line": 394,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_damage",
-    "line": 424,
+    "line": 442,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_event",
-    "line": 447,
+    "line": 475,
     "args": 2,
     "doc": "事件包（id=3）：只看两种。",
     "private": false
    },
    {
     "name": "parse_session_history",
-    "line": 525,
+    "line": 553,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_grid_lap",
-    "line": 581,
+    "line": 609,
     "args": 1,
     "doc": "22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。",
     "private": false
    },
    {
     "name": "parse_grid_telemetry",
-    "line": 606,
+    "line": 637,
     "args": 1,
     "doc": "22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。",
     "private": false
    },
    {
     "name": "parse_grid_status",
-    "line": 631,
+    "line": 662,
     "args": 1,
     "doc": "22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。",
     "private": false
    },
    {
     "name": "parse_grid_damage",
-    "line": 646,
+    "line": 677,
     "args": 1,
     "doc": "22 台车的磨损（四轮取最差）。",
     "private": false
    },
    {
     "name": "_setup_plausible",
-    "line": 697,
+    "line": 728,
     "args": 1,
     "doc": "一条调校数据像不像真的。文档算出来是 1129 字节、实测 1133，",
     "private": true
    },
    {
     "name": "parse_car_setups",
-    "line": 714,
+    "line": 745,
     "args": 1,
     "doc": "调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。",
     "private": false
    },
    {
     "name": "parse_final_classification",
-    "line": 766,
+    "line": 802,
     "args": 1,
     "doc": "成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。",
     "private": false
    },
    {
     "name": "parse_tyre_sets",
-    "line": 796,
+    "line": 832,
     "args": 1,
     "doc": "TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。",
     "private": false
    },
    {
     "name": "parse_motion",
-    "line": 857,
+    "line": 893,
     "args": 2,
     "doc": "Motion（包 0）：玩家车的横向/纵向 g 值与姿态。",
     "private": false
    },
    {
     "name": "parse_grid_motion",
-    "line": 880,
+    "line": 916,
     "args": 1,
     "doc": "22 台车的世界坐标 —— 判\"并排、贴身、谁把谁挤出线\"只能靠它。",
     "private": false
    },
    {
     "name": "parse_participants",
-    "line": 903,
+    "line": 939,
     "args": 1,
     "doc": "Participants（包 4）：22 台车是谁。",
     "private": false
    },
    {
     "name": "parse_lap_positions",
-    "line": 937,
+    "line": 978,
     "args": 1,
     "doc": "LapPositions（包 15）：每一圈、每一台车的名次。",
     "private": false
    },
    {
     "name": "parse_motion_ex",
-    "line": 961,
+    "line": 1002,
     "args": 1,
     "doc": "Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。",
     "private": false
    },
    {
     "name": "parse_packet",
-    "line": 1000,
+    "line": 1041,
     "args": 1,
     "doc": "解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。",
     "private": false
@@ -3758,6 +3960,7 @@
    "SESSION_TYPE": {},
    "WEATHER": {},
    "SAFETY_CAR": {},
+   "TEMP_CHANGE": {},
    "PIT_STATUS": {},
    "TEAMS": {},
    "DRIVER_STATUS": {},
@@ -5708,7 +5911,7 @@
  },
  "speech.py": {
   "doc": "喇叭的唯一出口：所有 TTS 都从这里走，所以能被\"掐断\"。",
-  "lines": 300,
+  "lines": 312,
   "funcs": [
    {
     "name": "speak",
@@ -5733,56 +5936,56 @@
    },
    {
     "name": "_log_spoken",
-    "line": 129,
+    "line": 135,
     "args": 1,
     "doc": "说过的话留一份文本。",
     "private": true
    },
    {
     "name": "_synth_with_deadline",
-    "line": 156,
+    "line": 162,
     "args": 2,
     "doc": "合成一句，最多等 deadline 秒。超时不杀线程 —— 它合成完会进缓存，下次白捡。",
     "private": true
    },
    {
     "name": "sapi_say",
-    "line": 176,
+    "line": 182,
     "args": 2,
     "doc": "系统语音退路：先落 WAV，把响度提上来，再播（顺便可被 cut() 掐断）。",
     "private": false
    },
    {
     "name": "say_text",
-    "line": 204,
+    "line": 210,
     "args": 3,
     "doc": "念一句话。返回跟 speak() 一样的 (returncode, out, err)。",
     "private": false
    },
    {
     "name": "prewarm",
-    "line": 238,
+    "line": 244,
     "args": 0,
     "doc": "启动时预热一次神经语音。",
     "private": false
    },
    {
     "name": "request_cut",
-    "line": 255,
+    "line": 261,
     "args": 0,
     "doc": "跨进程打断：本进程立刻停，同时写信号让对面也停。",
     "private": false
    },
    {
     "name": "watch",
-    "line": 266,
+    "line": 272,
     "args": 1,
     "doc": "起后台线程盯 cut.flag。",
     "private": false
    },
    {
     "name": "clear_flag",
-    "line": 295,
+    "line": 307,
     "args": 0,
     "doc": "程序启动时清掉上次残留的信号，免得第一句话被误掐。",
     "private": false
@@ -5790,6 +5993,7 @@
   ],
   "classes": [],
   "imports": [
+   "duck",
    "tts_edge"
   ],
   "routes": [],
@@ -6887,7 +7091,7 @@
  },
  "udpcover.py": {
   "doc": "UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。",
-  "lines": 229,
+  "lines": 241,
   "funcs": [
    {
     "name": "words",
@@ -6914,26 +7118,26 @@
     "name": "code_keys",
     "line": 118,
     "args": 1,
-    "doc": "packets.py 每个 parse 函数会吐出来的 key（扫所有 dict 字面量）。",
+    "doc": "packets.py 每个 parse 函数会吐出来的 key。",
     "private": false
    },
    {
     "name": "users",
-    "line": 134,
+    "line": 146,
     "args": 2,
     "doc": "这个 key 除了 packets.py，还被哪些文件用过。",
     "private": false
    },
    {
     "name": "render",
-    "line": 146,
+    "line": 158,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 176,
+    "line": 188,
     "args": 0,
     "doc": "",
     "private": false
