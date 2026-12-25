@@ -24,6 +24,12 @@
     · 重入计数只在真压住之后才算数；没目标 / 关掉 / 失败时 _depth 保持 0。
 
 失败不拦播报：没声卡、COM 拒绝、权限不够 —— 一律当没压，照常说。
+留痕（查"为什么没还回去/卡在哪"）：
+    logs/warnings.log   异常事件（同一份告警流水，前缀 [音量]）：写盘失败没压、
+                        压/还中途失败（第几步、HRESULT/异常）、退回失败、还原失败
+                        （exe/pid/当前音量/原值）、扫描不全、记录文件损坏
+    logs/duck.log       全部动作明细（含正常压/还成功、遗留记录重试、会话已结束划掉）
+    写日志失败一律吞掉；日志目录可用 F1_DUCK_LOGDIR 覆盖（测试隔离用）
 可调环境变量：
     F1_DUCK=0|off        关掉整个功能（默认开）
     F1_DUCK_RATIO=0.40   压到原音量的几成（0~1，默认 0.40）
@@ -45,6 +51,9 @@ else:                                   # 非 Windows：整个模块退化成一
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNDIR = os.path.join(HERE, "run")
 STATE_FILE = os.path.join(RUNDIR, "duck.json")
+LOGDIR = os.path.join(HERE, "logs")
+DUCK_LOG = os.path.join(LOGDIR, "duck.log")
+WARN_LOG = os.path.join(LOGDIR, "warnings.log")
 DEFAULT_PROCS = "f1_25.exe,f1_25_dx12.exe"
 DEFAULT_RATIO = 0.40
 
@@ -79,6 +88,34 @@ def duck_ratio(raw=None):
 
 def enabled():
     return os.getenv("F1_DUCK", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+# ------------------------------------------------------------------ 留痕（写不出来也不能坏事）
+
+def _log_path(which):
+    """日志目录：默认 logs/，测试可用 F1_DUCK_LOGDIR 指到临时目录。"""
+    base = os.getenv("F1_DUCK_LOGDIR") or LOGDIR
+    return os.path.join(base, which)
+
+
+def _append_line(path, line):
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("%s\t%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), line))
+    except Exception:
+        pass                              # 日志写不出来绝不能拦住播报或恢复
+
+
+def _log_detail(msg):
+    """动作明细 → logs/duck.log（压/还成功、重试、记录划掉）。"""
+    _append_line(_log_path("duck.log"), msg)
+
+
+def _warn(msg):
+    """异常事件 → logs/duck.log + logs/warnings.log（和桥的告警流水放一起，前缀 [音量]）。"""
+    _append_line(_log_path("duck.log"), "WARN " + msg)
+    _append_line(_log_path("warnings.log"), "[音量] " + msg)
 
 
 # ------------------------------------------------------------------ COM 底层
@@ -313,17 +350,17 @@ def _for_sessions(fn):
 # ------------------------------------------------------------------ 音量操作
 
 def _ramp(set_level, start, end, steps=4, gap=0.02):
-    """音量渐变；每一步都查 HRESULT，任何一步失败立刻停并返回 False。"""
+    """音量渐变。返回 (是否成功, 失败说明)；任何一步返回非 0 / 抛异常立刻停。"""
     for i in range(1, steps + 1):
         try:
             hr = set_level(start + (end - start) * i / steps)
-        except Exception:
-            return False
+        except Exception as e:
+            return False, "第 %d/%d 步异常 %s: %s" % (i, steps, type(e).__name__, e)
         if hr != 0:
-            return False
+            return False, "第 %d/%d 步 SetMasterVolume 返回 HRESULT 0x%08X" % (i, steps, hr)
         if i < steps:
             time.sleep(gap)
-    return True
+    return True, ""
 
 
 def _set_once(set_level, value):
@@ -336,6 +373,7 @@ def _set_once(set_level, value):
 def _apply_duck(targets, r):
     """压低匹配会话。先落盘恢复记录再动音量；返回实际压住的会话 id 列表。"""
     hit = []
+    write_warned = [False]
 
     def visit(inst, exe, pid, level, set_level):
         if exe not in targets or level <= 0.005 or inst in _saved:
@@ -343,13 +381,21 @@ def _apply_duck(targets, r):
         pending = dict(_saved)
         pending[inst] = level
         if not _write_state(pending):
+            if not write_warned[0]:     # 一次扫描只报一遍，别每个会话刷一行
+                write_warned[0] = True
+                _warn("写恢复记录失败（%s）：本次不压，音量没动（%s pid=%d 原音量 %.3f）"
+                      % (STATE_FILE, exe, pid, level))
             return                      # 记不下恢复依据就不动音量（否则可能永久压低）
-        if _ramp(set_level, level, level * r):
+        ok, why = _ramp(set_level, level, level * r)
+        if ok:
             _saved[inst] = level
             hit.append(inst)
+            _log_detail("压低 %s pid=%d 音量 %.3f → %.3f（[%s]）" % (exe, pid, level, level * r, inst))
             return
-        # 压到一半失败：立刻退回原值；退不回就留下记录，等 restore/recover 重试
+        # 压到一半失败：立刻退回原值；退不回就留记录，等 restore/recover 重试
         if _set_once(set_level, level):
+            _warn("压低 %s pid=%d 中途失败（%s），已退回原音量 %.3f，本次不算压住（[%s]）"
+                  % (exe, pid, why, level, inst))
             if _saved:
                 _write_state(_saved)
             else:
@@ -357,11 +403,13 @@ def _apply_duck(targets, r):
         else:
             _saved[inst] = level
             hit.append(inst)
+            _warn("压低 %s pid=%d 中途失败（%s），退回原音量 %.3f 也失败 —— 已留记录，下次开口/启动重试（[%s]）"
+                  % (exe, pid, why, level, inst))
 
     try:
         _for_sessions(visit)
-    except Exception:
-        pass
+    except Exception as e:
+        _warn("压低时枚举音频会话异常 %s: %s" % (type(e).__name__, e))
     return hit
 
 
@@ -381,20 +429,30 @@ def _apply_restore(saved):
         orig = saved.get(inst)
         if orig is None or inst in done or inst in failed:
             return
-        if _ramp(set_level, level, orig):
+        ok, why = _ramp(set_level, level, orig)
+        if ok:
             done.add(inst)
+            _log_detail("恢复 %s pid=%d 音量 %.3f → %.3f（[%s]）" % (exe, pid, level, orig, inst))
         else:
             failed.add(inst)
+            _warn("恢复 %s pid=%d 失败（%s）：当前音量 %.3f，原值应为 %.3f —— 已保留记录，下次开口/启动重试（[%s]）"
+                  % (exe, pid, why, level, orig, inst))
 
     try:
         complete = _for_sessions(visit)
-    except Exception:
+    except Exception as e:
         complete = False
+        _warn("恢复时枚举音频会话异常 %s: %s" % (type(e).__name__, e))
     keep = set(failed)
+    unseen = [inst for inst in saved if inst not in done and inst not in failed]
     if not complete:
-        for inst in saved:
-            if inst not in done and inst not in failed:
-                keep.add(inst)          # 没扫全：没见到不等于会话结束了
+        for inst in unseen:
+            keep.add(inst)              # 没扫全：没见到不等于会话结束了
+        _warn("音频会话没扫全（COM 中途失败或无在用输出设备）：先保留 %d 条记录，下次开口/启动重试（未见到 %d 条，失败 %d 条）"
+              % (len(keep), len(unseen), len(failed)))
+    else:
+        for inst in unseen:
+            _log_detail("记录 %s 的音频会话已结束（扫描完整未再出现），划掉恢复记录" % inst)
     return done, keep
 
 
@@ -416,7 +474,11 @@ def _read_state():
         with open(STATE_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
         return {str(k): float(v) for k, v in data.items()} if isinstance(data, dict) else {}
-    except (OSError, ValueError, TypeError):
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, TypeError, AttributeError) as e:
+        _warn("恢复记录 %s 读不了（%s: %s），按空处理 —— 如果之前压低过，游戏音量可能停在低值，请手动调回"
+              % (STATE_FILE, type(e).__name__, e))
         return {}
 
 
@@ -440,6 +502,7 @@ def _retry_locked():
         _write_state(_saved)
     else:
         _clear_state()
+    _log_detail("遗留记录重试：还原 %d 路，仍留 %d 路待下次" % (len(done), len(_saved)))
     return len(done)
 
 

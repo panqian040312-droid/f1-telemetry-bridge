@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-26 01:06　文件 84 个　函数 797 个
+生成时间：2026-12-26 01:14　文件 84 个　函数 801 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -33,7 +33,7 @@
 | `desktop_icon.py` | 149 | 在桌面生成一个带 F1 图标的「F1控制台」快捷方式。 | — | — |
 | `drive.py` | 357 | 逐帧跑法分析：锁死、跑出赛道、逐圈速度对比 | — | — |
 | `driving.py` | 82 | 一圈的驾驶操作账本：用来回答"这圈为什么慢"。 | — | bridge.py |
-| `duck.py` | 578 | 播报时压低游戏音量 —— 只动 Windows「音量合成器」里游戏那一路的滑块。 | — | speech.py |
+| `duck.py` | 641 | 播报时压低游戏音量 —— 只动 Windows「音量合成器」里游戏那一路的滑块。 | — | speech.py |
 | `ers.py` | 402 | ERS 口径与能量账的**唯一实现**。所有工具都从这里取数，不要再各自 unpack 包 7。 | packets, rawread | verify_ers.py |
 | `ers_advice.py` | 216 | ERS 该在哪段用、哪段留 —— 按赛道位置给结论，不是报余量。 | packets | — |
 | `ers_map.py` | 150 | 把拉斯维加斯一圈的遥测轨迹画成赛道图，标出 ERS 该放/该收的区段。 | — | — |
@@ -191,6 +191,8 @@
 | `脚本索引.md` | `codemap.py` |
 | `F1控制台.cmd` | `desktop_icon.py` |
 | `duck.json` | `duck.py` |
+| `duck.log` | `duck.py` |
+| `warnings.log` | `duck.py` |
 | `ers_%d.json` | `ers_plan.py` |
 | `track_%d.json` | `ers_plan.py` |
 | `garage.db` | `garage.py` |
@@ -569,13 +571,13 @@
 
 ### `duck.py`
 
-- `target_procs()` L62 — 要压的进程 exe 名集合（小写）。raw 给了就用 raw，否则读 F1_DUCK_PROCS。
-- `duck_ratio()` L69 — 压到原音量的几成。非法值退回默认 —— 这里绝不抛错拦住播报。
-- `enabled()` L80
-- `duck()` L448 — 压低目标进程的会话音量。返回本次实际压住的会话数（0 = 没找到/关掉/写盘失败）。
-- `restore()` L478 — 恢复 duck() 压下去的音量。重入计数归零才真恢复；失败项保留记录等重试。
-- `recover()` L502 — 启动 / 下次开口前调：把上次进程被硬杀（或上轮失败）没还的音量还回去。返回还原路数。
-- `list_sessions()` L533 — 诊断用：[(实例 id, exe, pid, 音量)]（只列有进程名的会话）。
+- `target_procs()` L71 — 要压的进程 exe 名集合（小写）。raw 给了就用 raw，否则读 F1_DUCK_PROCS。
+- `duck_ratio()` L78 — 压到原音量的几成。非法值退回默认 —— 这里绝不抛错拦住播报。
+- `enabled()` L89
+- `duck()` L511 — 压低目标进程的会话音量。返回本次实际压住的会话数（0 = 没找到/关掉/写盘失败）。
+- `restore()` L541 — 恢复 duck() 压下去的音量。重入计数归零才真恢复；失败项保留记录等重试。
+- `recover()` L565 — 启动 / 下次开口前调：把上次进程被硬杀（或上轮失败）没还的音量还回去。返回还原路数。
+- `list_sessions()` L596 — 诊断用：[(实例 id, exe, pid, 音量)]（只列有进程名的会话）。
 
 ### `ers.py`
 

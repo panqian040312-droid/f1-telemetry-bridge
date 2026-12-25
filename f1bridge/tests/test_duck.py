@@ -18,6 +18,7 @@
   d08  审查 F1：会话消失（扫全且没再出现）记录作废；扫描不完整则保留
   d09  审查 F4：COM 初始化 HRESULT 判定（S_OK / S_FALSE / CHANGED_MODE / 失败）
   d10  审查 F5：_depth 只在真压住时 >0；关掉 / 无目标 / 嵌套语义
+  d11  留痕：压/还成功进 logs/duck.log；失败/扫描不全/坏状态文件进 logs/warnings.log（exe/pid/步骤/HRESULT/当前音量/原值）；日志写不出去不抛错
 """
 import math
 import os
@@ -108,7 +109,7 @@ def _isolate(scan=None, env=None):
     if scan is not None:
         duck._for_sessions = scan
     envs = {"F1_DUCK": "1", "F1_DUCK_PROCS": "f1_25.exe,f1_25_dx12.exe",
-            "F1_DUCK_RATIO": "0.5"}
+            "F1_DUCK_RATIO": "0.5", "F1_DUCK_LOGDIR": os.path.join(tmp, "logs")}
     if env:
         envs.update(env)
     back_env = _with_env(envs)
@@ -225,7 +226,8 @@ def d04_integration():
     child = subprocess.Popen([sys.executable, "-c", code])
     old = (duck.RUNDIR, duck.STATE_FILE)
     duck.RUNDIR, duck.STATE_FILE = tmp, os.path.join(tmp, "duck.json")
-    back = _with_env({"F1_DUCK_PROCS": "python.exe", "F1_DUCK_RATIO": "0.5", "F1_DUCK": "1"})
+    back = _with_env({"F1_DUCK_PROCS": "python.exe", "F1_DUCK_RATIO": "0.5", "F1_DUCK": "1",
+                      "F1_DUCK_LOGDIR": os.path.join(tmp, "logs")})
     duck._saved.clear()
     duck._depth = 0
     try:
@@ -464,9 +466,111 @@ def d10_depth_semantics():
         back()
 
 
+def _read_txt(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def d11_diagnostics_log():
+    print("\n[d11 留痕：失败/恢复写进 logs 能查到）]")
+    # ① 压低中途失败且退不回：warnings.log 要有 exe/pid/第几步/HRESULT
+    st = _sess(level=1.0, exe="f1_25.exe", fail="always")
+    back, _tmp = _isolate(FakeScan({"i1": st}))
+    try:
+        duck.duck()
+        w = _read_txt(os.path.join(os.environ["F1_DUCK_LOGDIR"], "warnings.log"))
+        check("压低失败 → warnings.log 有 [音量] 行",
+              "[音量]" in w, w[:200])
+        check("日志含 exe / pid / 失败步骤与 HRESULT",
+              "f1_25.exe" in w and "pid=1234" in w and "第 1/4 步" in w and "0x00000001" in w, w[:400])
+        check("异常同时进 duck.log（WARN）",
+              "WARN " in _read_txt(os.path.join(os.environ["F1_DUCK_LOGDIR"], "duck.log")))
+    finally:
+        back()
+
+    # ② 正常压住/恢复：duck.log 有明细，warnings.log 不写
+    st2 = _sess(level=1.0, exe="f1_25.exe")
+    back, _tmp = _isolate(FakeScan({"i2": st2}))
+    try:
+        duck.duck()
+        duck.restore()
+        d = _read_txt(os.path.join(os.environ["F1_DUCK_LOGDIR"], "duck.log"))
+        w = _read_txt(os.path.join(os.environ["F1_DUCK_LOGDIR"], "warnings.log"))
+        check("正常压/还进 duck.log 且不含 WARN",
+              "压低 f1_25.exe pid=1234 音量 1.000 → 0.500" in d
+              and "恢复 f1_25.exe pid=1234 音量 0.500 → 1.000" in d and "WARN" not in d, d)
+        check("正常流程不写 warnings.log", w == "", w)
+    finally:
+        back()
+
+    # ③ 还原失败：warnings.log 要有 当前音量 / 原值 / 原因 + 保留记录说明
+    st3 = _sess(level=0.5, exe="f1_25.exe", fail="always")
+    back, _tmp = _isolate(FakeScan({"i3": st3}))
+    try:
+        duck._saved["i3"] = 1.0
+        duck._depth = 1
+        duck._write_state({"i3": 1.0})
+        duck.restore()
+        w = _read_txt(os.path.join(os.environ["F1_DUCK_LOGDIR"], "warnings.log"))
+        check("还原失败 → warnings.log 有当前音量/原值/重试提示",
+              "恢复 f1_25.exe pid=1234 失败" in w and "当前音量 0.500" in w
+              and "原值应为 1.000" in w and "重试" in w and "HRESULT" in w, w)
+    finally:
+        back()
+
+    # ④ 扫描不完整：记一条"没扫全、先保留"
+    fake = FakeScan({}, complete=False)
+    back, _tmp = _isolate(fake)
+    try:
+        duck._saved["i4"] = 0.8
+        duck._depth = 1
+        duck._write_state({"i4": 0.8})
+        duck.restore()
+        w = _read_txt(os.path.join(os.environ["F1_DUCK_LOGDIR"], "warnings.log"))
+        check("扫描不完整 → 日志写明没扫全、保留几条",
+              "没扫全" in w and "先保留 1 条" in w, w)
+        # 完整且会话消失 → duck.log 记"已结束划掉"而非 warning
+        fake.complete = True
+        duck._saved["i5"] = 0.8
+        duck._depth = 1
+        duck._write_state({"i5": 0.8})
+        duck.restore()
+        d = _read_txt(os.path.join(os.environ["F1_DUCK_LOGDIR"], "duck.log"))
+        check("会话已结束划掉记在 duck.log", "会话已结束" in d and "i5" in d, d[-200:])
+    finally:
+        back()
+
+    # ⑤ 状态文件损坏：读不了要报（提醒手动调回），不能只当空
+    back, tmp = _isolate(FakeScan({}, complete=True))
+    try:
+        with open(duck.STATE_FILE, "w", encoding="utf-8") as f:
+            f.write("{bad")
+        check("坏状态文件仍返回空", duck._read_state() == {})
+        w = _read_txt(os.path.join(os.environ["F1_DUCK_LOGDIR"], "warnings.log"))
+        check("坏状态文件 → warnings.log 有提醒", "读不了" in w and "手动调回" in w, w)
+    finally:
+        back()
+
+    # ⑥ 日志目录不可写也不能抛错（不能因为日志拦住播报/恢复）
+    back, tmp = _isolate(FakeScan({}, complete=True))
+    try:
+        blocker = os.path.join(tmp, "notadir")
+        with open(blocker, "w", encoding="utf-8") as f:
+            f.write("x")
+        os.environ["F1_DUCK_LOGDIR"] = blocker     # 想把 blocker 当目录用 → makedirs 失败
+        duck._warn("测试：写不出去也要吞掉")
+        duck._log_detail("测试：同上")
+        check("日志写不出去不抛错", True)
+    finally:
+        back()
+
+
 CASES = [d01_config, d02_no_raise, d03_state_file, d04_integration,
          d05_save_before_change, d06_ramp_failure, d07_restore_keeps_failed,
-         d08_gone_vs_incomplete, d09_com_init, d10_depth_semantics]
+         d08_gone_vs_incomplete, d09_com_init, d10_depth_semantics, d11_diagnostics_log]
 
 
 def main():

@@ -2205,179 +2205,207 @@
  },
  "duck.py": {
   "doc": "播报时压低游戏音量 —— 只动 Windows「音量合成器」里游戏那一路的滑块。",
-  "lines": 578,
+  "lines": 641,
   "funcs": [
    {
     "name": "_parse_procs",
-    "line": 58,
+    "line": 67,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "target_procs",
-    "line": 62,
+    "line": 71,
     "args": 1,
     "doc": "要压的进程 exe 名集合（小写）。raw 给了就用 raw，否则读 F1_DUCK_PROCS。",
     "private": false
    },
    {
     "name": "duck_ratio",
-    "line": 69,
+    "line": 78,
     "args": 1,
     "doc": "压到原音量的几成。非法值退回默认 —— 这里绝不抛错拦住播报。",
     "private": false
    },
    {
     "name": "enabled",
-    "line": 80,
+    "line": 89,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
+    "name": "_log_path",
+    "line": 95,
+    "args": 1,
+    "doc": "日志目录：默认 logs/，测试可用 F1_DUCK_LOGDIR 指到临时目录。",
+    "private": true
+   },
+   {
+    "name": "_append_line",
+    "line": 101,
+    "args": 2,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_log_detail",
+    "line": 110,
+    "args": 1,
+    "doc": "动作明细 → logs/duck.log（压/还成功、重试、记录划掉）。",
+    "private": true
+   },
+   {
+    "name": "_warn",
+    "line": 115,
+    "args": 1,
+    "doc": "异常事件 → logs/duck.log + logs/warnings.log（和桥的告警流水放一起，前缀 [音量]）。",
+    "private": true
+   },
+   {
     "name": "_guid",
-    "line": 103,
+    "line": 140,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_enter_com",
-    "line": 135,
+    "line": 172,
     "args": 0,
     "doc": "当前线程 CoInitializeEx 一次，返回这个线程能不能用 COM。",
     "private": true
    },
    {
     "name": "_vcall",
-    "line": 156,
+    "line": 193,
     "args": 4,
     "doc": "调 COM 接口第 slot 个虚表槽。ptr 是接口指针整数值。",
     "private": true
    },
    {
     "name": "_release",
-    "line": 164,
+    "line": 201,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_exe_name",
-    "line": 172,
+    "line": 209,
     "args": 1,
     "doc": "PID → exe 小写文件名（如 f1_25.exe）。拿不到（系统会话 pid=0、权限）返回空串。",
     "private": true
    },
    {
     "name": "_visit_session",
-    "line": 189,
+    "line": 226,
     "args": 2,
     "doc": "看一个音频会话并调 fn(inst, exe, pid, level, set_level)。",
     "private": true
    },
    {
     "name": "_sessions_of_device",
-    "line": 235,
+    "line": 272,
     "args": 2,
     "doc": "一台输出设备上的全部会话。True = 完整走完；False = 中途 COM 失败。",
     "private": true
    },
    {
     "name": "_for_sessions",
-    "line": 269,
+    "line": 306,
     "args": 1,
     "doc": "枚举所有在用输出设备（不只默认设备——游戏可能挂在切走前的那台上）的会话。",
     "private": true
    },
    {
     "name": "_ramp",
-    "line": 315,
+    "line": 352,
     "args": 5,
-    "doc": "音量渐变；每一步都查 HRESULT，任何一步失败立刻停并返回 False。",
+    "doc": "音量渐变。返回 (是否成功, 失败说明)；任何一步返回非 0 / 抛异常立刻停。",
     "private": true
    },
    {
     "name": "_set_once",
-    "line": 329,
+    "line": 366,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "_apply_duck",
-    "line": 336,
+    "line": 373,
     "args": 2,
     "doc": "压低匹配会话。先落盘恢复记录再动音量；返回实际压住的会话 id 列表。",
     "private": true
    },
    {
     "name": "_apply_restore",
-    "line": 368,
+    "line": 416,
     "args": 1,
     "doc": "尽量把 saved 里的会话还原。返回 (done, keep)：",
     "private": true
    },
    {
     "name": "_write_state",
-    "line": 401,
+    "line": 459,
     "args": 1,
     "doc": "原子写 run/duck.json。返回是否写成功 —— 失败时调用方不得动音量/删记录。",
     "private": true
    },
    {
     "name": "_read_state",
-    "line": 414,
+    "line": 472,
     "args": 0,
     "doc": "",
     "private": true
    },
    {
     "name": "_clear_state",
-    "line": 423,
+    "line": 485,
     "args": 0,
     "doc": "",
     "private": true
    },
    {
     "name": "_retry_locked",
-    "line": 430,
+    "line": 492,
     "args": 0,
     "doc": "把 _saved 里记着的（上轮没恢复成功的 / 上次硬杀留下的）再还原一遍。返回还原路数。",
     "private": true
    },
    {
     "name": "duck",
-    "line": 448,
+    "line": 511,
     "args": 0,
     "doc": "压低目标进程的会话音量。返回本次实际压住的会话数（0 = 没找到/关掉/写盘失败）。",
     "private": false
    },
    {
     "name": "restore",
-    "line": 478,
+    "line": 541,
     "args": 0,
     "doc": "恢复 duck() 压下去的音量。重入计数归零才真恢复；失败项保留记录等重试。",
     "private": false
    },
    {
     "name": "recover",
-    "line": 502,
+    "line": 565,
     "args": 0,
     "doc": "启动 / 下次开口前调：把上次进程被硬杀（或上轮失败）没还的音量还回去。返回还原路数。",
     "private": false
    },
    {
     "name": "list_sessions",
-    "line": 533,
+    "line": 596,
     "args": 0,
     "doc": "诊断用：[(实例 id, exe, pid, 音量)]（只列有进程名的会话）。",
     "private": false
    },
    {
     "name": "_selftest",
-    "line": 550,
+    "line": 613,
     "args": 0,
     "doc": "",
     "private": true
@@ -2386,12 +2414,12 @@
   "classes": [
    {
     "name": "GUID",
-    "line": 98,
+    "line": 135,
     "methods": 0
    },
    {
     "name": "game_ducked",
-    "line": 515,
+    "line": 578,
     "methods": 2
    }
   ],
@@ -2399,7 +2427,9 @@
   "routes": [],
   "is_http": false,
   "files": [
-   "duck.json"
+   "duck.json",
+   "duck.log",
+   "warnings.log"
   ],
   "tables": [],
   "udp": {},

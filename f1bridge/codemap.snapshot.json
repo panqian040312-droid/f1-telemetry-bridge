@@ -496,6 +496,7 @@
  },
  "duck.py": {
   "funcs": [
+   "_append_line",
    "_apply_duck",
    "_apply_restore",
    "_clear_state",
@@ -503,6 +504,8 @@
    "_exe_name",
    "_for_sessions",
    "_guid",
+   "_log_detail",
+   "_log_path",
    "_parse_procs",
    "_ramp",
    "_read_state",
@@ -513,6 +516,7 @@
    "_set_once",
    "_vcall",
    "_visit_session",
+   "_warn",
    "_write_state",
    "duck",
    "duck_ratio",
@@ -524,9 +528,11 @@
   ],
   "routes": [],
   "files": [
-   "duck.json"
+   "duck.json",
+   "duck.log",
+   "warnings.log"
   ],
-  "lines": 578
+  "lines": 641
  },
  "ers.py": {
   "funcs": [
