@@ -8,14 +8,14 @@
 
 | 包 | 对方字段 | 我们补的 key | 偏移（包内绝对偏移 = 29 + …） |
 |---|---|---|---|
-| Session（1） | `SessionSnapshot.formula` | `formula` | 包头 +19+7 = 绝对 55（`SESSION_HEAD` 第 7 项，原本解了但没往外给） |
+| Session（1） | `SessionSnapshot.formula` | `formula` | 绝对 37（29 + `SESSION_HEAD` 内偏移 **+8** = 第 9 个字段；字段下标 v[7]，原本解了但没往外给） |
 | Session 天气预报 | `track_temp_change` / `air_temp_change`（0=up 1=down 2=no_change） | `trackTempChange(Id)` / `airTempChange(Id)`、每条再带 `sessionType(Id)` | 每条 8B：`+0` 赛段、`+1` 分钟偏移、`+2` 天气、`+3` 赛道温、`+4` 赛道温变、`+5` 气温、`+6` 气温变、`+7` 雨量% |
 | Participants（4） | `ai_controlled` / `network_id` / `my_team` | `aiControlled`（旧键 `ai` 保留）/ `networkId` / `myTeam`；`teamId=255` → `"无"` | 每车 57B：`+0` ai、`+1` driverId、`+2` networkId、`+3` teamId、`+4` myTeam、`+5` raceNumber、`+6` nationality、`+7..39` name[32] |
 | CarSetups（5） | `next_front_wing_value`（float32） | `nextFrontWingValue` | 22×50B 之后（绝对 1129..1133）；只在按标准偏移 29 解出时给 |
 | LapData（2）全场表 | `GridCarLapSnapshot.result_status` | `gridLap[*].resultStatus`（原始 id） | 每车 57B 的 `+45` |
 | CarDamage（10） | `drs_fault` / `ers_fault` / `engine_blown` / `engine_seized` | 同键，**由 int 改成 bool**（键也改成显式写出） | 每车 46B：`+34` drsFault、`+35` ersFault、`+44` engineBlown、`+45` engineSeized |
 
-⚠️ 更正上一轮口头结论："车损 4 个字段我们没解"是**错的** —— `packets.py` 早就从 CarDamage 解出来并接了 `coach.fault_call`，是 `udpcover.py` 只扫 dict 字面量、扫不到循环填的键，才在报告里误报。已修 `udpcover.py` 的 `code_keys()`（同时认 `out["x"] = …` 下标赋值），重扫后 **274/288 = 95%**，CarDamage 22/22。
+⚠️ 更正上一轮口头结论："车损 4 个字段我们没解"是**错的** —— `packets.py` 早就从 CarDamage 解出来并接了 `coach.fault_call`，是 `udpcover.py` 只扫 dict 字面量、扫不到循环填的键，才在报告里误报。已修 `udpcover.py` 的 `code_keys()`（同时认 `out["x"] = …` 下标赋值），重扫后 274/288 = 95%，CarDamage 22/22。复核文档时又修了 `udpcover.py` 两处（Session History 认错 struct + `m_carIdx` 这样拆不出词根的字段退回整名比对），当前是 **273/282 = 97%**，Session History 7/7。
 
 ## 二、对方解了、我们本来就有的（不再重复抄）
 
@@ -36,11 +36,12 @@
 
 | 包 | 规格字段 | 说明 |
 |---|---|---|
-| Session（1） | `m_sliProNativeSupport`、`m_collisions`、`m_mpOffForGriefing`、`m_cornerCuttingStringency`、`m_parcFermeRules` | 都在 Session 尾部 12 字节保留区，先没把握不硬解 |
+| Session（1） | `m_sliProNativeSupport` | 在**包头**里：包内绝对偏移 **+46**（`SESSION_HEAD` 内 +17），`parse_session` 其实已经解包成局部变量 `sli`，只是没往外给 |
+| Session（1） | `m_collisions`、`m_mpOffForGriefing`、`m_cornerCuttingStringency`、`m_parcFermeRules` | 都在 Session **设置区、`m_carDamage` 之后**（`carDamageRate → collisions → collisionsOffForFirstLapOnly → mpUnsafePitRelease → mpOffForGriefing → cornerCuttingStringency → parcFermeRules → …`）；我们 `SESSION_TAIL` 只解到 `m_carDamage` 为止。`SESSION_TAIL_OFFSET` 里跳过的 12 字节是三个 link identifier（season / weekend / session），**不是保留区** |
 | Participants（4） | `m_showOnlineNames` | 对方也没解 |
 | CarTelemetry（6） | `m_revLightsPercent`、`m_revLightsBitValue` | 转速灯，我们用不上（MOZA 自己亮） |
 | CarStatus（7） | `m_networkPaused` | 线上暂停 |
-| SessionHistory（11） | `m_position`、`m_gridPosition`、`m_points`、`m_resultStatus`、`m_resultReason` | 我们已解 8/13；这几项对方压根没接 SessionHistory |
+| SessionHistory（11） | —（**没有缺**） | 官方 `LapHistoryData`（14B：单圈、三段、`m_lapValidBitFlags`，8 项）+ `TyreStintHistoryData`（3B）**全解出来了**。`m_position` / `m_gridPosition` / `m_points` / `m_resultStatus` / `m_resultReason` 是**包 8 Final Classification** 的字段（那边 13/13 全解），之前 `udp-coverage.md` 把它们列在包 11 名下，是 `udpcover.py` 用 `m_numTyreStints` 认 struct、撞上同样有这个字段的 `FinalClassificationData`，已修 |
 | 包 9 LobbyInfo / 包 14 TimeTrial | — | 双方都没接 |
 
 ## 四、对方多出来的：2026 Season Pack 布局（抄下来备查，**尚未启用**）
@@ -71,7 +72,8 @@
 
 ## 五、抄的时候顺手改的两处工具/口径
 
-- `udpcover.py:code_keys()`：同时认 dict 字面量和 `out["k"] = …` 下标赋值 → 覆盖率 265/288 → **274/288 (95%)**（之前"CarDamage 缺 4 个"和"Session 缺 forecastAccuracy/aiDifficulty"都是扫描盲区）。
+- `udpcover.py:code_keys()`：同时认 dict 字面量和 `out["k"] = …` 下标赋值 → 覆盖率 265/288 → 274/288（之前"CarDamage 缺 4 个"和"Session 缺 forecastAccuracy/aiDifficulty"都是扫描盲区）。
+- 同日复核又修 `udpcover.py` 两处：① `PACKETS` 里 Session History（11）的识别特征 `m_numTyreStints` 与 FinalClassificationData 重名 → 换成独有字段 `m_bestSector1LapNum`；② 拆不出词根的字段（`m_carIdx` 全是停用词）退回整名比对，不再一律判没解。重扫覆盖率 **273/282 (97%)**，Session History 7/7 全解。
 - `packets.py:_parse_forecast()` 从 `parse_session()` 拆出（parse_session 原来改完 122 行超过 lint 120 上限）。
 
 新增测试：`tests/test_ported_fields.py`（26 条，合成包验证上述 6 项偏移与语义）。

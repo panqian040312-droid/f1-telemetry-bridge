@@ -38,7 +38,10 @@ PACKETS = [
     (8,  "Final Classification",  ["m_numLaps", "m_gridPosition"]),
     (9,  "Lobby Info",            ["m_numPlayers"]),
     (10, "Car Damage",            ["m_tyresWear", "m_frontLeftWingDamage"]),
-    (11, "Session History",       ["m_numTyreStints"]),
+    # Session History 用 m_bestSector1LapNum 认（该 struct 独有）。
+    # ⚠️ 别用 m_numTyreStints —— FinalClassificationData 也有同名字段，
+    #    pick_struct 会挑中包 8，把 position/points 算成"Session History 没解"（12-26 复核发现）。
+    (11, "Session History",       ["m_bestSector1LapNum"]),
     (12, "Tyre Sets",             ["m_fitted"]),
     (13, "Motion Ex",             ["m_suspensionPosition", "m_wheelSlipRatio"]),
     (14, "Time Trial",            ["m_team", "m_carSetups"]),
@@ -213,7 +216,12 @@ def main():
         solved, missing, unused = 0, [], []
         for fname, comment in fields:
             fw = words(fname)
-            hit = next((k for k in keys if fw & words(k)), None)
+            if fw:
+                hit = next((k for k in keys if fw & words(k)), None)
+            else:
+                # 拆不出词根（m_carIdx 全是停用词）：退回整名比对，别直接判没解
+                raw = re.sub(r"^m_", "", fname).lower()
+                hit = next((k for k in keys if k.lower() == raw), None)
             if hit:
                 solved += 1
                 if not users(hit, sources) and hit not in unused:

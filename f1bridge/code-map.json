@@ -7091,53 +7091,53 @@
  },
  "udpcover.py": {
   "doc": "UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。",
-  "lines": 241,
+  "lines": 249,
   "funcs": [
    {
     "name": "words",
-    "line": 76,
+    "line": 79,
     "args": 1,
     "doc": "把 m_tyresSurfaceTemperature / tyresSurfaceTempC 都拆成词根集合。",
     "private": false
    },
    {
     "name": "load_spec",
-    "line": 89,
+    "line": 92,
     "args": 1,
     "doc": "{struct 名: [(字段名, 注释)]}。名字可能是折行的残片，但字段一定完整。",
     "private": false
    },
    {
     "name": "pick_struct",
-    "line": 105,
+    "line": 108,
     "args": 2,
     "doc": "按独有字段认出是哪个 struct。",
     "private": false
    },
    {
     "name": "code_keys",
-    "line": 118,
+    "line": 121,
     "args": 1,
     "doc": "packets.py 每个 parse 函数会吐出来的 key。",
     "private": false
    },
    {
     "name": "users",
-    "line": 146,
+    "line": 149,
     "args": 2,
     "doc": "这个 key 除了 packets.py，还被哪些文件用过。",
     "private": false
    },
    {
     "name": "render",
-    "line": 158,
+    "line": 161,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 188,
+    "line": 191,
     "args": 0,
     "doc": "",
     "private": false

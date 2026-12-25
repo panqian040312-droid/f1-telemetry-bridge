@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-26 00:49　文件 84 个　函数 796 个
+生成时间：2026-12-26 01:01　文件 84 个　函数 796 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -89,7 +89,7 @@
 | `ttslock.py` | 69 | 同一个喇叭，两套程序都想说话——得排队。 | — | bridge.py, voice.py |
 | `tyre_labels.py` | 215 | 轮胎配方与颜色的标签层（纯函数，无 IO、无第三方依赖）。 | — | garage.py, lapctx.py, lapdata.py, racestrategy.py, stint_fit.py, tyre_model.py |
 | `tyre_model.py` | 631 | 轮胎模型读取接口 —— 全项目唯一的「标定参数」入口。 | tyre_labels | racestrategy.py, rivals.py |
-| `udpcover.py` | 241 | UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。 | — | — |
+| `udpcover.py` | 249 | UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。 | — | — |
 | `verify_ers.py` | 14 | 兼容入口。**口径与实现全部收在 `ers.py`**，这里只做转发，不再重复解析。 | ers | — |
 | `voice.py` | 1035 | F1 25 语音助手 —— 比赛中说一句，它念出回答 | atomicio, coach, healthcheck, speech, ttslock | listen.py |
 | `wheel.py` | 236 | 直接读方向盘/手柄上的物理按键，不需要 JoyToKey 之类的映射软件。 | — | healthcheck.py, listen.py |
@@ -1097,13 +1097,13 @@
 
 ### `udpcover.py`
 
-- `words()` L76 — 把 m_tyresSurfaceTemperature / tyresSurfaceTempC 都拆成词根集合。
-- `load_spec()` L89 — {struct 名: [(字段名, 注释)]}。名字可能是折行的残片，但字段一定完整。
-- `pick_struct()` L105 — 按独有字段认出是哪个 struct。
-- `code_keys()` L118 — packets.py 每个 parse 函数会吐出来的 key。
-- `users()` L146 — 这个 key 除了 packets.py，还被哪些文件用过。
-- `render()` L158
-- `main()` L188
+- `words()` L79 — 把 m_tyresSurfaceTemperature / tyresSurfaceTempC 都拆成词根集合。
+- `load_spec()` L92 — {struct 名: [(字段名, 注释)]}。名字可能是折行的残片，但字段一定完整。
+- `pick_struct()` L108 — 按独有字段认出是哪个 struct。
+- `code_keys()` L121 — packets.py 每个 parse 函数会吐出来的 key。
+- `users()` L149 — 这个 key 除了 packets.py，还被哪些文件用过。
+- `render()` L161
+- `main()` L191
 
 ### `voice.py`
 

@@ -7,19 +7,19 @@
 | 包 | ID | 规格字段 | 已解 | 覆盖率 | 没人用的已解字段 |
 |---|---|---|---|---|---|
 | Motion | 0 | 18 | 18 | 100% | gLongitudinal、gVertical、pitch、roll |
-| Session | 1 | 78 | 73 | 94% | sessionLengthId、timeOfDayMin、trackTempChangeId、formula、pitReleaseAssist、steeringAssist、dynamicRacingLineType、ruleSet、pitSpeedLimitKph、numMarshalZones、equalCarPerformance、tyreTemperatureMode、raceStarts |
-| Lap Data | 2 | 32 | 32 | 100% | totalDistanceM、gridPosition、cornerCuttingWarnings、speedTrapFastestKph |
+| Session | 1 | 78 | 73 | 94% | sessionTimeLeftSec、formula、numSafetyCarPeriods、steeringAssist、dynamicRacingLine、lowFuelMode、ruleSet、pitSpeedLimitKph、flagText、equalCarPerformance、surfaceTypeId、raceStarts |
+| Lap Data | 2 | 32 | 32 | 100% | totalDistanceM、gridPosition、numUnservedStopGoPens、cornerCuttingWarnings、speedTrapFastestKph |
 | Event | 3 | 1 | 1 | 100% | - |
-| Participants | 4 | 11 | 10 | 91% | aiControlled、driverId、networkId、teamId、numActive、nationality、telemetryPublic |
-| Car Setups | 5 | 23 | 23 | 100% | frontToe、rearAntiRollBar、diffOffThrottle、engineBraking、ballast |
+| Participants | 4 | 11 | 10 | 91% | aiControlled、driverId、networkId、raceNumber、nationality、telemetryPublic |
+| Car Setups | 5 | 23 | 23 | 100% | frontToe、rearToe、diffOffThrottle、engineBraking、ballast |
 | Car Telemetry | 6 | 14 | 12 | 86% | clutch、engineTempC、tyresPressurePsi |
-| Car Status | 7 | 25 | 24 | 96% | tractionControl、antiLockBrakes、frontBrakeBias、pitLimiterOn、maxRpm、drsAllowed、enginePowerIceW |
-| Final Classification | 8 | 13 | 13 | 100% | gridPosition、numTyreStints |
-| Car Damage | 10 | 22 | 22 | 100% | engineMguhWear |
-| Session History | 11 | 13 | 8 | 62% | - |
-| Tyre Sets | 12 | 8 | 8 | 100% | recommendedSessionId |
-| Motion Ex | 13 | 28 | 28 | 100% | suspensionVelocity、localVelocityMs、angularAcceleration、wheelCamber、rearAeroHeightM、frontRollAngle、chassisYaw |
-| Lap Positions | 15 | 2 | 2 | 100% | - |
+| Car Status | 7 | 25 | 24 | 96% | tractionControl、antiLockBrakes、frontBrakeBias、pitLimiterOn、idleRpm、maxGears、drsAllowed |
+| Final Classification | 8 | 13 | 13 | 100% | gridPosition、stintEndLaps、numCars、resultReasonId、numTyreStints |
+| Car Damage | 10 | 22 | 22 | 100% | engineCeWear |
+| Session History | 11 | 7 | 7 | 100% | bestSector2LapNum、lapValid |
+| Tyre Sets | 12 | 8 | 8 | 100% | recommendedSessionId、fittedIdx |
+| Motion Ex | 13 | 28 | 28 | 100% | suspensionVelocity、localVelocityMs、angularAcceleration、rearAeroHeightM、chassisYaw |
+| Lap Positions | 15 | 2 | 2 | 100% | lapStart |
 
 ## 每个包还没解的字段
 
@@ -46,13 +46,7 @@
 
 ### 8 · Final Classification —— 全部解出
 ### 10 · Car Damage —— 全部解出
-### 11 · Session History —— 还有 5 个
-- `m_position`  —— Finishing position
-- `m_gridPosition`  —— Grid position of the car
-- `m_points`  —— Number of points scored
-- `m_resultStatus`  —— Result status
-- `m_resultReason`
-
+### 11 · Session History —— 全部解出
 ### 12 · Tyre Sets —— 全部解出
 ### 13 · Motion Ex —— 全部解出
 ### 15 · Lap Positions —— 全部解出
