@@ -76,7 +76,7 @@
    "apikey.txt",
    "✗ 缺失，去填 apikey.txt"
   ],
-  "lines": 294
+  "lines": 297
  },
  "analysis.py": {
   "funcs": [
@@ -1363,6 +1363,7 @@
  },
  "sup.py": {
   "funcs": [
+   "_gw_cli_env",
    "_gw_roots",
    "_node_candidates",
    "_read_api_key",
@@ -1397,7 +1398,7 @@
    "停止        双击 stop-all.cmd",
    "收到 stop.flag"
   ],
-  "lines": 611
+  "lines": 627
  },
  "telemetry_view.py": {
   "funcs": [

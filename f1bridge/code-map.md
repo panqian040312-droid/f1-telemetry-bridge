@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-26 01:14　文件 84 个　函数 801 个
+生成时间：2026-12-26 01:32　文件 84 个　函数 802 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -12,7 +12,7 @@
 | `_tyre_raw.py` | 106 | 开发期探针：从 raw/*.bin 里重建"按配方分组的每圈实测"（圈速 / 胎龄 / 四轮磨损 / 油）。 | packets | — |
 | `aec_probe.py` | 371 | 回声消除可行性探针 —— 先量数据，再决定要不要工程化。 | — | aec_test.py, mic_check.py |
 | `aec_test.py` | 577 | 回声消除测试台（网页版）—— 点一下按钮，结果直接看。 | aec_probe, listen | — |
-| `ai_direct.py` | 294 | AI 直连网关：替掉 codebuddy CLI 的 serve，直接用访问密钥调模型。 | — | calc.py |
+| `ai_direct.py` | 297 | AI 直连网关：替掉 codebuddy CLI 的 serve，直接用访问密钥调模型。 | — | calc.py |
 | `analysis.py` | 883 | 把桥收到的实时数据累积成"圈次日志"，并算出策略结论。 | — | bridge.py, replay.py |
 | `asr_cloud.py` | 199 | 腾讯云「一句话识别」—— 云端 ASR。 | — | listen.py |
 | `asr_test.py` | 348 | 语音测试台（网页版）：按住空格说话，立刻看到它听成了什么。 | listen | — |
@@ -80,7 +80,7 @@
 | `setup-hooks.py` | 76 | 把 tools/pre-commit 装进 .git/hooks/pre-commit。 | — | — |
 | `speech.py` | 312 | 喇叭的唯一出口：所有 TTS 都从这里走，所以能被"掐断"。 | duck, tts_edge | bridge.py, radio.py, voice.py |
 | `stint_fit.py` | 888 | 轮胎退化拟合 v2（P1，赛后历史分析）。 | garage, lapdata, tyre_labels | race_report.py |
-| `sup.py` | 611 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | — | healthcheck.py, panel.py |
+| `sup.py` | 627 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | — | healthcheck.py, panel.py |
 | `telemetry_view.py` | 241 | telemetry_view —— 生成「单圈逐帧分析」网页（仿 Racenet Detailed Analysis）。 | — | — |
 | `trace.py` | 416 | trace —— 需求 / 代码 / 官方规格 三层双向索引（可倒查）。 | packets | — |
 | `trackmap.py` | 167 | 赛道轮廓：从遥测里自动找出每个弯和每段直道（不靠手写表）。 | packets | ers_plan.py |
@@ -368,11 +368,11 @@
 
 ### `ai_direct.py`
 
-- `log()` L62
-- `read_key()` L66
-- `ask_model()` L80 — 调一次模型，流式累积，返回完整文本。失败抛异常。
-- `selftest()` L247
-- `main()` L265
+- `log()` L65
+- `read_key()` L69
+- `ask_model()` L83 — 调一次模型，流式累积，返回完整文本。失败抛异常。
+- `selftest()` L250
+- `main()` L268
 
 ### `analysis.py`
 
@@ -1019,15 +1019,15 @@
 - `find_first()` L205
 - `open_log()` L212 — 返回打开的文件对象（不是路径！spawn 要拿它当 stdout）
 - `spawn()` L221 — 起一个没有窗口的子进程。
-- `start_gateway()` L264
-- `game_udp_port()` L309 — 读游戏 XML 里的 <udp port="...">，读不到返回 None。
-- `game_udp_broadcast()` L333 — 游戏 XML 里 <udp broadcast="true"> 吗？读不到当 False。
-- `start_bridge()` L352
-- `start_replaycap()` L398 — 22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。
-- `read_ptt_button()` L413 — ptt.txt 里存着"说话键"是方向盘第几号按钮（wheel.py --pick 写的）。
-- `start_voice()` L428
-- `stop_all()` L467
-- `main()` L507
+- `start_gateway()` L279
+- `game_udp_port()` L325 — 读游戏 XML 里的 <udp port="...">，读不到返回 None。
+- `game_udp_broadcast()` L349 — 游戏 XML 里 <udp broadcast="true"> 吗？读不到当 False。
+- `start_bridge()` L368
+- `start_replaycap()` L414 — 22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。
+- `read_ptt_button()` L429 — ptt.txt 里存着"说话键"是方向盘第几号按钮（wheel.py --pick 写的）。
+- `start_voice()` L444
+- `stop_all()` L483
+- `main()` L523
 
 ### `telemetry_view.py`
 

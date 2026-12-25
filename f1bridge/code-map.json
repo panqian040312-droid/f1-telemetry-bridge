@@ -239,53 +239,53 @@
  },
  "ai_direct.py": {
   "doc": "AI 直连网关：替掉 codebuddy CLI 的 serve，直接用访问密钥调模型。",
-  "lines": 294,
+  "lines": 297,
   "funcs": [
    {
     "name": "log",
-    "line": 62,
+    "line": 65,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "read_key",
-    "line": 66,
+    "line": 69,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "ask_model",
-    "line": 80,
+    "line": 83,
     "args": 2,
     "doc": "调一次模型，流式累积，返回完整文本。失败抛异常。",
     "private": false
    },
    {
     "name": "_worker",
-    "line": 119,
+    "line": 122,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "_gc",
-    "line": 146,
+    "line": 149,
     "args": 0,
     "doc": "",
     "private": true
    },
    {
     "name": "selftest",
-    "line": 247,
+    "line": 250,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 265,
+    "line": 268,
     "args": 0,
     "doc": "",
     "private": false
@@ -294,7 +294,7 @@
   "classes": [
    {
     "name": "Handler",
-    "line": 153,
+    "line": 156,
     "methods": 6
    }
   ],
@@ -6280,7 +6280,7 @@
  },
  "sup.py": {
   "doc": "后台总管：把三个服务全丢到后台，一个窗口都不留。",
-  "lines": 611,
+  "lines": 627,
   "funcs": [
    {
     "name": "_gw_roots",
@@ -6374,64 +6374,71 @@
     "private": true
    },
    {
-    "name": "start_gateway",
+    "name": "_gw_cli_env",
     "line": 264,
+    "args": 0,
+    "doc": "CLI 网关子进程的环境：剥掉宿主注入的 CODEBUDDY_*/WORKBUDDY_*，不带 API key。",
+    "private": true
+   },
+   {
+    "name": "start_gateway",
+    "line": 279,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "game_udp_port",
-    "line": 309,
+    "line": 325,
     "args": 0,
     "doc": "读游戏 XML 里的 <udp port=\"...\">，读不到返回 None。",
     "private": false
    },
    {
     "name": "game_udp_broadcast",
-    "line": 333,
+    "line": 349,
     "args": 0,
     "doc": "游戏 XML 里 <udp broadcast=\"true\"> 吗？读不到当 False。",
     "private": false
    },
    {
     "name": "start_bridge",
-    "line": 352,
+    "line": 368,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "start_replaycap",
-    "line": 398,
+    "line": 414,
     "args": 0,
     "doc": "22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。",
     "private": false
    },
    {
     "name": "read_ptt_button",
-    "line": 413,
+    "line": 429,
     "args": 0,
     "doc": "ptt.txt 里存着\"说话键\"是方向盘第几号按钮（wheel.py --pick 写的）。",
     "private": false
    },
    {
     "name": "start_voice",
-    "line": 428,
+    "line": 444,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "stop_all",
-    "line": 467,
+    "line": 483,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 507,
+    "line": 523,
     "args": 0,
     "doc": "",
     "private": false

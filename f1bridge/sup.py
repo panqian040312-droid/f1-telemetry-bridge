@@ -261,49 +261,65 @@ def _read_api_key():
     return ""
 
 
+def _gw_cli_env():
+    """CLI 网关子进程的环境：剥掉宿主注入的 CODEBUDDY_*/WORKBUDDY_*，不带 API key。
+
+    2026-12-26 实测：CLI 2.167.0 带着本机登录态能起 --serve（同款 /api/v1/runs
+    接口 2~3 秒出字）。把 apikey.txt 塞进 CODEBUDDY_API_KEY 反而会被当作
+    custom-token 判 401（12-09 那条老路）；宿主环境里的 CODEBUDDY_MCP_CONFIG
+    之类也会把这个只读问答会话弄脏，所以整族剥掉、只留我们显式要的。
+    """
+    env = {k: v for k, v in os.environ.items()
+           if not k.upper().startswith(("CODEBUDDY_", "WORKBUDDY_"))}
+    env["CODEBUDDY_GATEWAY_PASSWORD"] = GW_PASSWORD
+    env["CODEBUDDY_INTERNET_ENVIRONMENT"] = os.getenv("F1_INTERNET_ENV", "internal")
+    return env
+
+
 def start_gateway():
     if port_open(GW_PORT):
         log("[网关] :%d 已经在跑，跳过" % GW_PORT)
         return True
 
     key = _read_api_key()
-
-    # 🔴 2026-12-09 起默认走直连（ai_direct.py），不再靠 CLI 的 serve。
-    # 原因：这个版本的 CLI 只认账号登录态，不认后台签发的访问密钥（ck_ 开头），
-    # 不管怎么配 CODEBUDDY_API_KEY + CODEBUDDY_INTERNET_ENVIRONMENT=internal，
-    # 一律回 "Authentication required. Please use /login"。而同一个密钥直接打
-    # copilot 的 /v2/chat/completions（X-Api-Key 头）是通的，实测 0.6 秒出字。
-    # ai_direct 的接口和 CLI serve 完全一致，语音 / 面板 / chat.py 都不用改。
     direct = os.path.join(HERE, "ai_direct.py")
+
+    # 2026-12-26 起优先 CLI 带本机登录态（不管 apikey.txt 有没有都先试它）；
+    # 找不到 node/入口、或 12 秒内端口没起来，再退回 ai_direct（用 apikey.txt）。
+    entry = find_first(GW_ENTRY_CANDIDATES)
+    node = find_first(NODE_CANDIDATES)
+    if entry and node:
+        ai_dir = os.path.join(RUNDIR, "ai")
+        try:
+            os.makedirs(ai_dir, exist_ok=True)
+        except OSError:
+            ai_dir = None
+        cmd = [node, entry, "--serve", "--port", str(GW_PORT),
+               "--session-id", GW_SESSION, "--model", GW_MODEL,
+               "--permission-mode", "plan", "--tools", "Read"]
+        if spawn("gateway", cmd, _gw_cli_env(), cwd=ai_dir) is not None \
+                and wait_port(GW_PORT, 12):
+            log("[网关] CLI 已就绪（本机登录态，只读 plan，模型 %s）" % GW_MODEL)
+            return True
+        p = CHILDREN.get("gateway")
+        if p is not None and p.poll() is None:
+            try:
+                p.terminate()
+            except Exception:
+                pass
+        log("[网关] CLI 没起来（没登录？跑一次 codebuddy 里 /login），改试直连")
+    else:
+        log("[网关] 找不到 node 或 codebuddy 入口，跳过 CLI，试直连")
+
+    # 直连：只需 apikey.txt，不依赖登录态；也作为 CLI 起不来时的兜底。
     if key and os.path.exists(direct):
         if spawn("gateway", [sys.executable, "-u", direct,
                              "--port", str(GW_PORT)]) is not None:
             return True
-        log("[网关] 直连网关没起来，退回 CLI 方案")
-
+        log("[网关] 直连网关没起来")
     if not key:
-        log("[网关] apikey.txt 是空的，跳过（AI 问答不可用）")
-        return False
-
-    # 兜底：CLI 方案。只有以后在 CLI 里 /login 登录过、或者官方修了密钥认证
-    # 才用得上，正常情况走不到这里。
-    entry = find_first(GW_ENTRY_CANDIDATES)
-    if not entry:
-        log("[网关] 找不到 codebuddy 入口，跳过（AI 问答不可用，本地规则照常）")
-        return False
-    node = find_first(NODE_CANDIDATES)
-    if not node:
-        log("[网关] 找不到 node.exe，跳过")
-        return False
-
-    env = dict(os.environ)
-    env["CODEBUDDY_API_KEY"] = key
-    env["CODEBUDDY_INTERNET_ENVIRONMENT"] = os.getenv("F1_INTERNET_ENV", "internal")
-    env["CODEBUDDY_GATEWAY_PASSWORD"] = GW_PASSWORD
-    cmd = [node, entry, "--serve", "--port", str(GW_PORT),
-           "--session-id", GW_SESSION, "--model", GW_MODEL,
-           "--permission-mode", "plan", "--tools", "Read"]
-    return spawn("gateway", cmd, env) is not None
+        log("[网关] apikey.txt 是空的，直连兜底也没有（AI 问答不可用，本地规则照常）")
+    return False
 
 
 def game_udp_port():

@@ -28,6 +28,9 @@ CODEBUDDY_API_KEY + CODEBUDDY_INTERNET_ENVIRONMENT，`-p` 一律回
 只读。没有工具调用、没有文件访问、不落地任何对话内容；密钥只从 apikey.txt
 第一行读，进程内使用，不写日志。默认只绑 127.0.0.1。
 
+2026-12-26 起：CLI 带着本机登录态就能起 `--serve`（实测 2~3 秒出字），
+`sup.start_gateway()` 改为优先 CLI、本文件降为兜底（CLI 找不到或 12 秒没起来才用）。
+
 用法
 ----
     python ai_direct.py                 起在 8098（和原网关同端口）
