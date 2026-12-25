@@ -269,8 +269,11 @@ def build():
     # 用户 2026-10-25 场景：按键说话分心被超 → 强制回退。回退之后游戏状态回到断点，
     # 但**对话里还留着回退前十来秒说的话**（"跟住汉密尔顿""只剩 13 圈"）。
     # 不提醒的话，模型会顺着旧说法往下推。
-    _fb = full.get("flashbacks")
-    _at = full.get("lastFlashbackAt")
+    # 2026-12-26 修：原代码这里写的是 `full`，但 build() 里从来没有这个变量
+    # （快照叫 `st`），导致每次拼情报都在这里 NameError，语音 AI 收到的是
+    # "取不到遥测：name 'full' is not defined" —— 相当于一直没喂遥测。
+    _fb = st.get("flashbacks")
+    _at = st.get("lastFlashbackAt")
     if _fb:
         _ago = None
         if _at:

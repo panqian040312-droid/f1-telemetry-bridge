@@ -286,6 +286,12 @@ def start_gateway():
 
     # 2026-12-26 起优先 CLI 带本机登录态（不管 apikey.txt 有没有都先试它）；
     # 找不到 node/入口、或 12 秒内端口没起来，再退回 ai_direct（用 apikey.txt）。
+    #
+    # 同日 MCP 实测结论（plan 模式拿不到 MCP 工具，别再改回 plan）：
+    #   · --permission-mode plan 用的 Plan agent 固定 grantMcpAccess=false，MCP 工具不给
+    #   · 默认 MCP 工具走"延迟加载"（ToolSearch/DeferExecuteTool），--tools "" 下摸不到
+    #   · CODEBUDDY_DEFER_TOOL_LOADING=0 + dontAsk + --tools "" + --mcp-config 才行：
+    #     内置 Bash/Write/Edit/Read 全关，模型只能调 mcp_tools.py 里列的只读工具
     entry = find_first(GW_ENTRY_CANDIDATES)
     node = find_first(NODE_CANDIDATES)
     if entry and node:
@@ -294,12 +300,25 @@ def start_gateway():
             os.makedirs(ai_dir, exist_ok=True)
         except OSError:
             ai_dir = None
+        mcp_cfg = None
+        try:
+            import mcp_tools
+            mcp_cfg = mcp_tools.write_config(os.path.join(ai_dir or HERE, "mcp_f1.json"))
+        except Exception as e:
+            log("[网关] MCP 工具配置没写成（退回只读问答）：%s" % str(e)[:80])
+        env = _gw_cli_env()
         cmd = [node, entry, "--serve", "--port", str(GW_PORT),
-               "--session-id", GW_SESSION, "--model", GW_MODEL,
-               "--permission-mode", "plan", "--tools", "Read"]
-        if spawn("gateway", cmd, _gw_cli_env(), cwd=ai_dir) is not None \
+               "--session-id", GW_SESSION, "--model", GW_MODEL]
+        if mcp_cfg:
+            env["CODEBUDDY_DEFER_TOOL_LOADING"] = "0"
+            cmd += ["--permission-mode", "dontAsk", "--tools", "",
+                    "--mcp-config", mcp_cfg, "--strict-mcp-config"]
+        else:
+            cmd += ["--permission-mode", "plan", "--tools", "Read"]
+        if spawn("gateway", cmd, env, cwd=ai_dir) is not None \
                 and wait_port(GW_PORT, 12):
-            log("[网关] CLI 已就绪（本机登录态，只读 plan，模型 %s）" % GW_MODEL)
+            log("[网关] CLI 已就绪（本机登录态，%s，模型 %s）"
+                % ("只读 MCP 工具 f1tools" if mcp_cfg else "只读 plan", GW_MODEL))
             return True
         p = CHILDREN.get("gateway")
         if p is not None and p.poll() is None:

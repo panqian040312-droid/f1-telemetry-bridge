@@ -30,10 +30,18 @@ set "CODEBUDDY_API_KEY="
 set "CODEBUDDY_AUTH_TOKEN="
 set "CODEBUDDY_MCP_CONFIG="
 
-rem For pure question answering the model needs no file tools at all.
-rem "Read" is the only one allowed, so it can never modify anything.
-set "TOOL_WHITELIST=Read"
+rem 2026-12-26: read-only MCP tools (mcp_tools.py) instead of plan+Read.
+rem Built-in tools are ALL disabled (--tools ""), so the model can only call
+rem the MCP tools listed in run\ai\mcp_f1.json (telemetry read-only).
+rem Two verified requirements: CODEBUDDY_DEFER_TOOL_LOADING=0 (else MCP tools
+rem hide behind ToolSearch), and NOT plan mode (Plan agent gets no MCP).
+set "CODEBUDDY_DEFER_TOOL_LOADING=0"
+set "MCP_CFG=%~dp0run\ai\mcp_f1.json"
+python "%~dp0mcp_tools.py" --write-config "%MCP_CFG%" >nul 2>&1
+set "TOOL_WHITELIST=Read only (fallback)"
 set "PERMISSION_MODE=plan"
+if exist "%MCP_CFG%" set "TOOL_WHITELIST=MCP f1tools only, no builtin tools"
+if exist "%MCP_CFG%" set "PERMISSION_MODE=dontAsk"
 
 rem ---- locate a working node (PATH is not trusted here) ----------
 set "NODE="
@@ -64,15 +72,23 @@ echo   model     %MODEL%
 echo   password  %GATEWAY_PASSWORD%
 echo   session   f1voice
 echo   auth      Windows login state (no API key)
-echo   tools     %TOOL_WHITELIST% only
+echo   mode      %PERMISSION_MODE%
+echo   tools     %TOOL_WHITELIST%
 echo  ============================================================
 echo.
 echo  Not logged in? Run:  codebuddy   then type  /login  once.
 echo  Keep this window OPEN. Then start start-all.cmd.
 echo.
 
+if exist "%MCP_CFG%" goto :with_mcp
 "%NODE%" "%ENTRY%" --serve --port %PORT% --session-id f1voice --model %MODEL% ^
-  --permission-mode %PERMISSION_MODE% --tools "%TOOL_WHITELIST%"
+  --permission-mode plan --tools Read
+goto :done
+
+:with_mcp
+"%NODE%" "%ENTRY%" --serve --port %PORT% --session-id f1voice --model %MODEL% ^
+  --permission-mode dontAsk --tools "" --mcp-config "%MCP_CFG%" --strict-mcp-config
+:done
 
 echo.
 echo [gateway exited]

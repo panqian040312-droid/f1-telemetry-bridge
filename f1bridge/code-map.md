@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-26 01:39　文件 84 个　函数 804 个
+生成时间：2026-12-26 01:47　文件 85 个　函数 823 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -28,7 +28,7 @@
 | `check-index.py` | 173 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
 | `coach.py` | 1163 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
 | `codemap.py` | 645 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
-| `context.py` | 470 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py |
+| `context.py` | 473 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py, mcp_tools.py |
 | `corners.py` | 250 | 把一圈切成弯：每个弯的弯心、刹车点、刹车距离、挡位、进出弯速度。 | — | — |
 | `desktop_icon.py` | 149 | 在桌面生成一个带 F1 图标的「F1控制台」快捷方式。 | — | — |
 | `drive.py` | 357 | 逐帧跑法分析：锁死、跑出赛道、逐圈速度对比 | — | — |
@@ -52,6 +52,7 @@
 | `lv_sat.py` | 144 | 把遥测轨迹叠到拉斯维加斯卫星底图上。 | — | — |
 | `lv_shape.py` | 127 | 拉斯维加斯赛道形状图（无底图，坐标来自遥测，形状精确）+ 分段速度着色。 | — | — |
 | `manualtyre.py` | 144 | 对手轮胎手动录入（你能看到，就由你报，我们记）。 | — | listen.py, rivals.py |
+| `mcp_tools.py` | 375 | F1 遥测 MCP 工具层（只读，stdio JSON-RPC）—— 给 CLI 网关里的云端模型调本地数据。 | context | sup.py |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
 | `packets.py` | 1130 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, ers_plan.py, lapdata.py, racestrategy.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py, trackmap.py |
@@ -80,7 +81,7 @@
 | `setup-hooks.py` | 76 | 把 tools/pre-commit 装进 .git/hooks/pre-commit。 | — | — |
 | `speech.py` | 312 | 喇叭的唯一出口：所有 TTS 都从这里走，所以能被"掐断"。 | duck, tts_edge | bridge.py, radio.py, voice.py |
 | `stint_fit.py` | 888 | 轮胎退化拟合 v2（P1，赛后历史分析）。 | garage, lapdata, tyre_labels | race_report.py |
-| `sup.py` | 627 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | — | healthcheck.py, panel.py |
+| `sup.py` | 646 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | mcp_tools | healthcheck.py, panel.py |
 | `telemetry_view.py` | 241 | telemetry_view —— 生成「单圈逐帧分析」网页（仿 Racenet Detailed Analysis）。 | — | — |
 | `trace.py` | 416 | trace —— 需求 / 代码 / 官方规格 三层双向索引（可倒查）。 | packets | — |
 | `trackmap.py` | 167 | 赛道轮廓：从遥测里自动找出每个弯和每段直道（不靠手写表）。 | packets | ers_plan.py |
@@ -131,6 +132,10 @@
 | `/api/v1/runs` | `listen.py` |
 | `/api/v1/runs/%s/stream` | `listen.py` |
 | `/state` | `listen.py` |
+| `/laps` | `mcp_tools.py` |
+| `/state` | `mcp_tools.py` |
+| `/strategy` | `mcp_tools.py` |
+| `/weather` | `mcp_tools.py` |
 | `/laps` | `practice.py` |
 | `/state` | `practice.py` |
 | `/api/identity/secured` | `racenet.py` |
@@ -210,6 +215,7 @@
 | `align_31.json` | `lv_gates.py` |
 | `gates_centerline.json` | `lv_gates.py` |
 | `rivals_manual.json` | `manualtyre.py` |
+| `mcp.log` | `mcp_tools.py` |
 | `audio/last.wav` | `mic_check.py` |
 | `last_speech.wav` | `mic_check.py` |
 | `level_mic.wav` | `mic_check.py` |
@@ -251,6 +257,7 @@
 | `garage.db` | `stint_fit.py` |
 | `json` | `stint_fit.py` |
 | `apikey.txt` | `sup.py` |
+| `mcp_f1.json` | `sup.py` |
 | `ptt.txt` | `sup.py` |
 | `status.txt` | `sup.py` |
 | `stop.flag` | `sup.py` |
@@ -721,6 +728,20 @@
 - `lookup()` L81 — 按当前圈取某车的手动配方。太旧就返回 None（默认 6 圈）。
 - `parse()` L92 — 从一句中文里抠出 (车名, 配方, 圈号)。
 
+### `mcp_tools.py`
+
+- `t_briefing()` L136 — 同语音 AI 的情报简报，直接复用 context.build()。
+- `t_state()` L149
+- `t_strategy()` L185
+- `t_laps()` L192
+- `t_compare()` L221
+- `t_weather()` L251
+- `call_tool()` L262 — 执行一个工具：返回 (text, is_error, meta)，写一行日志。不抛异常。
+- `handle()` L285 — 处理一条 JSON-RPC 消息。返回要写回的 dict；通知（无 id）返回 None。
+- `serve()` L316 — stdio 主循环：一行一条 JSON-RPC，写回一行一条。
+- `write_config()` L333 — 写 CLI 用的 --mcp-config 文件（command 用当前 Python 的绝对路径）。返回路径。
+- `main()` L347
+
 ### `mic_check.py`
 
 - `snap()` L71
@@ -1023,14 +1044,14 @@
 - `open_log()` L212 — 返回打开的文件对象（不是路径！spawn 要拿它当 stdout）
 - `spawn()` L221 — 起一个没有窗口的子进程。
 - `start_gateway()` L279
-- `game_udp_port()` L325 — 读游戏 XML 里的 <udp port="...">，读不到返回 None。
-- `game_udp_broadcast()` L349 — 游戏 XML 里 <udp broadcast="true"> 吗？读不到当 False。
-- `start_bridge()` L368
-- `start_replaycap()` L414 — 22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。
-- `read_ptt_button()` L429 — ptt.txt 里存着"说话键"是方向盘第几号按钮（wheel.py --pick 写的）。
-- `start_voice()` L444
-- `stop_all()` L483
-- `main()` L523
+- `game_udp_port()` L344 — 读游戏 XML 里的 <udp port="...">，读不到返回 None。
+- `game_udp_broadcast()` L368 — 游戏 XML 里 <udp broadcast="true"> 吗？读不到当 False。
+- `start_bridge()` L387
+- `start_replaycap()` L433 — 22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。
+- `read_ptt_button()` L448 — ptt.txt 里存着"说话键"是方向盘第几号按钮（wheel.py --pick 写的）。
+- `start_voice()` L463
+- `stop_all()` L502
+- `main()` L542
 
 ### `telemetry_view.py`
 

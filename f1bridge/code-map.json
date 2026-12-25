@@ -1927,7 +1927,7 @@
  },
  "context.py": {
   "doc": "给 AI 工程师喂的\"情报简报\"。",
-  "lines": 470,
+  "lines": 473,
   "funcs": [
    {
     "name": "_get",
@@ -3611,6 +3611,162 @@
   "is_http": false,
   "files": [
    "rivals_manual.json"
+  ],
+  "tables": [],
+  "udp": {},
+  "has_main": true
+ },
+ "mcp_tools.py": {
+  "doc": "F1 遥测 MCP 工具层（只读，stdio JSON-RPC）—— 给 CLI 网关里的云端模型调本地数据。",
+  "lines": 375,
+  "funcs": [
+   {
+    "name": "_log",
+    "line": 79,
+    "args": 1,
+    "doc": "追加一行 JSON 到 logs/mcp.log；失败绝不影响工具返回。",
+    "private": true
+   },
+   {
+    "name": "_digest",
+    "line": 89,
+    "args": 1,
+    "doc": "参数摘要：只留短字符串，防大参数灌日志。",
+    "private": true
+   },
+   {
+    "name": "_http",
+    "line": 98,
+    "args": 2,
+    "doc": "GET 桥的接口，返回 (文本, 错误)。不抛异常。",
+    "private": true
+   },
+   {
+    "name": "_json",
+    "line": 107,
+    "args": 2,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "_fresh",
+    "line": 117,
+    "args": 1,
+    "doc": "状态新鲜度：silentForSec 是距上一包的秒数；没有包时为 None。",
+    "private": true
+   },
+   {
+    "name": "_trim",
+    "line": 130,
+    "args": 2,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "t_briefing",
+    "line": 136,
+    "args": 1,
+    "doc": "同语音 AI 的情报简报，直接复用 context.build()。",
+    "private": false
+   },
+   {
+    "name": "t_state",
+    "line": 149,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "t_strategy",
+    "line": 185,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "t_laps",
+    "line": 192,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "_fmt_ms",
+    "line": 214,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "t_compare",
+    "line": 221,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "t_weather",
+    "line": 251,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "call_tool",
+    "line": 262,
+    "args": 3,
+    "doc": "执行一个工具：返回 (text, is_error, meta)，写一行日志。不抛异常。",
+    "private": false
+   },
+   {
+    "name": "handle",
+    "line": 285,
+    "args": 1,
+    "doc": "处理一条 JSON-RPC 消息。返回要写回的 dict；通知（无 id）返回 None。",
+    "private": false
+   },
+   {
+    "name": "_send",
+    "line": 311,
+    "args": 1,
+    "doc": "",
+    "private": true
+   },
+   {
+    "name": "serve",
+    "line": 316,
+    "args": 0,
+    "doc": "stdio 主循环：一行一条 JSON-RPC，写回一行一条。",
+    "private": false
+   },
+   {
+    "name": "write_config",
+    "line": 333,
+    "args": 1,
+    "doc": "写 CLI 用的 --mcp-config 文件（command 用当前 Python 的绝对路径）。返回路径。",
+    "private": false
+   },
+   {
+    "name": "main",
+    "line": 347,
+    "args": 0,
+    "doc": "",
+    "private": false
+   }
+  ],
+  "classes": [],
+  "imports": [
+   "context"
+  ],
+  "routes": [
+   "/laps",
+   "/state",
+   "/strategy",
+   "/weather"
+  ],
+  "is_http": false,
+  "files": [
+   "mcp.log"
   ],
   "tables": [],
   "udp": {},
@@ -6297,7 +6453,7 @@
  },
  "sup.py": {
   "doc": "后台总管：把三个服务全丢到后台，一个窗口都不留。",
-  "lines": 627,
+  "lines": 646,
   "funcs": [
    {
     "name": "_gw_roots",
@@ -6406,67 +6562,70 @@
    },
    {
     "name": "game_udp_port",
-    "line": 325,
+    "line": 344,
     "args": 0,
     "doc": "读游戏 XML 里的 <udp port=\"...\">，读不到返回 None。",
     "private": false
    },
    {
     "name": "game_udp_broadcast",
-    "line": 349,
+    "line": 368,
     "args": 0,
     "doc": "游戏 XML 里 <udp broadcast=\"true\"> 吗？读不到当 False。",
     "private": false
    },
    {
     "name": "start_bridge",
-    "line": 368,
+    "line": 387,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "start_replaycap",
-    "line": 414,
+    "line": 433,
     "args": 0,
     "doc": "22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。",
     "private": false
    },
    {
     "name": "read_ptt_button",
-    "line": 429,
+    "line": 448,
     "args": 0,
     "doc": "ptt.txt 里存着\"说话键\"是方向盘第几号按钮（wheel.py --pick 写的）。",
     "private": false
    },
    {
     "name": "start_voice",
-    "line": 444,
+    "line": 463,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "stop_all",
-    "line": 483,
+    "line": 502,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 523,
+    "line": 542,
     "args": 0,
     "doc": "",
     "private": false
    }
   ],
   "classes": [],
-  "imports": [],
+  "imports": [
+   "mcp_tools"
+  ],
   "routes": [],
   "is_http": false,
   "files": [
    "apikey.txt",
+   "mcp_f1.json",
    "ptt.txt",
    "status.txt",
    "stop.flag",

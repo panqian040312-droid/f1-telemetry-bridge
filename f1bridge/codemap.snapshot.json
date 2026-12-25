@@ -442,7 +442,7 @@
    "/strategy"
   ],
   "files": [],
-  "lines": 470
+  "lines": 473
  },
  "corners.py": {
   "funcs": [
@@ -806,6 +806,39 @@
    "rivals_manual.json"
   ],
   "lines": 144
+ },
+ "mcp_tools.py": {
+  "funcs": [
+   "_digest",
+   "_fmt_ms",
+   "_fresh",
+   "_http",
+   "_json",
+   "_log",
+   "_send",
+   "_trim",
+   "call_tool",
+   "handle",
+   "main",
+   "serve",
+   "t_briefing",
+   "t_compare",
+   "t_laps",
+   "t_state",
+   "t_strategy",
+   "t_weather",
+   "write_config"
+  ],
+  "routes": [
+   "/laps",
+   "/state",
+   "/strategy",
+   "/weather"
+  ],
+  "files": [
+   "mcp.log"
+  ],
+  "lines": 375
  },
  "mic_check.py": {
   "funcs": [
@@ -1395,6 +1428,7 @@
   "routes": [],
   "files": [
    "apikey.txt",
+   "mcp_f1.json",
    "ptt.txt",
    "status.txt",
    "stop.flag",
@@ -1403,7 +1437,7 @@
    "停止        双击 stop-all.cmd",
    "收到 stop.flag"
   ],
-  "lines": 627
+  "lines": 646
  },
  "telemetry_view.py": {
   "funcs": [

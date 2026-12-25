@@ -115,3 +115,14 @@ MCP 适配、标准导出、Agent 接手安装与故障诊断。保持接口稳�
 ## 七、最终判断
 
 两个项目并非同一架构：对方更强调成熟启动器与游戏内深度集成；本项目强调独立 Python 遥测/策略/语音系统、练习赛数据建模及外部联机使用路线。最值得吸收的是**事件处理、工具接口和可观测性设计**，而不是整体迁移技术栈。项目差异与功能完整度仍需以源码及真实比赛验证为准。
+
+---
+
+## 附：B 项（MCP 只读工具适配层）落地记录（2026-12-26）
+
+- 前提已通：CLI 2.167.0 带本机登录态 `--serve` 可用；实测 `--permission-mode plan` 的 Plan agent `grantMcpAccess=false` 拿不到 MCP，默认 MCP 工具又被延迟加载挡住；可用组合是 `CODEBUDDY_DEFER_TOOL_LOADING=0` + `--permission-mode dontAsk` + `--tools ""` + `--mcp-config <file> --strict-mcp-config`（内置工具全关，模型只能调 MCP 工具）。
+- 已实现：`f1bridge/mcp_tools.py`（stdio JSON-RPC，只读）——`f1_briefing` / `f1_race_state` / `f1_strategy` / `f1_laps` / `f1_compare_laps` / `f1_weather`，全走桥 8765 现有 HTTP 接口；`logs/mcp.log` 记工具名、请求号、参数摘要、耗时、新鲜度、状态、异常摘要；桥没开返回"没响应、别猜数字"。
+- 接入：`sup.start_gateway()` 生成 `run/ai/mcp_f1.json` 并挂 `--mcp-config`，CLI 起不来仍退回 `ai_direct.py`（无工具）；`start-serve-f1.cmd` 同步。
+- 测试：`tests/test_mcp_tools.py` 54 条（清单/取数/过期/桥没开/坏参数/日志/协议/子进程）；端到端实测（网关 + 假桥）：5.3 秒答出"第 4/20 圈、C3、38.5kg、ERS 62%"，实际调用了 `f1_briefing` + `f1_race_state`。
+- 顺带修：`context.py` 回退那段引用未定义变量 `full`（应为 `st`），此前每次拼情报都 NameError。
+- 未做：HTTP 传输（只做了 stdio）、其他 AI CLI 兼容性实测、工具 schema 版本号字段、并发压测（现为单线程 stdio 顺序处理）。
