@@ -16,6 +16,13 @@
     桥跑的那份 Python 和治理脚本那份版本不同，pycaw 要各装一遍
     还拖 comtypes/psutil。这里只用 5 个接口、7 个虚表槽，纯标准库两个版本通吃。
 
+恢复安全（2026-12-26 代码审查 F1~F5 返工）：
+    · 先把原音量写进 run/duck.json 再动音量；写盘失败就不压（音量原样）。
+    · 每步 SetMasterVolume 都查 HRESULT；压到一半失败立刻退回原值，退不回就留记录。
+    · restore 只删"真正还原成功 / 确认会话已结束"的记录；失败或扫描没走全的都留着，
+      下次 duck()/restore()/recover() 会先重试，不会把原音量的依据弄丢。
+    · 重入计数只在真压住之后才算数；没目标 / 关掉 / 失败时 _depth 保持 0。
+
 失败不拦播报：没声卡、COM 拒绝、权限不够 —— 一律当没压，照常说。
 可调环境变量：
     F1_DUCK=0|off        关掉整个功能（默认开）
@@ -42,8 +49,9 @@ DEFAULT_PROCS = "f1_25.exe,f1_25_dx12.exe"
 DEFAULT_RATIO = 0.40
 
 _lock = threading.RLock()
-_saved = {}             # 会话实例 id -> 压低前的原始音量（本进程正压着的）
-_depth = 0              # duck() 重入计数
+_saved = {}             # 会话实例 id -> 压低前的原始音量（已压住 / 还没还原成功的都在这）
+_depth = 0              # game_ducked 重入计数：只在"确实有压住的会话"时 >0
+
 
 # ------------------------------------------------------------------ 配置（纯逻辑，可测）
 
@@ -83,6 +91,8 @@ PV = ctypes.POINTER(ctypes.c_void_p)
 CLSCTX_ALL = 23
 DEV_STATE_ACTIVE = 1
 eRENDER = 0
+COINIT_APARTMENTTHREADED = 2
+RPC_E_CHANGED_MODE = 0x80010106
 
 
 class GUID(ctypes.Structure):
@@ -123,14 +133,24 @@ if os.name == "nt":
 
 
 def _enter_com():
-    """当前线程 CoInitializeEx 一次（STA，和常规音频会话用法一致）。有别的模式也凑合用。"""
-    if getattr(_tls, "ready", False) or os.name != "nt":
-        return
-    _tls.ready = True
+    """当前线程 CoInitializeEx 一次，返回这个线程能不能用 COM。
+
+    S_OK / S_FALSE（早已初始化）= 可用；
+    RPC_E_CHANGED_MODE（线程已被别人按别的套间模式初始化过）= COM 本来就能用，照样可用；
+    其它失败 = 不可用，这个线程之后不再重试。
+    """
+    if os.name != "nt":
+        return False
+    state = getattr(_tls, "com", None)
+    if state is not None:
+        return state
     try:
-        _ole32.CoInitializeEx(None, 2)      # COINIT_APARTMENTTHREADED
+        hr = _ole32.CoInitializeEx(None, COINIT_APARTMENTTHREADED) & 0xFFFFFFFF
     except Exception:
-        pass
+        _tls.com = False
+        return False
+    _tls.com = hr in (0, 1, RPC_E_CHANGED_MODE)
+    return _tls.com
 
 
 def _vcall(ptr, slot, restype, argtypes, *args):
@@ -167,37 +187,45 @@ def _exe_name(pid):
 
 
 def _visit_session(sess, fn):
-    """看一个音频会话：拿实例 id / PID / 音量，回调 fn(inst, exe, pid, level, set_level)。"""
+    """看一个音频会话并调 fn(inst, exe, pid, level, set_level)。
+
+    True = 读到了并回调过（系统声音会话 exe 为空串，也照样回调，让上层能记"见过这个 id"）；
+    False = 这个会话没读成功 —— 上层把整次扫描记成"不完整"，
+            免得没扫到的会话被误判成"已消失"而丢掉恢复记录。
+    """
     s2 = ctypes.c_void_p()
     hr = _vcall(sess, 0, HRESULT, (ctypes.POINTER(GUID), PV),
                 ctypes.byref(IID_CTRL2), ctypes.byref(s2))
     if hr != 0 or not s2.value:
-        return
+        return False
     try:
         pid = wintypes.DWORD(0)
-        _vcall(s2.value, 14, HRESULT, (ctypes.POINTER(wintypes.DWORD),), ctypes.byref(pid))
+        if _vcall(s2.value, 14, HRESULT, (ctypes.POINTER(wintypes.DWORD),),
+                  ctypes.byref(pid)) != 0:
+            return False
         raw = ctypes.c_void_p()
         hr = _vcall(s2.value, 13, HRESULT, (PV,), ctypes.byref(raw))
-        inst = ctypes.wstring_at(raw.value) if (hr == 0 and raw.value) else "pid:%d" % pid.value
-        if raw.value:
-            _ole32.CoTaskMemFree(raw.value)
+        if hr != 0 or not raw.value:
+            return False
+        inst = ctypes.wstring_at(raw.value)
+        _ole32.CoTaskMemFree(raw.value)
         exe = _exe_name(pid.value)
-        if not exe:
-            return
         vol = ctypes.c_void_p()
         hr = _vcall(s2.value, 0, HRESULT, (ctypes.POINTER(GUID), PV),
                     ctypes.byref(IID_VOL), ctypes.byref(vol))
         if hr != 0 or not vol.value:
-            return
+            return False
         try:
             lvl = c_float(0.0)
             if _vcall(vol.value, 4, HRESULT, (ctypes.POINTER(c_float),), ctypes.byref(lvl)) != 0:
-                return
+                return False
 
             def set_level(v):
-                return _vcall(vol.value, 3, HRESULT, (c_float, ctypes.c_void_p), c_float(v), None)
+                return _vcall(vol.value, 3, HRESULT, (c_float, ctypes.c_void_p),
+                              c_float(v), None) & 0xFFFFFFFF
 
             fn(inst, exe, pid.value, lvl.value, set_level)
+            return True
         finally:
             _release(vol.value)
     finally:
@@ -205,29 +233,33 @@ def _visit_session(sess, fn):
 
 
 def _sessions_of_device(dev, fn):
-    """一台输出设备上的全部会话。"""
+    """一台输出设备上的全部会话。True = 完整走完；False = 中途 COM 失败。"""
     mgr = ctypes.c_void_p()
     hr = _vcall(dev, 3, HRESULT, (ctypes.POINTER(GUID), wintypes.DWORD, ctypes.c_void_p, PV),
                 ctypes.byref(IID_SMGR2), CLSCTX_ALL, None, ctypes.byref(mgr))
     if hr != 0 or not mgr.value:
-        return
+        return False
     try:
         senum = ctypes.c_void_p()
         if _vcall(mgr.value, 5, HRESULT, (PV,), ctypes.byref(senum)) != 0 or not senum.value:
-            return
+            return False
         try:
             cnt = c_int(0)
             if _vcall(senum.value, 3, HRESULT, (ctypes.POINTER(c_int),), ctypes.byref(cnt)) != 0:
-                return
+                return False
+            ok = True
             for i in range(cnt.value):
                 sess = ctypes.c_void_p()
                 if _vcall(senum.value, 4, HRESULT, (c_int, PV), i, ctypes.byref(sess)) != 0:
+                    ok = False
                     continue
                 if sess.value:
                     try:
-                        _visit_session(sess.value, fn)
+                        if not _visit_session(sess.value, fn):
+                            ok = False
                     finally:
                         _release(sess.value)
+            return ok
         finally:
             _release(senum.value)
     finally:
@@ -235,35 +267,43 @@ def _sessions_of_device(dev, fn):
 
 
 def _for_sessions(fn):
-    """枚举所有在用输出设备（不只默认设备——游戏可能挂在切走前的那台上）的会话。"""
-    if os.name != "nt":
-        return
-    _enter_com()
+    """枚举所有在用输出设备（不只默认设备——游戏可能挂在切走前的那台上）的会话。
+
+    True = 完整扫完所有设备的所有会话；False = COM 中途失败 / 一台在用输出设备都没有。
+    """
+    if os.name != "nt" or not _enter_com():
+        return False
     enum = ctypes.c_void_p()
     hr = _ole32.CoCreateInstance(ctypes.byref(CLSID_ENUM), None, CLSCTX_ALL,
                                  ctypes.byref(IID_ENUM), ctypes.byref(enum))
     if hr != 0 or not enum.value:
-        return
+        return False
+    ok = True
     try:
         coll = ctypes.c_void_p()
         hr = _vcall(enum.value, 3, HRESULT, (c_int, wintypes.DWORD, PV),
                     eRENDER, DEV_STATE_ACTIVE, ctypes.byref(coll))
         if hr != 0 or not coll.value:
-            return
+            return False
         try:
             n = wintypes.UINT(0)
             if _vcall(coll.value, 3, HRESULT, (ctypes.POINTER(wintypes.UINT),),
                       ctypes.byref(n)) != 0:
-                return
+                return False
+            if n.value == 0:
+                return False            # 一台输出设备都没有：不能断定会话"已消失"
             for i in range(n.value):
                 dev = ctypes.c_void_p()
                 if _vcall(coll.value, 4, HRESULT, (wintypes.UINT, PV),
                           i, ctypes.byref(dev)) != 0 or not dev.value:
+                    ok = False
                     continue
                 try:
-                    _sessions_of_device(dev.value, fn)
+                    if not _sessions_of_device(dev.value, fn):
+                        ok = False
                 finally:
                     _release(dev.value)
+            return ok
         finally:
             _release(coll.value)
     finally:
@@ -273,53 +313,102 @@ def _for_sessions(fn):
 # ------------------------------------------------------------------ 音量操作
 
 def _ramp(set_level, start, end, steps=4, gap=0.02):
-    """渐变，不要一下子跳 —— 音量阶跃会被听成「卡了一下」。失败就算了。"""
+    """音量渐变；每一步都查 HRESULT，任何一步失败立刻停并返回 False。"""
     for i in range(1, steps + 1):
         try:
-            set_level(start + (end - start) * i / steps)
+            hr = set_level(start + (end - start) * i / steps)
         except Exception:
-            return
+            return False
+        if hr != 0:
+            return False
         if i < steps:
             time.sleep(gap)
+    return True
+
+
+def _set_once(set_level, value):
+    try:
+        return set_level(value) == 0
+    except Exception:
+        return False
 
 
 def _apply_duck(targets, r):
+    """压低匹配会话。先落盘恢复记录再动音量；返回实际压住的会话 id 列表。"""
     hit = []
 
     def visit(inst, exe, pid, level, set_level):
-        if exe not in targets or level <= 0.005:
+        if exe not in targets or level <= 0.005 or inst in _saved:
             return
-        _ramp(set_level, level, level * r)
-        _saved[inst] = level
-        hit.append(inst)
+        pending = dict(_saved)
+        pending[inst] = level
+        if not _write_state(pending):
+            return                      # 记不下恢复依据就不动音量（否则可能永久压低）
+        if _ramp(set_level, level, level * r):
+            _saved[inst] = level
+            hit.append(inst)
+            return
+        # 压到一半失败：立刻退回原值；退不回就留下记录，等 restore/recover 重试
+        if _set_once(set_level, level):
+            if _saved:
+                _write_state(_saved)
+            else:
+                _clear_state()
+        else:
+            _saved[inst] = level
+            hit.append(inst)
 
-    _for_sessions(visit)
+    try:
+        _for_sessions(visit)
+    except Exception:
+        pass
     return hit
 
 
 def _apply_restore(saved):
-    done = []
+    """尽量把 saved 里的会话还原。返回 (done, keep)：
+
+    done —— 已还原成功的会话 id；
+    keep —— 没还原成功、或扫描没走全无法断定会话已结束的（留着下次重试）。
+    扫描完整且确实没再出现的会话 = 应用已退出/会话已结束，记录作废（不算 keep）。
+    """
+    if not saved:
+        return set(), set()
+    done, failed, seen = set(), set(), set()
 
     def visit(inst, exe, pid, level, set_level):
+        seen.add(inst)
         orig = saved.get(inst)
-        if orig is None:
+        if orig is None or inst in done or inst in failed:
             return
-        _ramp(set_level, level, orig)
-        done.append(inst)
+        if _ramp(set_level, level, orig):
+            done.add(inst)
+        else:
+            failed.add(inst)
 
-    _for_sessions(visit)
-    return len(done)
+    try:
+        complete = _for_sessions(visit)
+    except Exception:
+        complete = False
+    keep = set(failed)
+    if not complete:
+        for inst in saved:
+            if inst not in done and inst not in failed:
+                keep.add(inst)          # 没扫全：没见到不等于会话结束了
+    return done, keep
 
 
 def _write_state(saved):
+    """原子写 run/duck.json。返回是否写成功 —— 失败时调用方不得动音量/删记录。"""
     try:
         os.makedirs(RUNDIR, exist_ok=True)
         tmp = STATE_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(saved, f)
         os.replace(tmp, STATE_FILE)
+        return True
     except OSError:
-        pass
+        return False
 
 
 def _read_state():
@@ -338,35 +427,56 @@ def _clear_state():
         pass
 
 
+def _retry_locked():
+    """把 _saved 里记着的（上轮没恢复成功的 / 上次硬杀留下的）再还原一遍。返回还原路数。"""
+    if not _saved:
+        return 0
+    snap = dict(_saved)
+    done, keep = _apply_restore(snap)
+    _saved.clear()
+    for k in keep:
+        _saved[k] = snap[k]
+    if _saved:
+        _write_state(_saved)
+    else:
+        _clear_state()
+    return len(done)
+
+
 # ------------------------------------------------------------------ 对外四个函数
 
 def duck():
-    """压低目标进程的会话音量并记住原值。返回压了几路（0 = 没找到游戏或没开）。"""
+    """压低目标进程的会话音量。返回本次实际压住的会话数（0 = 没找到/关掉/写盘失败）。"""
     global _depth
     with _lock:
         if _depth > 0:
             _depth += 1
             return len(_saved)
-        _depth = 1
-        if not enabled():
-            return 0
-        r = duck_ratio()
-        targets = target_procs()
-        if r >= 1.0 or not targets:
-            return 0
+        # 先接管遗留记录：上次硬杀留下的（文件里）或上轮 restore 没成功的（内存里）
+        for k, v in _read_state().items():
+            _saved.setdefault(k, v)
+        if _saved:
+            _retry_locked()
         try:
-            _recover_locked()               # 上次被硬杀留下的，先还原再压
-            _saved.clear()
-            hit = _apply_duck(targets, r)
-            if hit:
-                _write_state(_saved)
-            return len(hit)
+            r = duck_ratio()
+            targets = target_procs()
         except Exception:
+            r, targets = 1.0, set()
+        if not enabled() or r >= 1.0 or not targets:
+            _depth = 1 if _saved else 0
             return 0
+        before = set(_saved)
+        try:
+            hit = _apply_duck(targets, r)
+        except Exception:
+            hit = [k for k in _saved if k not in before]
+        if _saved:
+            _depth = 1
+        return len(hit)
 
 
 def restore():
-    """恢复 duck() 压下去的音量。重入计数归零才真恢复。"""
+    """恢复 duck() 压下去的音量。重入计数归零才真恢复；失败项保留记录等重试。"""
     global _depth
     with _lock:
         if _depth <= 0:
@@ -374,34 +484,32 @@ def restore():
         _depth -= 1
         if _depth > 0:
             return 0
-        saved = dict(_saved)
+        snap = dict(_saved)
         _saved.clear()
         try:
-            n = _apply_restore(saved)
+            done, keep = _apply_restore(snap)
         except Exception:
-            n = 0
-        _clear_state()
-        return n
+            done, keep = set(), set(snap)
+        for k in keep:
+            _saved[k] = snap[k]
+        if _saved:
+            _write_state(_saved)
+        else:
+            _clear_state()
+        return len(done)
 
 
 def recover():
-    """把上次进程被硬杀（taskkill /F 等）没恢复的音量还给游戏。启动时或下次说话前调。"""
+    """启动 / 下次开口前调：把上次进程被硬杀（或上轮失败）没还的音量还回去。返回还原路数。"""
     with _lock:
         if _depth > 0:
             return 0
-        return _recover_locked()
-
-
-def _recover_locked():
-    saved = _read_state()
-    if not saved:
-        return 0
-    try:
-        n = _apply_restore(saved)
-    except Exception:
-        n = 0
-    _clear_state()
-    return n
+        saved = _read_state()
+        if not saved:
+            return 0
+        for k, v in saved.items():
+            _saved.setdefault(k, v)
+        return _retry_locked()
 
 
 class game_ducked:
@@ -423,11 +531,12 @@ class game_ducked:
 
 
 def list_sessions():
-    """诊断用：[(实例 id, exe, pid, 音量)]。"""
+    """诊断用：[(实例 id, exe, pid, 音量)]（只列有进程名的会话）。"""
     out = []
 
     def visit(inst, exe, pid, level, set_level):
-        out.append((inst, exe, pid, round(level, 3)))
+        if exe:
+            out.append((inst, exe, pid, round(level, 3)))
 
     try:
         _for_sessions(visit)

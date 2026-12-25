@@ -506,10 +506,11 @@
    "_parse_procs",
    "_ramp",
    "_read_state",
-   "_recover_locked",
    "_release",
+   "_retry_locked",
    "_selftest",
    "_sessions_of_device",
+   "_set_once",
    "_vcall",
    "_visit_session",
    "_write_state",
@@ -525,7 +526,7 @@
   "files": [
    "duck.json"
   ],
-  "lines": 469
+  "lines": 578
  },
  "ers.py": {
   "funcs": [

@@ -77,3 +77,26 @@
 - `packets.py:_parse_forecast()` 从 `parse_session()` 拆出（parse_session 原来改完 122 行超过 lint 120 上限）。
 
 新增测试：`tests/test_ported_fields.py`（26 条，合成包验证上述 6 项偏移与语义）。
+
+## 六、真实 2025 raw 回放验证（2026-12-26）
+
+审查意见要求"合成包测试不能替代真实包验证"。用本地一份 2025 格式原始录包（`raw/raw_20261212_204344_32300_00.bin`，约 3 秒）跑 `packets.parse_*` 逐条检查：
+**`bad: {}`（没有结构错位/越界/解析异常），新增与改动字段的观察值如下**（单份练习类录包，数值为统计口径）：
+
+| 字段 | 实测观察 | 结论 |
+|---|---|---|
+| `Session.formula` | 3004 个 Session 包全为 0 | 偏移不串（串了会落到非零随机值或越界）；本录包未出现非 0 取值，**语义未覆盖** |
+| 预报 `trackTempChange` / `airTempChange` | 每包 27 条；两字段 0 / 1 / 2 三种取值都出现 | 枚举与偏移对上 |
+| 预报 `sessionType(Id)` | 出现 1 / 9 / 14 / 15 / 16 | 原样透传，不夹紧到 0~2；枚举值域比预期宽 |
+| `Participants.aiControlled` | False 1204 条 / True 5418 条 | 真值两态都出现，bool 正常 |
+| `Participants.myTeam` | 全 False | 偏移不串；本录包不含玩家本人（或非该字段置位场景），**True 场景未覆盖** |
+| `Participants.networkId` | 1 或 255 两种 | 透传原始值，没被当 teamId 读串 |
+| `Participants.teamId` | 0–9 与 255 都有 | 255 仍走"无" |
+| `CarSetups.nextFrontWingValue` | 每包 22 车；3004 条值域 9.00–12.00（共 3 种取值） | 位置（22×50B 后 4B）与 float32 解释正确；`offsetGuessed` 全 0 |
+| `gridLap[*].resultStatus` | 每包 22 车；取值 2 或 0 | 步长 57B 没偏；枚举只见到这两态 |
+| `CarDamage` 四故障标志 | `drsFault/ersFault/engineBlown/engineSeized` 全 False，类型 bool | 偏移/类型对；**True 场景未覆盖** |
+
+**口径**：
+- `udp-coverage.md` 的 **273/282（97%）是静态字段识别率**（`udpcover.py` 扫 `packets.py` 有没有这个键），**不等于**真实包解析正确率，也不等于功能使用率。真实包正确率靠上表这类回放 + `tests/test_ported_fields.py` 合成包语义断言共同覆盖。
+- 单份 3 秒录包只证明"偏移/步长/类型/值域对，不串位"，未覆盖：正赛场景（`myTeam=True`、更多 `resultStatus` 枚举、故障=True、`formula` 非 0）。要覆盖这些取值需要对应场景的真 raw。
+- 短包 / 未知格式输入由既有 `flashback_protocol` 等测试覆盖（长度闸 `KNOWN_SIZES` 先拦，不进新字段解析）。
