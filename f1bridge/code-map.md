@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-26 01:32　文件 84 个　函数 802 个
+生成时间：2026-12-26 01:39　文件 84 个　函数 804 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -12,7 +12,7 @@
 | `_tyre_raw.py` | 106 | 开发期探针：从 raw/*.bin 里重建"按配方分组的每圈实测"（圈速 / 胎龄 / 四轮磨损 / 油）。 | packets | — |
 | `aec_probe.py` | 371 | 回声消除可行性探针 —— 先量数据，再决定要不要工程化。 | — | aec_test.py, mic_check.py |
 | `aec_test.py` | 577 | 回声消除测试台（网页版）—— 点一下按钮，结果直接看。 | aec_probe, listen | — |
-| `ai_direct.py` | 297 | AI 直连网关：替掉 codebuddy CLI 的 serve，直接用访问密钥调模型。 | — | calc.py |
+| `ai_direct.py` | 351 | AI 直连网关：替掉 codebuddy CLI 的 serve，直接用访问密钥调模型。 | — | calc.py |
 | `analysis.py` | 883 | 把桥收到的实时数据累积成"圈次日志"，并算出策略结论。 | — | bridge.py, replay.py |
 | `asr_cloud.py` | 199 | 腾讯云「一句话识别」—— 云端 ASR。 | — | listen.py |
 | `asr_test.py` | 348 | 语音测试台（网页版）：按住空格说话，立刻看到它听成了什么。 | listen | — |
@@ -22,7 +22,7 @@
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
 | `bridge.py` | 2647 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, rivals, speech, tray, ttslock | lapdata.py, replaytest.py |
 | `broadcast_audit.py` | 420 | 播报审计：这句话从"算出来"到"念出来"隔了多久，车又跑了多远。 | — | — |
-| `calc.py` | 205 | 让模型"临场算"——但它只出算式，数字由本地精确求值。 | ai_direct | — |
+| `calc.py` | 224 | 让模型"临场算"——但它只出算式，数字由本地精确求值。 | ai_direct | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
 | `check-apikey.py` | 93 | 检查 apikey.txt 格式对不对 —— 只看格式，不显示内容 | — | — |
 | `check-index.py` | 173 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
@@ -104,6 +104,7 @@
 | `/api/state` | `aec_test.py` |
 | `/audio/` | `aec_test.py` |
 | `/api/v1/runs` | `ai_direct.py` |
+| `/api/v1/runs/%s/stream` | `ai_direct.py` |
 | `/ask` | `asr_test.py` |
 | `/index.html` | `asr_test.py` |
 | `/recognize` | `asr_test.py` |
@@ -166,6 +167,7 @@
 | `pits.json` | `bridge.py` |
 | `warnings.log` | `bridge.py` |
 | `spoken.txt` | `broadcast_audit.py` |
+| `直连：没读到 apikey.txt` | `calc.py` |
 | `AI_question.json` | `chat.py` |
 | `apikey.txt` | `check-apikey.py` |
 | `F1控制台.cmd` | `check-index.py` |
@@ -371,8 +373,9 @@
 - `log()` L65
 - `read_key()` L69
 - `ask_model()` L83 — 调一次模型，流式累积，返回完整文本。失败抛异常。
-- `selftest()` L250
-- `main()` L268
+- `ask_via_gateway()` L122 — 经本机 8098 网关问一句（CLI 登录态或本文件自己都行），返回完整文本。失败抛异常。
+- `selftest()` L304
+- `main()` L322
 
 ### `analysis.py`
 
@@ -456,11 +459,11 @@
 
 ### `calc.py`
 
-- `safe_eval()` L64 — 只认数字和四则/幂/括号/白名单函数。非法一律抛 ValueError。
-- `parse_json()` L97 — 模型偶尔包 ```json，偶尔前后带废话，尽量捞出来。
-- `solve()` L111 — 问模型 → 拿算式 → 本地算。返回 dict，永不抛异常。
-- `check()` L139 — 求值器自检：不碰网络、不花 token。用实测里模型算错的那几道当靶子。
-- `main()` L176
+- `safe_eval()` L66 — 只认数字和四则/幂/括号/白名单函数。非法一律抛 ValueError。
+- `parse_json()` L99 — 模型偶尔包 ```json，偶尔前后带废话，尽量捞出来。
+- `solve()` L132 — 问模型 → 拿算式 → 本地算。返回 dict，永不抛异常。
+- `check()` L158 — 求值器自检：不碰网络、不花 token。用实测里模型算错的那几道当靶子。
+- `main()` L195
 
 ### `chat.py`
 

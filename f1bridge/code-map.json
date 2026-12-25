@@ -239,7 +239,7 @@
  },
  "ai_direct.py": {
   "doc": "AI 直连网关：替掉 codebuddy CLI 的 serve，直接用访问密钥调模型。",
-  "lines": 297,
+  "lines": 351,
   "funcs": [
    {
     "name": "log",
@@ -263,29 +263,36 @@
     "private": false
    },
    {
-    "name": "_worker",
+    "name": "ask_via_gateway",
     "line": 122,
+    "args": 4,
+    "doc": "经本机 8098 网关问一句（CLI 登录态或本文件自己都行），返回完整文本。失败抛异常。",
+    "private": false
+   },
+   {
+    "name": "_worker",
+    "line": 176,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "_gc",
-    "line": 149,
+    "line": 203,
     "args": 0,
     "doc": "",
     "private": true
    },
    {
     "name": "selftest",
-    "line": 250,
+    "line": 304,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 268,
+    "line": 322,
     "args": 0,
     "doc": "",
     "private": false
@@ -294,13 +301,14 @@
   "classes": [
    {
     "name": "Handler",
-    "line": 156,
+    "line": 210,
     "methods": 6
    }
   ],
   "imports": [],
   "routes": [
-   "/api/v1/runs"
+   "/api/v1/runs",
+   "/api/v1/runs/%s/stream"
   ],
   "is_http": true,
   "files": [
@@ -1252,39 +1260,46 @@
  },
  "calc.py": {
   "doc": "让模型\"临场算\"——但它只出算式，数字由本地精确求值。",
-  "lines": 205,
+  "lines": 224,
   "funcs": [
    {
     "name": "safe_eval",
-    "line": 64,
+    "line": 66,
     "args": 1,
     "doc": "只认数字和四则/幂/括号/白名单函数。非法一律抛 ValueError。",
     "private": false
    },
    {
     "name": "parse_json",
-    "line": 97,
+    "line": 99,
     "args": 1,
     "doc": "模型偶尔包 ```json，偶尔前后带废话，尽量捞出来。",
     "private": false
    },
    {
+    "name": "_ask_raw",
+    "line": 113,
+    "args": 2,
+    "doc": "拿模型原文：先直连（apikey.txt），不通再走 8098 网关（CLI 登录态）。",
+    "private": true
+   },
+   {
     "name": "solve",
-    "line": 111,
+    "line": 132,
     "args": 2,
     "doc": "问模型 → 拿算式 → 本地算。返回 dict，永不抛异常。",
     "private": false
    },
    {
     "name": "check",
-    "line": 139,
+    "line": 158,
     "args": 0,
     "doc": "求值器自检：不碰网络、不花 token。用实测里模型算错的那几道当靶子。",
     "private": false
    },
    {
     "name": "main",
-    "line": 176,
+    "line": 195,
     "args": 0,
     "doc": "",
     "private": false
@@ -1296,7 +1311,9 @@
   ],
   "routes": [],
   "is_http": false,
-  "files": [],
+  "files": [
+   "直连：没读到 apikey.txt"
+  ],
   "tables": [],
   "udp": {},
   "has_main": true

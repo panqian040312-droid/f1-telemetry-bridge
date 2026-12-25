@@ -119,6 +119,60 @@ def ask_model(prompt, key):
     return "".join(out)
 
 
+def ask_via_gateway(prompt, base=None, password=None, timeout=None):
+    """经本机 8098 网关问一句（CLI 登录态或本文件自己都行），返回完整文本。失败抛异常。
+
+    给 calc.py 这类不走语音、只要文本结果的小工具用：apikey 直连不通时的第二条路。
+    """
+    base = (base or os.getenv("F1_GATEWAY", "http://127.0.0.1:8098")).rstrip("/")
+    password = password or os.getenv("F1_GW_PASSWORD", "f1voice-2026")
+    timeout = timeout or TIMEOUT
+    hdr = {"X-CodeBuddy-Request": "1",
+           "Authorization": "Bearer " + password,
+           "Content-Type": "application/json"}
+    body = {
+        "id": "calc-" + str(int(time.time() * 1000)),
+        "type": "message", "version": "1.0",
+        "source": {"platform": "f1",
+                   "sender": {"id": "driver", "name": "driver"},
+                   "conversation": {"id": "calc-%d" % int(time.time() * 1000),
+                                    "type": "private"}},
+        "payload": {"text": prompt},
+    }
+    req = urllib.request.Request(base + "/api/v1/runs",
+                                 data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+                                 headers=hdr, method="POST")
+    with _OPENER.open(req, timeout=timeout) as r:
+        j = json.loads(r.read().decode("utf-8", "replace"))
+    run_id = ((j.get("data") or {}).get("runId")) if isinstance(j, dict) else None
+    if not run_id:
+        raise RuntimeError("网关没给 runId：%s" % str(j)[:100])
+    req2 = urllib.request.Request(base + "/api/v1/runs/%s/stream" % run_id, headers=hdr)
+
+    text, err = "", None
+    with _OPENER.open(req2, timeout=timeout) as r:
+        for rawline in r:
+            line = rawline.decode("utf-8", "replace").rstrip("\r\n")
+            if not line.startswith("data:"):
+                continue
+            try:
+                d = json.loads(line[5:].strip())
+            except ValueError:
+                continue
+            c = d.get("content") or {}
+            md = c.get("markdown") or c.get("text")
+            if md:
+                text = md                  # 网关给的是累积全文，不是增量
+            if d.get("status") in ("completed", "error"):
+                if d.get("status") == "error":
+                    err = d.get("error")
+                break
+    text = text.strip()
+    if not text:
+        raise RuntimeError("网关回答为空%s" % ("：%s" % str(err)[:100] if err else ""))
+    return text
+
+
 def _worker(run_id, prompt):
     key = read_key()
     if not key:

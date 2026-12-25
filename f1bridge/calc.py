@@ -31,6 +31,8 @@
 
 程序里调用：`from calc import solve` → `solve(question)` 返回
 `{"expr","unit","value","say","ok"}`，失败时 `ok=False` 并带 `why`。
+取算式两条路：先 apikey 直连（`ai_direct.ask_model`），不通再走 8098 网关
+（`ai_direct.ask_via_gateway`，CLI 本机登录态），两条都不通才报 `why`。
 """
 import argparse
 import ast
@@ -108,14 +110,31 @@ def parse_json(text):
     return json.loads(m.group(0))
 
 
+def _ask_raw(prompt, key=None):
+    """拿模型原文：先直连（apikey.txt），不通再走 8098 网关（CLI 登录态）。"""
+    from ai_direct import ask_model, read_key, ask_via_gateway
+    errs = []
+    k = key or read_key()
+    if k:
+        try:
+            return ask_model(prompt, k), ""
+        except Exception as e:
+            errs.append("直连：%s" % str(e)[:80])
+    else:
+        errs.append("直连：没读到 apikey.txt")
+    try:
+        return ask_via_gateway(prompt), ""
+    except Exception as e:
+        errs.append("网关：%s" % str(e)[:80])
+    return None, "；".join(errs)
+
+
 def solve(question, key=None):
     """问模型 → 拿算式 → 本地算。返回 dict，永不抛异常。"""
     try:
-        from ai_direct import ask_model, read_key
-        k = key or read_key()
-        if not k:
-            raise RuntimeError("读不到密钥")
-        raw = ask_model(PROMPT.replace("__Q__", question), k)
+        raw, err = _ask_raw(PROMPT.replace("__Q__", question), key)
+        if raw is None:
+            raise RuntimeError(err)
         d = parse_json(raw)
     except Exception as e:                      # 链路问题：老实报，不编
         return {"ok": False, "why": "取算式失败：%s" % e, "expr": None,

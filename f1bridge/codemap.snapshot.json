@@ -64,19 +64,21 @@
    "_gc",
    "_worker",
    "ask_model",
+   "ask_via_gateway",
    "log",
    "main",
    "read_key",
    "selftest"
   ],
   "routes": [
-   "/api/v1/runs"
+   "/api/v1/runs",
+   "/api/v1/runs/%s/stream"
   ],
   "files": [
    "apikey.txt",
    "✗ 缺失，去填 apikey.txt"
   ],
-  "lines": 297
+  "lines": 351
  },
  "analysis.py": {
   "funcs": [
@@ -279,6 +281,7 @@
  },
  "calc.py": {
   "funcs": [
+   "_ask_raw",
    "check",
    "main",
    "parse_json",
@@ -286,8 +289,10 @@
    "solve"
   ],
   "routes": [],
-  "files": [],
-  "lines": 205
+  "files": [
+   "直连：没读到 apikey.txt"
+  ],
+  "lines": 224
  },
  "chat.py": {
   "funcs": [
