@@ -255,7 +255,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2647
+  "lines": 2648
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -892,6 +892,7 @@
    "_enum",
    "_parse_forecast",
    "_setup_plausible",
+   "grid_count",
    "ms_to_time",
    "parse_car_damage",
    "parse_car_setups",
@@ -918,7 +919,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 1130
+  "lines": 1187
  },
  "panel.py": {
   "funcs": [
@@ -1280,7 +1281,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 95
+  "lines": 103
  },
  "session_view.py": {
   "funcs": [

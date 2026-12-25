@@ -708,7 +708,7 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 2647,
+  "lines": 2648,
   "funcs": [
    {
     "name": "_store_tables",
@@ -1048,49 +1048,49 @@
    },
    {
     "name": "game_udp_settings",
-    "line": 2188,
+    "line": 2189,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 2221,
+    "line": 2222,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 2233,
+    "line": 2234,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 2242,
+    "line": 2243,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 2281,
+    "line": 2282,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 2615,
+    "line": 2616,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 2627,
+    "line": 2628,
     "args": 0,
     "doc": "",
     "private": true
@@ -3948,186 +3948,193 @@
  },
  "packets.py": {
   "doc": "F1 25 UDP 包结构定义与解析",
-  "lines": 1130,
+  "lines": 1187,
   "funcs": [
    {
     "name": "_enum",
-    "line": 155,
+    "line": 170,
     "args": 2,
     "doc": "",
     "private": true
    },
    {
     "name": "ms_to_time",
-    "line": 166,
+    "line": 181,
     "args": 1,
     "doc": "毫秒 -> 可读圈速；0 或无效返回 None",
     "private": false
    },
    {
     "name": "sector_to_ms",
-    "line": 175,
+    "line": 190,
     "args": 2,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_header",
-    "line": 183,
+    "line": 198,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "_parse_forecast",
-    "line": 200,
+    "line": 215,
     "args": 1,
     "doc": "天气预报（64 条，每条给\"多少分钟后的天气 + 降雨概率\"）。",
     "private": true
    },
    {
     "name": "parse_session",
-    "line": 222,
+    "line": 237,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_lap_data",
-    "line": 330,
-    "args": 2,
+    "line": 345,
+    "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_telemetry",
-    "line": 371,
-    "args": 2,
+    "line": 386,
+    "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_status",
-    "line": 394,
-    "args": 2,
+    "line": 410,
+    "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_car_damage",
-    "line": 442,
-    "args": 2,
+    "line": 462,
+    "args": 3,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_event",
-    "line": 475,
+    "line": 497,
     "args": 2,
     "doc": "事件包（id=3）：只看两种。",
     "private": false
    },
    {
     "name": "parse_session_history",
-    "line": 553,
+    "line": 575,
+    "args": 1,
+    "doc": "",
+    "private": false
+   },
+   {
+    "name": "grid_count",
+    "line": 631,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "parse_grid_lap",
-    "line": 609,
-    "args": 1,
-    "doc": "22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。",
+    "line": 635,
+    "args": 2,
+    "doc": "22（2025）/ 24（2026）台车的圈数据——只取做 undercut/overcut 要用的那几个字段。",
     "private": false
    },
    {
     "name": "parse_grid_telemetry",
-    "line": 637,
-    "args": 1,
-    "doc": "22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。",
+    "line": 664,
+    "args": 2,
+    "doc": "全场每台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。",
     "private": false
    },
    {
     "name": "parse_grid_status",
-    "line": 662,
-    "args": 1,
-    "doc": "22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。",
+    "line": 690,
+    "args": 2,
+    "doc": "22 / 24 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。",
     "private": false
    },
    {
     "name": "parse_grid_damage",
-    "line": 677,
-    "args": 1,
-    "doc": "22 台车的磨损（四轮取最差）。",
+    "line": 706,
+    "args": 2,
+    "doc": "22 / 24 台车的磨损（四轮取最差）。",
     "private": false
    },
    {
     "name": "_setup_plausible",
-    "line": 728,
+    "line": 761,
     "args": 1,
     "doc": "一条调校数据像不像真的。文档算出来是 1129 字节、实测 1133，",
     "private": true
    },
    {
     "name": "parse_car_setups",
-    "line": 745,
-    "args": 1,
-    "doc": "调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。",
+    "line": 778,
+    "args": 2,
+    "doc": "调校包（5）：22（2025）/ 24（2026）台车的翼角、胎压、刹车偏置、悬挂、油量。",
     "private": false
    },
    {
     "name": "parse_final_classification",
-    "line": 802,
-    "args": 1,
+    "line": 836,
+    "args": 2,
     "doc": "成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。",
     "private": false
    },
    {
     "name": "parse_tyre_sets",
-    "line": 832,
-    "args": 1,
+    "line": 866,
+    "args": 2,
     "doc": "TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。",
     "private": false
    },
    {
     "name": "parse_motion",
-    "line": 893,
-    "args": 2,
+    "line": 927,
+    "args": 3,
     "doc": "Motion（包 0）：玩家车的横向/纵向 g 值与姿态。",
     "private": false
    },
    {
     "name": "parse_grid_motion",
-    "line": 916,
-    "args": 1,
-    "doc": "22 台车的世界坐标 —— 判\"并排、贴身、谁把谁挤出线\"只能靠它。",
+    "line": 954,
+    "args": 2,
+    "doc": "22（2025）/ 24（2026）台车的世界坐标 —— 判\"并排、贴身、谁把谁挤出线\"只能靠它。",
     "private": false
    },
    {
     "name": "parse_participants",
-    "line": 939,
-    "args": 1,
-    "doc": "Participants（包 4）：22 台车是谁。",
+    "line": 978,
+    "args": 2,
+    "doc": "Participants（包 4）：22（2025）/ 24（2026）台车是谁。",
     "private": false
    },
    {
     "name": "parse_lap_positions",
-    "line": 978,
-    "args": 1,
-    "doc": "LapPositions（包 15）：每一圈、每一台车的名次。",
+    "line": 1034,
+    "args": 2,
+    "doc": "LapPositions（包 15）：每一圈、每一台车（22/24）的名次。",
     "private": false
    },
    {
     "name": "parse_motion_ex",
-    "line": 1002,
+    "line": 1059,
     "args": 1,
     "doc": "Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。",
     "private": false
    },
    {
     "name": "parse_packet",
-    "line": 1041,
+    "line": 1098,
     "args": 1,
     "doc": "解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。",
     "private": false
@@ -4159,6 +4166,25 @@
     "14": 101,
     "15": 1131
    },
+   "KNOWN_SIZES_2026": {
+    "0": 1325,
+    "1": 926,
+    "2": 1399,
+    "3": 45,
+    "4": 1470,
+    "5": 1233,
+    "6": 1448,
+    "7": 1445,
+    "8": 1134,
+    "9": 1062,
+    "10": 1133,
+    "11": 1460,
+    "12": 231,
+    "13": 273,
+    "14": 104,
+    "15": 1231,
+    "16": 269
+   },
    "SESSION_LENGTH": {},
    "RECOVERY_MODE": {},
    "FLASHBACK_LIMIT": {},
@@ -4176,6 +4202,7 @@
    "DRIVER_STATUS": {},
    "FUEL_MIX": {},
    "ERS_MODE": {},
+   "ERS_MODE_2026": {},
    "RESULT_STATUS": {},
    "PENALTY_TYPE": {},
    "VISUAL_TYRE": {}
@@ -5832,12 +5859,12 @@
  },
  "selftest.py": {
   "doc": "冒烟测试：把每一种包的解析都跑一遍，确保不会炸",
-  "lines": 95,
+  "lines": 103,
   "funcs": [
    {
     "name": "header",
     "line": 21,
-    "args": 1,
+    "args": 2,
     "doc": "",
     "private": false
    },

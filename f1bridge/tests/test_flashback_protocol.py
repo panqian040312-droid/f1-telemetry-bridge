@@ -9,8 +9,8 @@
 覆盖：
   t01  parse_header 交出 overallFrameIdentifier（不再解出来就丢）
   t02  parse_event 解 FLBK 的 flashbackFrameId / flashbackSessionTime
-  t03  2025 包长全部 sizeOk；2026 包长全部 formatOk=False（含 4 个长度相同的包）
-  t04  bridge._reject_packet 对 2026 包拒绝并记 formatMismatch
+  t03  2025/2026 包长全部 sizeOk + formatOk；未知格式（2027）全部 formatOk=False
+  t04  bridge._reject_packet 对未知格式包拒绝并记 formatMismatch；2026 正常放行
   t05  真实 raw 逐条对账：事件后 fid 落到目标帧、随后数包内 sessionTime 落到目标时间
 """
 import os
@@ -90,49 +90,43 @@ def t02_event_flbk():
 
 
 def t03_size_and_format_gate():
-    """2025 长度：sizeOk=True / formatOk=True；2026 长度：formatOk=False。"""
-    # ---- 2025：按 KNOWN_SIZES 造出每个包长的空包，sizeOk 必须 True
-    bad25 = []
-    for pid, ln in pk.KNOWN_SIZES.items():
-        buf = bytearray(ln)
-        struct.pack_into("<H", buf, 0, 2025)
-        buf[2] = 25
-        buf[6] = pid
-        buf[27] = 4
-        try:
-            _, parsed = pk.parse_packet(bytes(buf))
-        except Exception as ex:            # noqa: BLE001
-            bad25.append((pid, "%s" % type(ex).__name__))
-            continue
-        if not parsed or not parsed.get("sizeOk") or not parsed.get("formatOk"):
-            bad25.append((pid, parsed and (parsed.get("sizeOk"), parsed.get("formatOk"))))
-    check("2025 全部 %d 种包：解析不崩 + sizeOk/formatOk 均 True" % len(pk.KNOWN_SIZES),
-          not bad25, bad25)
+    """2025/2026 长度：sizeOk=True / formatOk=True；未知格式：formatOk=False。"""
+    # ---- 2025 / 2026：按各自的 KNOWN_SIZES 造出每个包长的空包，sizeOk/formatOk 必须 True
+    for fmt, table in sorted(pk.KNOWN_SIZES_BY_FORMAT.items()):
+        bad = []
+        for pid, ln in table.items():
+            buf = bytearray(ln)
+            struct.pack_into("<H", buf, 0, fmt)
+            buf[2] = 25
+            buf[6] = pid
+            buf[27] = 4
+            try:
+                _, parsed = pk.parse_packet(bytes(buf))
+            except Exception as ex:            # noqa: BLE001
+                bad.append((pid, "%s" % type(ex).__name__))
+                continue
+            if not parsed or not parsed.get("sizeOk") or not parsed.get("formatOk"):
+                bad.append((pid, parsed and (parsed.get("sizeOk"), parsed.get("formatOk"))))
+        check("%d 全部 %d 种包：解析不崩 + sizeOk/formatOk 均 True" % (fmt, len(table)),
+              not bad, bad)
 
-    # ---- 2026：逐包长喂进去，全部 formatOk=False，且不崩
-    bad26 = []
-    same_len = []
+    # ---- 未知格式（2027）：同样字节长度也不许按任何布局解析
+    bad_un = []
     for pid, ln in LEN_2026.items():
         buf = bytearray(ln)
-        struct.pack_into("<H", buf, 0, 2026)
+        struct.pack_into("<H", buf, 0, 2027)
         buf[2] = 25
         buf[6] = pid
         buf[27] = 4
         try:
             _, parsed = pk.parse_packet(bytes(buf))
         except Exception as ex:            # noqa: BLE001
-            bad26.append((pid, "%s: %s" % (type(ex).__name__, str(ex)[:40])))
+            bad_un.append((pid, "%s: %s" % (type(ex).__name__, str(ex)[:40])))
             continue
         if not parsed or parsed.get("formatOk") is not False:
-            bad26.append((pid, parsed and parsed.get("formatOk")))
-        if parsed and parsed.get("sizeOk"):
-            same_len.append(pid)
-    check("2026 全部 %d 种包：不崩 + formatOk 全为 False" % len(LEN_2026),
-          not bad26, bad26)
-    # 4 个长度碰巧相同的包（Event/SessionHistory/TyreSets/MotionEx）：sizeOk 放行，
-    # 必须靠 formatOk 挡住 —— 这就是加格式闸的原因
-    check("长度相同的 4 个包（3/11/12/13）sizeOk 会放行，靠 formatOk 拦",
-          sorted(same_len) == [3, 11, 12, 13], same_len)
+            bad_un.append((pid, parsed and parsed.get("formatOk")))
+    check("未知格式 2027 全部 %d 种包：不崩 + formatOk 全为 False" % len(LEN_2026),
+          not bad_un, bad_un)
 
     # ---- 2025 头 + 2026 长度（混搭）→ sizeOk=False，formatOk=True → 仍被 length 闸挡
     buf = bytearray(926)
@@ -144,20 +138,31 @@ def t03_size_and_format_gate():
 
 
 def t04_bridge_reject():
-    """bridge 的坏包出口：2026 包被拒、计数、只告警一次。"""
+    """bridge 的坏包出口：未知格式包被拒、计数、只告警一次；2026 正常放行。"""
     import bridge
-    ev26 = _header(fmt=2026, pid=3, fid=1, ofid=1, st=1.0) \
+    ev_bad = _header(fmt=2027, pid=3, fid=1, ofid=1, st=1.0) \
         + b"FLBK" + struct.pack("<If", 900, 10.0) + b"\0\0\0\0"
-    pid, parsed = pk.parse_packet(ev26)
+    pid, parsed = pk.parse_packet(ev_bad)
     before = bridge.STATE.get("formatMismatch", 0)
     with bridge.LOCK:
-        r1 = bridge._reject_packet(pid, parsed, ev26, str(pid))
-        r2 = bridge._reject_packet(pid, parsed, ev26, str(pid))
+        r1 = bridge._reject_packet(pid, parsed, ev_bad, str(pid))
+        r2 = bridge._reject_packet(pid, parsed, ev_bad, str(pid))
     after = bridge.STATE.get("formatMismatch", 0)
-    check("2026 事件包被拒（返回 True）", r1 is True and r2 is True)
+    check("未知格式事件包被拒（返回 True）", r1 is True and r2 is True)
     check("formatMismatch 每包 +1（两次 = +2）", after - before == 2, after - before)
     warns = [w for w in (bridge.STATE.get("warnings") or []) if "UDP 格式" in str(w)]
     check("格式不符告警只喊一次（不刷屏）", len(warns) == 1, warns[:3])
+
+    # 2026 事件包（45B 同长）现在应正常解析并放行
+    ev26 = _header(fmt=2026, pid=3, fid=1, ofid=1, st=1.0) \
+        + b"FLBK" + struct.pack("<If", 900, 10.0) + b"\0\0\0\0"
+    pid26, parsed26 = pk.parse_packet(ev26)
+    check("2026 事件包 formatOk=True + sizeOk=True + 解出 FLBK",
+          parsed26 and parsed26.get("formatOk") and parsed26.get("sizeOk")
+          and parsed26.get("flashbackFrameId") == 900, parsed26 and parsed26.get("formatOk"))
+    with bridge.LOCK:
+        r26 = bridge._reject_packet(pid26, parsed26, ev26, str(pid26))
+    check("2026 正常事件包放行（返回 False）", r26 is False, r26)
 
     # 正常 2025 事件包不被拒
     ev25 = _header(pid=3, fid=1679, ofid=1679, st=23.942) \
@@ -267,14 +272,14 @@ def t05_real_raw():
 
 
 def t06_format_gate_skips_body_parse():
-    """审计 P2-B：2026 格式的包在 parse_packet 里就不解析包体（不白做/不按误布局读）。"""
-    # 同长度 45 字节、载荷里写死 FLBK + 目标字段：2026 格式应只回首部+诊断字段
-    pkt26 = _header(fmt=2026, pid=3, fid=5, ofid=5, st=2.0) \
+    """审计 P2-B：不认识的格式在 parse_packet 里就不解析包体（不白做/不按误布局读）。"""
+    # 45 字节、载荷里写死 FLBK + 目标字段：未知格式（2027）应只回首部+诊断字段
+    pkt26 = _header(fmt=2027, pid=3, fid=5, ofid=5, st=2.0) \
         + b"FLBK" + struct.pack("<If", 900, 10.0) + b"\0\0\0\0"
     pid, d26 = pk.parse_packet(pkt26)
-    check("2026 事件包：pid 仍认出", pid == 3)
-    check("formatOk=False 且 sizeOk=True（长度碰巧相同）",
-          d26 and d26.get("formatOk") is False and d26.get("sizeOk") is True,
+    check("未知格式事件包：pid 仍认出", pid == 3)
+    check("formatOk=False 且 sizeOk=False（格式表里没有）",
+          d26 and d26.get("formatOk") is False and d26.get("sizeOk") is False,
           d26 and (d26.get("formatOk"), d26.get("sizeOk")))
     check("包体没被按 2025 布局解析（无 code/rawData/flashbackFrameId）",
           d26 and "code" not in d26 and "rawData" not in d26
@@ -290,7 +295,7 @@ def t06_format_gate_skips_body_parse():
           and d25.get("flashbackFrameId") == 900, d25 and d25.get("code"))
     # 诊断字段足够 _reject_packet 拒绝（不依赖包体）
     for k in ("packetFormat", "packetName", "bytes", "expectedBytes", "formatOk"):
-        check("2026 诊断字段含 %s" % k, k in d26, sorted(d26.keys()))
+        check("未知格式诊断字段含 %s" % k, k in d26, sorted(d26.keys()))
 
 
 CASES = [t01_header_ofid, t02_event_flbk, t03_size_and_format_gate,

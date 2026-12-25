@@ -1418,13 +1418,13 @@ def _reject_packet(pid, parsed, data, key):
         return False
     STATE["badPackets"] = STATE.get("badPackets", 0) + 1
     if pid is not None and not parsed.get("formatOk", True):
-        # 2026-12-16：格式不认识先于长度判断 —— 2026 有 4 个包长度与 2025 相同，
-        # 只看长度会放行那 4 个；而且"长度不一致"的提示会把人往"包被截断"上引。
+        # 格式不认识先于长度判断（2025/2026 都认；再遇到别的格式说明游戏又变了）。
+        # 不认识的格式有 4 个包长度与 2025 相同，只看长度会放行那 4 个。
         STATE["formatMismatch"] = STATE.get("formatMismatch", 0) + 1
         if not STATE.get("formatWarned"):
             STATE["formatWarned"] = True
-            warn("游戏 UDP 格式是 %s，本代码只按 2025 布局解析 —— 数据已拒绝并保留原始包；"
-                 "请在游戏设置里把 UDP Format 切回 2025（或升级解析器）"
+            warn("游戏 UDP 格式是 %s，本代码只认 2025 / 2026 —— 数据已拒绝并保留原始包；"
+                 "请把游戏设置里的 UDP Format 设为 2025 或 2026"
                  % parsed.get("packetFormat"))
     elif pid is None:
         STATE["unknownPackets"] = STATE.get("unknownPackets", 0) + 1
@@ -2178,7 +2178,8 @@ def dump_loop(sock):
             for (p, n), c in sorted(seen.items(),
                                     key=lambda kv: (kv[0][0] if kv[0][0] is not None else 99)):
                 name = pk.PACKET_NAMES.get(p, "Unknown") if p is not None else "?"
-                exp = pk.KNOWN_SIZES.get(p, "?")
+                _fmt = (data[0] | (data[1] << 8)) if len(data) >= 2 else 2025
+                exp = pk.KNOWN_SIZES_BY_FORMAT.get(_fmt, {}).get(p, "?")
                 flag = "" if exp == n else "   <-- 与官方不符！"
                 print("  id=%-2s len=%-5d exp=%-5s n=%-6d %s%s" % (p, n, exp, c, name, flag))
 

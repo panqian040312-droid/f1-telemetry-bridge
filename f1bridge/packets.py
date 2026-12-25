@@ -18,7 +18,7 @@ PACKET_NAMES = {
     0: "Motion", 1: "Session", 2: "LapData", 3: "Event", 4: "Participants",
     5: "CarSetups", 6: "CarTelemetry", 7: "CarStatus", 8: "FinalClassification",
     9: "LobbyInfo", 10: "CarDamage", 11: "SessionHistory", 12: "TyreSets",
-    13: "MotionEx", 14: "TimeTrial", 15: "LapPositions",
+    13: "MotionEx", 14: "TimeTrial", 15: "LapPositions", 16: "CarTelemetry2",
 }
 
 # 官方规格里每个包声明的字节数，用来校验解析前提。
@@ -37,19 +37,30 @@ KNOWN_SIZES = {
     13: 273, 14: 101, 15: 1131,
 }
 
-# 本代码只按 2025 布局写的包头+包体。2026 Season Pack（m_packetFormat=2026）的
-# 包头一样但包体全变（24 车、Session 753→926 …），而且有 4 个包长恰好相同
-# （Event/SessionHistory/TyreSets/MotionEx）—— 单靠"长度"挡不全，所以加这一道。
-# 依据：头字段 m_packetFormat 偏移 0（u16）。
-SUPPORTED_FORMATS = (2025,)
+# 2026 Season Pack（m_packetFormat=2026，24 车）的官方包长。来源：
+# rdgonzaga/f1-game-telemetry docs/udp-spec.md（MIT，其 tests/test_fixtures.py 用真录像验过）。
+# 2025 有的包 2026 都有，另多一个 16 CarTelemetry2（269B，本模块只认长度、暂不解析）。
+KNOWN_SIZES_2026 = {
+    0: 1325, 1: 926, 2: 1399, 3: 45, 4: 1470, 5: 1233, 6: 1448, 7: 1445,
+    8: 1134, 9: 1062, 10: 1133, 11: 1460, 12: 231, 13: 273, 14: 104,
+    15: 1231, 16: 269,
+}
+KNOWN_SIZES_BY_FORMAT = {2025: KNOWN_SIZES, 2026: KNOWN_SIZES_2026}
+# 2025 与 2026 都支持（按包头 m_packetFormat 偏移 0 分流）。
+# 2026 的包头一样、包体按 24 车/偏移变化（见各结构体旁的注释），有 4 个包长与 2025 相同
+# （Event/SessionHistory/TyreSets/MotionEx），所以不能只靠长度判断格式。
+SUPPORTED_FORMATS = (2025, 2026)
+GRID_BY_FORMAT = {2025: 22, 2026: 24}
 
 # ---------------------------------------------------------------- 结构体
 
 # 包头 29 字节，F1 23 / 24 / 25 一致
 HEADER = struct.Struct("<HBBBBBQfIIBB")
 
-# 单车 CarTelemetryData 60 字节
+# 单车 CarTelemetryData 60 字节（2025）
 CAR_TELEM = struct.Struct("<HfffBbHBBH4H4B4BH4f4B")
+# 2026：59 字节/车 —— m_engineTemperature 由 u16 变 u8（@+38），胎压整体前移 1 字节到 @+39
+CAR_TELEM_2026 = struct.Struct("<HfffBbHBBH4H4B4BB4f4B")
 
 # 单车 LapData 57 字节（F1 25 比早期版本多了车速陷阱两项，各 4+1 字节）
 LAP_DATA = struct.Struct("<IIHBHBHBHB3f15BHHBfB")
@@ -61,6 +72,8 @@ LAP_DATA = struct.Struct("<IIHBHBHBHB3f15BHHBfB")
 #    但 drsAllowed 被当成 uint16 读 = drsAllowed + 高字节<<8，DRS 距离非零时它就恒为 True。
 #    下面按官方规格（references/规格纯文本-可搜索.txt:1495 起）逐字段对齐。
 CAR_STATUS = struct.Struct("<5B3f2HBBH3Bb3fB3fB")
+# 2026：59 字节/车 —— +50 插入 m_ersHarvestLimitPerLap(f32)，m_ersDeployedThisLap 挪到 +54
+CAR_STATUS_2026 = struct.Struct("<5B3f2HBBH3Bb3fB4fB")
 # 轮胎三个字段在 CarStatusData 内的字节偏移（2026-12-12 按官方规格核算，
 # 并用 raw 实测核对过 actual=18/visual=17 的组合）：
 #   +25 m_actualTyreCompound uint8  16=C5 17=C4 18=C3 19=C2 20=C1 21=C0 22=C6 7=inter 8=wet
@@ -130,11 +143,13 @@ TEAMS = {
     0: "梅赛德斯", 1: "法拉利", 2: "红牛", 3: "威廉姆斯", 4: "阿斯顿·马丁",
     5: "阿尔派", 6: "RB", 7: "哈斯", 8: "迈凯伦", 9: "索伯",
     41: "F1 通用", 104: "自定义车队", 129: "Konnersport",
-    255: "无",          # 2025 的 teamId=255 表示没有车队（2026 布局用 65535）
+    255: "无",          # 2025 的 teamId=255 表示没有车队
+    65535: "无",        # 2026 布局的 teamId 是 u16，无车队 = 65535
 }
 DRIVER_STATUS = {0: "车库", 1: "飞驰圈", 2: "回场圈", 3: "出场圈", 4: "在赛道上"}
 FUEL_MIX = {0: "省油", 1: "标准", 2: "浓", 3: "最浓"}
 ERS_MODE = {0: "无", 1: "中等", 2: "热圈", 3: "超车"}
+ERS_MODE_2026 = {0: "无", 1: "中等", 2: "热圈", 3: "Boost"}   # 2026 模式 3 改名
 RESULT_STATUS = {0: "无效", 1: "未激活", 2: "比赛中", 3: "完赛",
                  4: "未完赛", 5: "取消资格", 6: "未分类", 7: "退赛"}
 # 官方规格：-1 = 未知, 0 = 无, 1 = 绿, 2 = 蓝, 3 = 黄（红旗不在这个字段里，看 numRedFlagPeriods）
@@ -327,7 +342,7 @@ def parse_session(data):
     return out
 
 
-def parse_lap_data(data, player_idx):
+def parse_lap_data(data, player_idx, fmt=2025):
     base = HEADER.size + player_idx * LAP_DATA.size
     if base + LAP_DATA.size > len(data):
         return None
@@ -368,11 +383,12 @@ def parse_lap_data(data, player_idx):
     }
 
 
-def parse_car_telemetry(data, player_idx):
-    base = HEADER.size + player_idx * CAR_TELEM.size
-    if base + CAR_TELEM.size > len(data):
+def parse_car_telemetry(data, player_idx, fmt=2025):
+    st = CAR_TELEM_2026 if fmt == 2026 else CAR_TELEM
+    base = HEADER.size + player_idx * st.size
+    if base + st.size > len(data):
         return None
-    v = CAR_TELEM.unpack_from(data, base)
+    v = st.unpack_from(data, base)
     return {
         "speedKph": v[0],
         "throttle": round(v[1], 3),
@@ -391,11 +407,14 @@ def parse_car_telemetry(data, player_idx):
     }
 
 
-def parse_car_status(data, player_idx):
-    base = HEADER.size + player_idx * CAR_STATUS.size
-    if base + CAR_STATUS.size > len(data):
+def parse_car_status(data, player_idx, fmt=2025):
+    st = CAR_STATUS_2026 if fmt == 2026 else CAR_STATUS
+    base = HEADER.size + player_idx * st.size
+    if base + st.size > len(data):
         return None
-    v = CAR_STATUS.unpack_from(data, base)
+    v = st.unpack_from(data, base)
+    # 2026：+50 多了 ersHarvestLimitPerLap，ersDeployedThisLap 挪到 v[24]
+    deployed_idx, harvest_idx = (24, 23) if fmt == 2026 else (23, None)
     return {
         "tractionControl": v[0],
         "antiLockBrakes": v[1],
@@ -430,16 +449,19 @@ def parse_car_status(data, player_idx):
         "ersStorePercent": (round(min(100.0, max(0.0, v[19] / 4000000.0 * 100)), 1)
                             if v[19] > 0 else 0.0),
         "ersCapAssumed": True,          # True = 百分比是按 4 MJ 假设算的，不是实测容量
-        "ersDeployMode": _enum(ERS_MODE, v[20]),
+        "ersDeployMode": _enum(ERS_MODE_2026 if fmt == 2026 else ERS_MODE, v[20]),
         # 原始 id 也留着：ers.py 的快照要按 id 比较模式，按字符串比会在改名后崩
         "ersDeployModeId": v[20],
         "ersHarvestedThisLapMgukJ": round(v[21], 1),
         "ersHarvestedThisLapMguhJ": round(v[22], 1),
-        "ersDeployedThisLapJ": round(v[23], 1),
+        "ersHarvestLimitPerLapJ": round(v[harvest_idx], 1) if harvest_idx is not None else None,
+        "ersDeployedThisLapJ": round(v[deployed_idx], 1),
     }
 
 
-def parse_car_damage(data, player_idx):
+def parse_car_damage(data, player_idx, fmt=2025):
+    if player_idx >= grid_count(fmt):
+        return None
     base = HEADER.size + player_idx * CAR_DAMAGE.size
     if base + CAR_DAMAGE.size > len(data):
         return None
@@ -603,18 +625,23 @@ PER_CAR_PARSERS = {
     10: ("carDamage", parse_car_damage),
 }
 
-GRID_MAX = 22
+GRID_MAX = 22          # 2025；2026 是 24（运行时用 grid_count(fmt) 取）
 
 
-def parse_grid_lap(data):
-    """22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。
+def grid_count(fmt=2025):
+    return GRID_BY_FORMAT.get(fmt, GRID_MAX)
 
-    整张表 22×57 字节本来就在包里，不解析等于白扔。有了它才知道
+
+def parse_grid_lap(data, fmt=2025):
+    """22（2025）/ 24（2026）台车的圈数据——只取做 undercut/overcut 要用的那几个字段。
+
+    整张表 ×57 字节本来就在包里，不解析等于白扔。有了它才知道
     "前车进没进站、他跑第几圈、上一圈多快"。
     """
     out = []
     base = HEADER.size
-    for i in range(GRID_MAX):
+    cars = grid_count(fmt)
+    for i in range(cars):
         off = base + i * LAP_DATA.size
         if off + LAP_DATA.size > len(data):
             break
@@ -634,8 +661,8 @@ def parse_grid_lap(data):
     return out
 
 
-def parse_grid_telemetry(data):
-    """22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。
+def parse_grid_telemetry(data, fmt=2025):
+    """全场每台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。
 
     为什么需要：单车视角只能看到"我刹早了"，看不到"他把刹车点推后了 12 米"。
     要做对手对比、找出"在哪一段被拉开"，必须有全场每一台车的速度与输入。
@@ -643,13 +670,14 @@ def parse_grid_telemetry(data):
     只取对比要用的六个量，不搬温度/胎压（那些 60Hz×22 台太占体积，
     对手的轮胎温度在 CarStatus/Damage 里另有来源）。
     """
+    st = CAR_TELEM_2026 if fmt == 2026 else CAR_TELEM
     out = []
     base = HEADER.size
-    for i in range(GRID_MAX):
-        off = base + i * CAR_TELEM.size
-        if off + CAR_TELEM.size > len(data):
+    for i in range(grid_count(fmt)):
+        off = base + i * st.size
+        if off + st.size > len(data):
             break
-        v = CAR_TELEM.unpack_from(data, off)
+        v = st.unpack_from(data, off)
         out.append({"carIdx": i,
                     "speedKph": v[0],
                     "throttle": round(v[1], 3),
@@ -659,29 +687,30 @@ def parse_grid_telemetry(data):
     return out
 
 
-def parse_grid_status(data):
-    """22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。"""
+def parse_grid_status(data, fmt=2025):
+    """22 / 24 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。"""
+    st = CAR_STATUS_2026 if fmt == 2026 else CAR_STATUS
     out = []
     base = HEADER.size
-    for i in range(GRID_MAX):
-        off = base + i * CAR_STATUS.size
-        if off + CAR_STATUS.size > len(data):
+    for i in range(grid_count(fmt)):
+        off = base + i * st.size
+        if off + st.size > len(data):
             break
-        v = CAR_STATUS.unpack_from(data, off)
+        v = st.unpack_from(data, off)
         out.append({"carIdx": i, "compoundId": v[13],
                     "compound": _enum(TYRE_COMPOUND, v[13]),
                     "ageLaps": v[15]})
     return out
 
 
-def parse_grid_damage(data):
-    """22 台车的磨损（四轮取最差）。
+def parse_grid_damage(data, fmt=2025):
+    """22 / 24 台车的磨损（四轮取最差）。
 
     有了它才谈得上"预测别人什么时候进站"——不然只知道自己这套胎的情况。
     """
     out = []
     base = HEADER.size
-    for i in range(GRID_MAX):
+    for i in range(grid_count(fmt)):
         off = base + i * CAR_DAMAGE.size
         if off + CAR_DAMAGE.size > len(data):
             break
@@ -697,11 +726,15 @@ def parse_grid_damage(data):
 # 以前只开了前 24 个（轮速/滑移率/滑移角），悬挂、离地高度、局部速度全部浪费了。
 MOTIONEX_WHEELS = struct.Struct("<61f")
 
-# Motion 包（0）：每车 60 字节，全场 22 台。以前整包丢掉，等于白扔了 g 值。
+# Motion 包（0）：2025 每车 60 字节。以前整包丢掉，等于白扔了 g 值。
 MOTION = struct.Struct("<3f3f3h3h6f")
+# 2026：54 字节/车 —— g 值由 float 改 int16（÷1000，+36/+38/+40），yaw/pitch/roll 在 +42..53
+MOTION_2026 = struct.Struct("<3f3f3h3h3h3f")
 
-# Participants 包（4）：每车 57 字节（含 32 字节 UTF-8 名字）
+# Participants 包（4）：2025 每车 57 字节（含 32 字节 UTF-8 名字）
 PARTICIPANT = struct.Struct("<7B32sBBHBB12B")
+# 2026：60 字节/车 —— driverId/networkId/teamId 变 u16，name 移到 +10；尾部 18B 未解析
+PARTICIPANT_2026 = struct.Struct("<BHHHBBB32s18s")
 
 # TyreSets 包（12）：1 字节车号 + 20 套胎（每套 10 字节）+ 1 字节当前套装车
 # 每套布局（官方规格 spec p.15 "Tyre Set Data"，本模块 TYRE_SET 逐字段对得上）：
@@ -742,13 +775,14 @@ def _setup_plausible(v):
             and all(10.0 <= p <= 35.0 for p in psi))
 
 
-def parse_car_setups(data):
-    """调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。
+def parse_car_setups(data, fmt=2025):
+    """调校包（5）：22（2025）/ 24（2026）台车的翼角、胎压、刹车偏置、悬挂、油量。
 
     官方文档按 50 字节/车算出 1129，实测包长 1133 —— 多 4 字节。
     所以这里**不写死偏移**：分别按 29 和 33 解一遍，谁解出来的值合理用谁，
     多出来的字节原样留着（`trailing`），等以后对出来再说。
     """
+    cars_n = grid_count(fmt)
     if len(data) < HEADER.size + CAR_SETUP.size:
         return None
     best = None
@@ -756,7 +790,7 @@ def parse_car_setups(data):
         if off + CAR_SETUP.size > len(data):
             continue
         score = 0
-        for i in range(GRID_MAX):
+        for i in range(cars_n):
             o = off + i * CAR_SETUP.size
             if o + CAR_SETUP.size > len(data):
                 break
@@ -768,7 +802,7 @@ def parse_car_setups(data):
         return {"offsetGuessed": None, "cars": []}
     off = best[1]
     cars = []
-    for i in range(GRID_MAX):
+    for i in range(cars_n):
         o = off + i * CAR_SETUP.size
         if o + CAR_SETUP.size > len(data):
             break
@@ -788,7 +822,7 @@ def parse_car_setups(data):
                                 round(v[19], 1), round(v[20], 1)],
             "ballast": v[21], "fuelLoadKg": round(v[22], 1),
         })
-    end = off + GRID_MAX * CAR_SETUP.size
+    end = off + cars_n * CAR_SETUP.size
     out = {"offsetGuessed": off - HEADER.size,
            "trailing": data[end:].hex() if len(data) > end else "",
            "cars": cars}
@@ -799,14 +833,14 @@ def parse_car_setups(data):
     return out
 
 
-def parse_final_classification(data):
+def parse_final_classification(data, fmt=2025):
     """成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。"""
     if len(data) < HEADER.size + 1:
         return None
     num = data[HEADER.size]
     base = HEADER.size + 1
     cars = []
-    for i in range(GRID_MAX):
+    for i in range(grid_count(fmt)):
         o = base + i * FINAL_CLASS.size
         if o + FINAL_CLASS.size > len(data):
             break
@@ -829,7 +863,7 @@ def parse_final_classification(data):
     return {"numCars": num, "cars": cars}
 
 
-def parse_tyre_sets(data):
+def parse_tyre_sets(data, fmt=2025):
     """TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。
 
     以前这个包只解析了包头，包体直接扔掉 —— 一场 30 分钟白收 19768 个。
@@ -890,20 +924,24 @@ def parse_tyre_sets(data):
             "fittedIdx": data[fi] if len(data) > fi else None}
 
 
-def parse_motion(data, player_idx):
+def parse_motion(data, player_idx, fmt=2025):
     """Motion（包 0）：玩家车的横向/纵向 g 值与姿态。
 
     为什么值得解：CarTelemetry 只有"打了多少方向"，这里才有"车真的转了多少、
     横向吃了几个 g"。同一个弯，横向 g 掉下去 0.15 就是真的慢了，比看速度更直接。
+
+    2026：g 值是 int16 ÷1000（2026 格式把 G 量化了）；yaw/pitch/roll 仍在尾部。
     """
-    base = HEADER.size + player_idx * MOTION.size
-    if base + MOTION.size > len(data):
+    st = MOTION_2026 if fmt == 2026 else MOTION
+    base = HEADER.size + player_idx * st.size
+    if base + st.size > len(data):
         return None
-    v = MOTION.unpack_from(data, base)
+    v = st.unpack_from(data, base)
+    scale = 1000.0 if fmt == 2026 else 1.0
     return {
-        "gLateral": round(v[12], 3),
-        "gLongitudinal": round(v[13], 3),
-        "gVertical": round(v[14], 3),
+        "gLateral": round(v[12] / scale, 3),
+        "gLongitudinal": round(v[13] / scale, 3),
+        "gVertical": round(v[14] / scale, 3),
         "yaw": round(v[15], 4),
         "pitch": round(v[16], 4),
         "roll": round(v[17], 4),
@@ -913,8 +951,8 @@ def parse_motion(data, player_idx):
     }
 
 
-def parse_grid_motion(data):
-    """22 台车的世界坐标 —— 判"并排、贴身、谁把谁挤出线"只能靠它。
+def parse_grid_motion(data, fmt=2025):
+    """22（2025）/ 24（2026）台车的世界坐标 —— 判"并排、贴身、谁把谁挤出线"只能靠它。
 
     为什么非它不可：`m_lapDistance` 只给沿赛道的进度。两车进度一样，
     可能是一个在弯心一个在弯口，也可能是真正并排。差的是横向位置，
@@ -925,19 +963,20 @@ def parse_grid_motion(data):
     读出来如果 22 台车坐标一模一样，就是没填，别当成"大家都在一块儿"。
     """
     out = []
+    st = MOTION_2026 if fmt == 2026 else MOTION
     base = HEADER.size
-    for i in range(GRID_MAX):
-        off = base + i * MOTION.size
-        if off + MOTION.size > len(data):
+    for i in range(grid_count(fmt)):
+        off = base + i * st.size
+        if off + st.size > len(data):
             break
-        v = MOTION.unpack_from(data, off)
+        v = st.unpack_from(data, off)
         out.append({"carIdx": i,
                     "x": round(v[0], 2), "y": round(v[1], 2), "z": round(v[2], 2)})
     return out
 
 
-def parse_participants(data):
-    """Participants（包 4）：22 台车是谁。
+def parse_participants(data, fmt=2025):
+    """Participants（包 4）：22（2025）/ 24（2026）台车是谁。
 
     没有这个，所有对手分析只能叫"P1 那台车"；有了它才能说"P1 是勒克莱尔"。
     """
@@ -946,6 +985,23 @@ def parse_participants(data):
     num = data[HEADER.size]
     base = HEADER.size + 1
     out = []
+    if fmt == 2026:
+        # 2026：60B/车，driverId/networkId/teamId 变 u16，name 在 +10。
+        # 尾部 18 字节（原 telemetryPublic/platform 一带）未核，不输出，不猜。
+        for i in range(grid_count(fmt)):
+            off = base + i * PARTICIPANT_2026.size
+            if off + PARTICIPANT_2026.size > len(data):
+                break
+            v = PARTICIPANT_2026.unpack_from(data, off)
+            name = v[7].split(b"\x00")[0].decode("utf-8", "replace").strip()
+            out.append({
+                "carIdx": i, "name": name,
+                "ai": bool(v[0]), "aiControlled": bool(v[0]),
+                "driverId": v[1], "networkId": v[2],
+                "teamId": v[3], "team": TEAMS.get(v[3], "车队%d" % v[3]),
+                "myTeam": bool(v[4]), "raceNumber": v[5], "nationality": v[6],
+            })
+        return {"numActive": num, "drivers": out}
     for i in range(GRID_MAX):
         off = base + i * PARTICIPANT.size
         if off + PARTICIPANT.size > len(data):
@@ -975,8 +1031,8 @@ def parse_participants(data):
     return {"numActive": num, "drivers": out}
 
 
-def parse_lap_positions(data):
-    """LapPositions（包 15）：每一圈、每一台车的名次。
+def parse_lap_positions(data, fmt=2025):
+    """LapPositions（包 15）：每一圈、每一台车（22/24）的名次。
 
     这是唯一能事后重建"第几圈被谁超过"的字段 —— 每圈名次都存着，
     不用靠圈速反推。
@@ -986,12 +1042,13 @@ def parse_lap_positions(data):
     num = data[HEADER.size]
     start = data[HEADER.size + 1]
     base = HEADER.size + 2
+    cars = grid_count(fmt)
     laps = []
     for i in range(min(num, 50)):
-        off = base + i * GRID_MAX
-        if off + GRID_MAX > len(data):
+        off = base + i * cars
+        if off + cars > len(data):
             break
-        pos = list(data[off:off + GRID_MAX])
+        pos = list(data[off:off + cars])
         # pos[carIdx] = 该车这一圈的名次（0 = 无记录）
         order = [c for c, p in sorted(enumerate(pos), key=lambda x: (x[1] or 99))
                  if p]
@@ -1044,38 +1101,38 @@ def parse_packet(data):
     if h is None:
         return None, None
     pid = h["packetId"]
+    fmt = h["packetFormat"]
     out = dict(h)
     out["packetName"] = PACKET_NAMES.get(pid, "Unknown(%d)" % pid)
     out["bytes"] = len(data)
-    out["sizeOk"] = KNOWN_SIZES.get(pid) == len(data)
-    out["expectedBytes"] = KNOWN_SIZES.get(pid)
-    out["formatOk"] = h["packetFormat"] in SUPPORTED_FORMATS
+    sizes = KNOWN_SIZES_BY_FORMAT.get(fmt, {})
+    out["sizeOk"] = sizes.get(pid) == len(data)
+    out["expectedBytes"] = sizes.get(pid)
+    out["formatOk"] = fmt in SUPPORTED_FORMATS
     if not out["formatOk"]:
-        # 2026-12-16（审计 P2-B）：格式不对就**不按 2025 布局碰包体**。
-        # 以前照旧解析完包体、到 bridge._reject_packet 才拒 —— 白做解析且可能
-        # 把 2026 的字节按 2025 读成垃圾。这里只返回包头 + 诊断字段，契约
-        # 仍是 (pid, dict)；bridge._reject_packet 看 formatOk=False 照样拒绝/告警/留档。
+        # 格式不认识（非 2025/2026）就**不按任何布局碰包体**，只返回包头 + 诊断字段；
+        # 契约仍是 (pid, dict)；bridge._reject_packet 看 formatOk=False 照样拒绝/告警/留档。
         return pid, out
 
     if pid in PER_CAR_PARSERS:
         key, fn = PER_CAR_PARSERS[pid]
-        out[key] = fn(data, h["playerCarIndex"])
+        out[key] = fn(data, h["playerCarIndex"], fmt)
         # 顺手把整张表也解析一份：做 undercut/overcut 要看对手的状态
         if pid == 2:
-            out["gridLap"] = parse_grid_lap(data)
+            out["gridLap"] = parse_grid_lap(data, fmt)
             # 🔴 2026-11-06（改进表 P2-2）：以前只返回 list，调用方拿不到"少了几台"。
             #    包短了 / 回放里只有 21 车时，gridLap 悄悄少一条，谁也不报错。
             #    这里把实际解析出来的台数一并给出，由 bridge 决定要不要告警。
             out["gridCount"] = len(out["gridLap"])
-            out["gridExpected"] = GRID_MAX
+            out["gridExpected"] = grid_count(fmt)
         elif pid == 6:
-            # 全场 22 台车的速度/油门/刹车/挡位/DRS。
+            # 全场每台车的速度/油门/刹车/挡位/DRS。
             # 以前只解析玩家那一行，回放里"看所有车"的价值就接不上。
-            out["gridTelemetry"] = parse_grid_telemetry(data)
+            out["gridTelemetry"] = parse_grid_telemetry(data, fmt)
         elif pid == 7:
-            out["gridStatus"] = parse_grid_status(data)
+            out["gridStatus"] = parse_grid_status(data, fmt)
         elif pid == 10:
-            out["gridDamage"] = parse_grid_damage(data)
+            out["gridDamage"] = parse_grid_damage(data, fmt)
     elif pid == 1:
         s = parse_session(data)
         if s:
@@ -1100,30 +1157,30 @@ def parse_packet(data):
             out["motionEx"] = m
             out.update(m)
     elif pid == 0:
-        m = parse_motion(data, h["playerCarIndex"])
+        m = parse_motion(data, h["playerCarIndex"], fmt)
         if m:
             out["motion"] = m
         # 全场世界坐标。判并排/贴身只能靠它，别只解玩家那一行。
-        out["gridMotion"] = parse_grid_motion(data)
+        out["gridMotion"] = parse_grid_motion(data, fmt)
     elif pid == 4:
-        p = parse_participants(data)
+        p = parse_participants(data, fmt)
         if p:
             out["participants"] = p
     elif pid == 15:
-        lp = parse_lap_positions(data)
+        lp = parse_lap_positions(data, fmt)
         if lp:
             out["lapPositions"] = lp
     elif pid == 12:
-        ts = parse_tyre_sets(data)
+        ts = parse_tyre_sets(data, fmt)
         if ts:
             out["tyreSets"] = ts
     elif pid == 5:
-        cs = parse_car_setups(data)
+        cs = parse_car_setups(data, fmt)
         if cs:
             cs["playerIdx"] = h["playerCarIndex"]
             out["carSetups"] = cs
     elif pid == 8:
-        fc = parse_final_classification(data)
+        fc = parse_final_classification(data, fmt)
         if fc:
             fc["playerIdx"] = h["playerCarIndex"]
             out["finalClassification"] = fc

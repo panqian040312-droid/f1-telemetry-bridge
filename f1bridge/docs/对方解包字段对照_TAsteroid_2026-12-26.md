@@ -44,16 +44,16 @@
 | SessionHistory（11） | —（**没有缺**） | 官方 `LapHistoryData`（14B：单圈、三段、`m_lapValidBitFlags`，8 项）+ `TyreStintHistoryData`（3B）**全解出来了**。`m_position` / `m_gridPosition` / `m_points` / `m_resultStatus` / `m_resultReason` 是**包 8 Final Classification** 的字段（那边 13/13 全解），之前 `udp-coverage.md` 把它们列在包 11 名下，是 `udpcover.py` 用 `m_numTyreStints` 认 struct、撞上同样有这个字段的 `FinalClassificationData`，已修 |
 | 包 9 LobbyInfo / 包 14 TimeTrial | — | 双方都没接 |
 
-## 四、对方多出来的：2026 Season Pack 布局（抄下来备查，**尚未启用**）
+## 四、对方多出来的：2026 Season Pack 布局（**2026-12-26 已启用**；合成包已验，真 raw 待验）
 
-对方 `v2026.rs` 的完整差异（同一份官方 2026 格式；以下偏移都是按对方实现抄的，**没拿 2026 真包验证过**）：
+对方 `v2026.rs` 的完整差异（同一份官方 2026 格式；包长与 TAsteroid 实现、rdgonzaga/f1-game-telemetry `docs/udp-spec.md`（MIT）两张口径一致；**没拿 2026 真包验证过**）：
 
 | 项 | 2025 | 2026（Season Pack） |
 |---|---|---|
 | 车数 `MAX_CARS` | 22 | **24** |
 | 包头 | 29B 同 | 29B 同（`m_packetFormat = 2026`） |
 | Motion（0） | 60B/车，float G 值 | **54B/车**；`+36/+38/+40` 各 **int16**，除以 1000.0 得 G |
-| Session（1） | 753B | 对方沿用 2025 解析（`v2026::parse_session → v2025::parse_session`，偏移同） |
+| Session（1） | 753B | **926B**：尾部追加 active aero 状态/区段、DRS 区、反应时间、辅助标志（前 678B 偏移与 2025 同）；对方沿用 2025 解析（`v2026::parse_session → v2025::parse_session`） |
 | LapData（2） | 57B/车 | **57B/车同**，车数 24；总长按对方 `+2` 尾 = 29+24×57+2 = 1399 |
 | Event（3） | 45B | 同（`v2025::parse_event`） |
 | Participants（4） | 57B/车：7×u8 + name[32] | **60B/车**：`+0` ai(u8)、`+1` driverId(u16)、`+3` networkId(u16)、`+5` teamId(u16，65535=无)、`+7` myTeam(u8)、`+8` raceNumber(u8)、`+9` nationality(u8)、`+10..42` name[32]；总长 29+1+24×60 = 1470 |
@@ -61,14 +61,25 @@
 | CarTelemetry（6） | 60B/车，`m_engineTemperature` u16 @+38，四轮胎压 f32 @+40..55 | **59B/车**：`m_engineTemperature` **u8** @+38，胎压整体前移到 **@+39..54**；总长 29+24×59+3 = 1448 |
 | CarStatus（7） | 55B/车 | **59B/车**：`+50` 插入 `m_ersHarvestLimitPerLap`(f32)，`m_ersDeployedThisLap` 挪到 **+54**；其余（胎配方 +25/26/27、ERS 电量 +37、部署模式 +41、MGU-K +42、MGU-H +46）同；ERS 部署模式 id=3 在 2026 叫 **Boost**（2025 叫 Overtake）；总长 29+24×59 = 1445 |
 | CarDamage（10） | 46B/车 | **46B/车同**，24 车；总长 29+24×46 = 1133 |
+| FinalClassification（8） | 1042B | **1134B**：24 车 × 46B（步长/字段同） |
+| LobbyInfo（9） | 954B | **1062B**（只认长度，本模块未解析） |
+| KeyFrame / TimeTrial（14） | 101B | **104B**（只认长度，本模块未解析） |
+| LapPositions（15） | 1131B | **1231B**：50 圈 × 24 车（29+2+50×24） |
 | TyreSets（12） | 231B | **231B 同**（20 套×10B + 车号 + fittedIdx；只校验 carIdx < 24） |
 | MotionEx（13） | 273B | **273B 同**（前 244B 包体） |
+| CarTelemetry2（16，2026 新增） | 无 | **269B**：active aero / overtake / `regulations2026Applicable` 等。本模块只认长度，暂不解析 |
 | 包 200（Swofty 自定义赛道） | 无 | 对方私有：`+0` swoftyTrackId(u32)、`+4` gameTrackId(u8)、`+5..69` trackKey[64]，最小 29+69=98B。**不抄**（只对 Swofty 启动器有意义） |
 
-**为什么这次不直接开 2026**：
-1. 没有 2026 真包(raw)能验收 —— 只靠抄字段等于把"格式闸"从可靠变不可靠，违反数据口径。
-2. 开启 `SUPPORTED_FORMATS` 会牵动一整串 22 车假设：`GRID_MAX`、全场 `gridLap/gridStatus/gridTelemetry/gridDamage`、`KNOWN_SIZES`、`bridge.py` 的 `gridExpected` 校验、`lapctx`、`racestrategy` 的固定数组。
-3. 真要上：先录一份 2026 真 raw → 给 `packets.py` 加 2026 步长/包长与 `KNOWN_SIZES_2026` → 把 `GRID_MAX` 改成按格式取值 → 各下游数组/断言一起改 → 用 `tests/test_flashback_protocol.py` 的 2026 用例改写为"可解析"。届时按上表逐项对。
+**落地记录（2026-12-26 已启用）**：
+
+- `packets.py`：`SUPPORTED_FORMATS = (2025, 2026)`；新增 `KNOWN_SIZES_2026`（上表全部包长）、`KNOWN_SIZES_BY_FORMAT`、`GRID_BY_FORMAT` / `grid_count(fmt)`（22 / 24 车）；新增 `MOTION_2026`(54B，G= int16÷1000)、`CAR_TELEM_2026`(59B，引擎温 u8 @38、胎压 @39)、`CAR_STATUS_2026`(59B，+50 `ersHarvestLimitPerLap`、+54 `ersDeployedThisLap`、模式 3 叫 `Boost`)、`PARTICIPANT_2026`(60B，driverId/networkId/teamId 变 u16，teamId 65535→"无")。各 `parse_*(…, fmt=2025)` 按 `fmt` 选结构体/车数/偏移；`parse_packet` 按包头 `packetFormat` 分流，`sizeOk/expectedBytes` 也按格式查表；`gridExpected` 按格式给 22/24。默认参数仍是 2025，旧调用方/测试不受影响。
+- `bridge.py`：坏包告警改为"只认 2025 / 2026"；`--dump` 的包长对照按包头格式查表。
+- 验证：新增 `tests/test_2026_format.py` **32 条**（合成 2026 包按偏移逐项验证：Session 926、LapData 24 车、Participants 60B、Telemetry 59B、Status 59B/Boost、Motion 54B、Damage/Setup/FC/LapPositions/TyreSets/SessionHistory 24 车逻辑、未知格式 2027 仍拒）；`selftest.py` 改为 2025/2026 两种格式都跑；`tests/test_flashback_protocol.py` 的 2026 拒收断言改成未知格式 2027、并加"2026 正常放行"；其余回归（ported_fields 26、tyre_labels 37、lapdata 41、racestrategy 80、rewind 66、stint_fit 13、tyre_model 66、duck 69、mcp 54、calc 17）全过；lint 无新增。
+- **未验证 / 已知边界**：
+  1. **尚无 2026 真 raw**（`warnings.log` 从 2026-12-16 起显示游戏实际在发 2026 格式被拒，但 `raw/` 最新录包停在 12-12）——目前只证明"按规格/对方实现对偏移、不串位"，真实数值要等游戏里 UDP Format 选 2026 录一段回放。
+  2. Pariticipants 2026 槽位尾部 18B（原 telemetryPublic/platform 一带）未核，不输出、不猜。
+  3. Motion 2026 的 yaw/pitch/roll 是按 54B 槽尾 3×f32 读的（对方只核了 G 在 +36/+38/+40），未经真包验证。
+  4. CarTelemetry2（16）只认长度不解析；Session 尾部 926 的追加字段不解析（旧字段偏移按 v2025 同）。
 
 ## 五、抄的时候顺手改的两处工具/口径
 

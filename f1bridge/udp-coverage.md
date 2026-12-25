@@ -7,19 +7,19 @@
 | 包 | ID | 规格字段 | 已解 | 覆盖率 | 没人用的已解字段 |
 |---|---|---|---|---|---|
 | Motion | 0 | 18 | 18 | 100% | gLongitudinal、gVertical、pitch、roll |
-| Session | 1 | 78 | 73 | 94% | dynamicRacingLineType、timeOfDayMin、formula、pitStopRejoinPosition、pitReleaseAssist、ruleSet、pitSpeedLimitKph、flagText、equalCarPerformance、raceStarts |
-| Lap Data | 2 | 32 | 32 | 100% | currentLapTimeMs、numUnservedStopGoPens、cornerCuttingWarnings、speedTrapFastestKph |
+| Session | 1 | 78 | 73 | 94% | dynamicRacingLineType、sessionTimeLeftSec、formula、sessionLengthId、numSafetyCarPeriods、ersAssist、dynamicRacingLine、ruleSet、pitSpeedLimitKph、equalCarPerformance、raceStarts |
+| Lap Data | 2 | 32 | 32 | 100% | totalWarnings、numUnservedStopGoPens、speedTrapFastestKph |
 | Event | 3 | 1 | 1 | 100% | - |
-| Participants | 4 | 11 | 10 | 91% | aiControlled、driverId、networkId、numActive、nationality、telemetryPublic |
-| Car Setups | 5 | 23 | 23 | 100% | rearToe、diffOffThrottle、engineBraking、ballast |
-| Car Telemetry | 6 | 14 | 12 | 86% | clutch、engineTempC |
-| Car Status | 7 | 25 | 24 | 96% | tractionControl、antiLockBrakes、frontBrakeBias、pitLimiterOn、idleRpm、maxRpm、drsActivationDistanceM |
-| Final Classification | 8 | 13 | 13 | 100% | stintEndLaps、numPenalties、numTyreStints |
-| Car Damage | 10 | 22 | 22 | 100% | engineIceWear |
-| Session History | 11 | 7 | 7 | 100% | bestLapTimeLapNum |
-| Tyre Sets | 12 | 8 | 8 | 100% | actualId、recommendedSessionId |
-| Motion Ex | 13 | 28 | 28 | 100% | rearAeroHeightM、angularVelocity、chassisPitch |
-| Lap Positions | 15 | 2 | 2 | 100% | lapStart |
+| Participants | 4 | 11 | 10 | 91% | aiControlled、driverId、networkId、myTeam、numActive、nationality、telemetryPublic |
+| Car Setups | 5 | 23 | 23 | 100% | frontSuspension、rearToe、diffOffThrottle、brakePressure、engineBraking、ballast |
+| Car Telemetry | 6 | 14 | 12 | 86% | clutch、engineTempC、tyresPressurePsi |
+| Car Status | 7 | 25 | 24 | 96% | tractionControl、antiLockBrakes、frontBrakeBias、maxGears、idleRpm、drsAllowed |
+| Final Classification | 8 | 13 | 13 | 100% | numCars、resultReasonId、numPenalties、numTyreStints |
+| Car Damage | 10 | 22 | 22 | 100% | engineMguhWear |
+| Session History | 11 | 7 | 7 | 100% | bestSector3LapNum |
+| Tyre Sets | 12 | 8 | 8 | 100% | recommendedSessionId |
+| Motion Ex | 13 | 28 | 28 | 100% | wheelLongForce、suspensionVelocity、angularVelocity、chassisYaw |
+| Lap Positions | 15 | 2 | 2 | 100% | - |
 
 ## 每个包还没解的字段
 

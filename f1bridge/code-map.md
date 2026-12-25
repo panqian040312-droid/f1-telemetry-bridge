@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-26 01:47　文件 85 个　函数 823 个
+生成时间：2026-12-26 02:28　文件 85 个　函数 824 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -20,7 +20,7 @@
 | `autofit.py` | 129 | 自动对齐：把官方 gates 中心线贴到卫星图的路网上，网格搜索最优经纬度+缩放。 | — | — |
 | `autofit2.py` | 130 | 用 OSM 路网做配准：把官方 gates 拟合到道路网络上。 | — | — |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 2647 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, rivals, speech, tray, ttslock | lapdata.py, replaytest.py |
+| `bridge.py` | 2648 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, rivals, speech, tray, ttslock | lapdata.py, replaytest.py |
 | `broadcast_audit.py` | 420 | 播报审计：这句话从"算出来"到"念出来"隔了多久，车又跑了多远。 | — | — |
 | `calc.py` | 224 | 让模型"临场算"——但它只出算式，数字由本地精确求值。 | ai_direct | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
@@ -55,7 +55,7 @@
 | `mcp_tools.py` | 375 | F1 遥测 MCP 工具层（只读，stdio JSON-RPC）—— 给 CLI 网关里的云端模型调本地数据。 | context | sup.py |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
 | `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
-| `packets.py` | 1130 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, ers_plan.py, lapdata.py, racestrategy.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py, trackmap.py |
+| `packets.py` | 1187 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, ers_plan.py, lapdata.py, racestrategy.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py, trackmap.py |
 | `panel.py` | 871 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
 | `pitentry.py` | 201 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
 | `practice.py` | 717 | 练习赛三组长距离 → 比赛策略 | atomicio | — |
@@ -75,7 +75,7 @@
 | `replayprobe.py` | 253 | 回放抓取探针：验证《F1 25》回放模式到底发不发 UDP 遥测。 | packets | — |
 | `replaytest.py` | 277 | 回放与故障注入测试（P0-4）。 | bridge, garage, lapctx | — |
 | `rivals.py` | 619 | 对手轮胎推算（配方读不到，就用圈速和历史反推）。 | manualtyre, packets, tyre_model | bridge.py, racestrategy.py |
-| `selftest.py` | 95 | 冒烟测试：把每一种包的解析都跑一遍，确保不会炸 | packets | — |
+| `selftest.py` | 103 | 冒烟测试：把每一种包的解析都跑一遍，确保不会炸 | packets | — |
 | `session_view.py` | 946 | session_view —— 场次复盘：把 bridge.py 录的逐帧遥测做成能回放、能看走线的一页。 | — | — |
 | `set-port.py` | 250 | 改 F1 25 的 UDP 遥测端口（直接改游戏的配置文件，不用在游戏里一格格按） | — | — |
 | `setup-hooks.py` | 76 | 把 tools/pre-commit 装进 .git/hooks/pre-commit。 | — | — |
@@ -311,6 +311,7 @@
 - `garage.py` · `TRACKS`（0 项）：
 - `packets.py` · `PACKET_NAMES`（0 项）：
 - `packets.py` · `KNOWN_SIZES`（16 项）：0:1349, 1:753, 2:1285, 3:45, 4:1284, 5:1133, 6:1352, 7:1239, 8:1042, 9:954, 10:1041, 11:1460 …
+- `packets.py` · `KNOWN_SIZES_2026`（17 项）：0:1325, 1:926, 2:1399, 3:45, 4:1470, 5:1233, 6:1448, 7:1445, 8:1134, 9:1062, 10:1133, 11:1460 …
 - `packets.py` · `SESSION_LENGTH`（0 项）：
 - `packets.py` · `RECOVERY_MODE`（0 项）：
 - `packets.py` · `FLASHBACK_LIMIT`（0 项）：
@@ -328,6 +329,7 @@
 - `packets.py` · `DRIVER_STATUS`（0 项）：
 - `packets.py` · `FUEL_MIX`（0 项）：
 - `packets.py` · `ERS_MODE`（0 项）：
+- `packets.py` · `ERS_MODE_2026`（0 项）：
 - `packets.py` · `RESULT_STATUS`（0 项）：
 - `packets.py` · `PENALTY_TYPE`（0 项）：
 - `packets.py` · `VISUAL_TYRE`（0 项）：
@@ -449,10 +451,10 @@
 - `snapshot()` L1969
 - `run_http()` L2152
 - `dump_loop()` L2160
-- `game_udp_settings()` L2188 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
-- `game_running()` L2221 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
-- `run_tray()` L2242 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
-- `main()` L2281
+- `game_udp_settings()` L2189 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
+- `game_running()` L2222 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
+- `run_tray()` L2243 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
+- `main()` L2282
 
 ### `broadcast_audit.py`
 
@@ -767,29 +769,30 @@
 
 ### `packets.py`
 
-- `ms_to_time()` L166 — 毫秒 -> 可读圈速；0 或无效返回 None
-- `sector_to_ms()` L175
-- `parse_header()` L183
-- `parse_session()` L222
-- `parse_lap_data()` L330
-- `parse_car_telemetry()` L371
-- `parse_car_status()` L394
-- `parse_car_damage()` L442
-- `parse_event()` L475 — 事件包（id=3）：只看两种。
-- `parse_session_history()` L553
-- `parse_grid_lap()` L609 — 22 台车的圈数据——只取做 undercut/overcut 要用的那几个字段。
-- `parse_grid_telemetry()` L637 — 22 台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。
-- `parse_grid_status()` L662 — 22 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。
-- `parse_grid_damage()` L677 — 22 台车的磨损（四轮取最差）。
-- `parse_car_setups()` L745 — 调校包（5）：22 台车的翼角、胎压、刹车偏置、悬挂、油量。
-- `parse_final_classification()` L802 — 成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。
-- `parse_tyre_sets()` L832 — TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。
-- `parse_motion()` L893 — Motion（包 0）：玩家车的横向/纵向 g 值与姿态。
-- `parse_grid_motion()` L916 — 22 台车的世界坐标 —— 判"并排、贴身、谁把谁挤出线"只能靠它。
-- `parse_participants()` L939 — Participants（包 4）：22 台车是谁。
-- `parse_lap_positions()` L978 — LapPositions（包 15）：每一圈、每一台车的名次。
-- `parse_motion_ex()` L1002 — Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。
-- `parse_packet()` L1041 — 解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。
+- `ms_to_time()` L181 — 毫秒 -> 可读圈速；0 或无效返回 None
+- `sector_to_ms()` L190
+- `parse_header()` L198
+- `parse_session()` L237
+- `parse_lap_data()` L345
+- `parse_car_telemetry()` L386
+- `parse_car_status()` L410
+- `parse_car_damage()` L462
+- `parse_event()` L497 — 事件包（id=3）：只看两种。
+- `parse_session_history()` L575
+- `grid_count()` L631
+- `parse_grid_lap()` L635 — 22（2025）/ 24（2026）台车的圈数据——只取做 undercut/overcut 要用的那几个字段。
+- `parse_grid_telemetry()` L664 — 全场每台车的车遥测——整张表都在包里，只解析自己那一行等于白扔 21 台车。
+- `parse_grid_status()` L690 — 22 / 24 台车的轮胎状态（配方 + 胎龄）——判断对手的胎有多旧。
+- `parse_grid_damage()` L706 — 22 / 24 台车的磨损（四轮取最差）。
+- `parse_car_setups()` L778 — 调校包（5）：22（2025）/ 24（2026）台车的翼角、胎压、刹车偏置、悬挂、油量。
+- `parse_final_classification()` L836 — 成绩单（8）：整场跑完才来一次，给的是官方结果 —— 名次、积分、最快圈、罚时、几段胎。
+- `parse_tyre_sets()` L866 — TyreSets（包 12）：这位车手还剩哪些胎、每套磨到什么程度。
+- `parse_motion()` L927 — Motion（包 0）：玩家车的横向/纵向 g 值与姿态。
+- `parse_grid_motion()` L954 — 22（2025）/ 24（2026）台车的世界坐标 —— 判"并排、贴身、谁把谁挤出线"只能靠它。
+- `parse_participants()` L978 — Participants（包 4）：22（2025）/ 24（2026）台车是谁。
+- `parse_lap_positions()` L1034 — LapPositions（包 15）：每一圈、每一台车（22/24）的名次。
+- `parse_motion_ex()` L1059 — Motion Ex（包 13）：每轮的轮速、滑移率、滑移角。
+- `parse_packet()` L1098 — 解析一个 UDP 包，返回 (packetId, dict)。无法解析时返回 (packetId, None)。
 
 ### `panel.py`
 
