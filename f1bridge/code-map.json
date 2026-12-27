@@ -3183,7 +3183,7 @@
  },
  "listen.py": {
   "doc": "Whisper 语音前端：听得准，答案交给 voice.py 的本地规则",
-  "lines": 1007,
+  "lines": 1051,
   "funcs": [
    {
     "name": "gateway_alive",
@@ -3264,70 +3264,77 @@
    },
    {
     "name": "_publish_heard",
-    "line": 457,
+    "line": 459,
     "args": 1,
     "doc": "把识别结果写给面板看。",
     "private": true
    },
    {
+    "name": "whisper_language",
+    "line": 538,
+    "args": 0,
+    "doc": "Whisper 用的 language 参数：ASR_LANG=auto/空 → None（让它自己判中英文）。",
+    "private": false
+   },
+   {
     "name": "pick_engine",
-    "line": 535,
+    "line": 547,
     "args": 2,
     "doc": "auto：配了云端密钥就用云端，否则本地 SenseVoice，再退 Whisper",
     "private": false
    },
    {
     "name": "import_deps",
-    "line": 556,
+    "line": 568,
     "args": 0,
     "doc": "麦克风 + 数组是硬依赖；识别引擎按需在 Engine 里自己导入",
     "private": false
    },
    {
     "name": "list_devices",
-    "line": 568,
+    "line": 580,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "mic_test",
-    "line": 578,
+    "line": 590,
     "args": 4,
     "doc": "",
     "private": false
    },
    {
     "name": "normalize",
-    "line": 604,
+    "line": 616,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "fix_homophones",
-    "line": 620,
+    "line": 632,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "find_wake",
-    "line": 626,
+    "line": 638,
     "args": 2,
-    "doc": "返回 (是否唤醒, 去掉唤醒词后的问题)",
+    "doc": "返回 (是否唤醒, 去掉唤醒词后的问题)。",
     "private": false
    },
    {
     "name": "beep",
-    "line": 642,
+    "line": 684,
     "args": 2,
     "doc": "按键确认音。你盯着赛道，不看屏幕，靠这一声知道\"它听见我按了\"。",
     "private": false
    },
    {
     "name": "main",
-    "line": 715,
+    "line": 757,
     "args": 0,
     "doc": "",
     "private": false
@@ -3336,12 +3343,12 @@
   "classes": [
    {
     "name": "Engine",
-    "line": 483,
+    "line": 485,
     "methods": 3
    },
    {
     "name": "Turn",
-    "line": 654,
+    "line": 696,
     "methods": 2
    }
   ],

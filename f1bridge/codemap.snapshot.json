@@ -720,7 +720,8 @@
    "mic_test",
    "normalize",
    "pick_engine",
-   "set_muted"
+   "set_muted",
+   "whisper_language"
   ],
   "routes": [
    "/api/v1/runs",
@@ -734,7 +735,7 @@
    "spoken.txt",
    "tokens.txt"
   ],
-  "lines": 1007
+  "lines": 1051
  },
  "lv_clean.py": {
   "funcs": [

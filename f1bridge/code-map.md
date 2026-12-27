@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-26 02:28　文件 85 个　函数 824 个
+生成时间：2026-12-27 15:37　文件 85 个　函数 825 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -45,7 +45,7 @@
 | `lapctx.py` | 985 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | tyre_labels | bridge.py, lapdata.py, replaytest.py |
 | `lapdata.py` | 553 | 统一取数适配层（Round 1 公共入口）：把"库里的圈"和"raw 里的圈"变成同一种 dict。 | bridge, lapctx, packets, tyre_labels | stint_fit.py |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
-| `listen.py` | 1007 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, manualtyre, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
+| `listen.py` | 1051 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, manualtyre, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
 | `lv_clean.py` | 182 | 拉斯维加斯赛道纯几何图（不依赖卫星底图）。 | — | — |
 | `lv_gates.py` | 226 | 拉斯维加斯赛道图 —— 官方 gates 中心线 + 遥测速度着色 + 卫星底图。 | — | — |
 | `lv_lap_html.py` | 186 | 拉斯维加斯圈速复盘 HTML：卫星瓦片 + 遥测轨迹叠加（照 brake-map.html 的做法）。 | — | — |
@@ -682,15 +682,16 @@
 - `fix_asr()` L333 — 把识别结果里常见的同音错字纠正掉。返回 (新文本, 是否改过)。
 - `conv_id_now()` L342 — 当前该用哪个会话 id。
 - `ask_gateway()` L366 — 把问题交给网关，顺着 SSE 等回答，返回纯文本（失败返回 None）
-- `pick_engine()` L535 — auto：配了云端密钥就用云端，否则本地 SenseVoice，再退 Whisper
-- `import_deps()` L556 — 麦克风 + 数组是硬依赖；识别引擎按需在 Engine 里自己导入
-- `list_devices()` L568
-- `mic_test()` L578
-- `normalize()` L604
-- `fix_homophones()` L620
-- `find_wake()` L626 — 返回 (是否唤醒, 去掉唤醒词后的问题)
-- `beep()` L642 — 按键确认音。你盯着赛道，不看屏幕，靠这一声知道"它听见我按了"。
-- `main()` L715
+- `whisper_language()` L538 — Whisper 用的 language 参数：ASR_LANG=auto/空 → None（让它自己判中英文）。
+- `pick_engine()` L547 — auto：配了云端密钥就用云端，否则本地 SenseVoice，再退 Whisper
+- `import_deps()` L568 — 麦克风 + 数组是硬依赖；识别引擎按需在 Engine 里自己导入
+- `list_devices()` L580
+- `mic_test()` L590
+- `normalize()` L616
+- `fix_homophones()` L632
+- `find_wake()` L638 — 返回 (是否唤醒, 去掉唤醒词后的问题)。
+- `beep()` L684 — 按键确认音。你盯着赛道，不看屏幕，靠这一声知道"它听见我按了"。
+- `main()` L757
 
 ### `lv_clean.py`
 

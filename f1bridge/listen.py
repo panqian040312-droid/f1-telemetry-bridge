@@ -96,7 +96,7 @@ AI_PROMPT = """你是我 F1 25 比赛里的赛车工程师，车手正通过车�
    比拿解说的声音当指令、给一个错建议要好得多。
 
 说话方式（照红牛 GP 跟维斯塔潘的实际通话来）：
-1. 全中文，口语，就像真的电台通话。不要书面语、不要分点、不要客套、不要重复我的问题。
+1. **用我提问的语言回答**（中文问就中文、英文问就英文；DRS/ERS/undercut 这类术语保留英文），口语，就像真的电台通话。不要书面语、不要分点、不要客套、不要重复我的问题。
 2. **默认一句话，不超过 40 字**。只有我问"为什么""怎么回事"这类要解释的问题，才允许说到两句。
    依据：F1 车手在 5G 过弯时只有大约五个词的带宽，工程师只说「指令 + 数字」。
    维斯塔潘原话："我不喜欢为了说话而说话、给我额外信息的工程师。"
@@ -434,12 +434,14 @@ def ask_gateway(base, password, question, conv_id="f1-driver", timeout=45, ctx=N
     print("  [AI] %.1f 秒，%d 字" % (time.time() - t0, len(reply)))
     return reply
 
-WAKE_DEFAULT = "工程师,无线电,助手"
-#  Whisper 常把「工程师」写成这些
+WAKE_DEFAULT = "工程师,无线电,助手,engineer,radio"
+#  Whisper 常把「工程师」写成这些；英文唤醒词也列在这儿（match 时忽略大小写）
 WAKE_ALIASES = {
     "工程师": ["工程师", "工程師", "攻城狮", "攻城師", "工程是", "工程式"],
     "无线电": ["无线电", "無線電", "无线点", "无县电"],
     "助手": ["助手", "住手", "著手"],
+    "engineer": ["engineer"],
+    "radio": ["radio"],
 }
 
 SAMPLE_RATE = 16000
@@ -527,9 +529,19 @@ class Engine:
             s.accept_waveform(SAMPLE_RATE, audio)
             self.rec.decode_stream(s)
             return (s.result.text or "").strip()
-        segs, _ = self.wm.transcribe(audio, language="zh", beam_size=1,
+        lang = whisper_language()
+        segs, _ = self.wm.transcribe(audio, language=lang, beam_size=1,
                                      vad_filter=True, condition_on_previous_text=False)
         return "".join(x.text for x in segs).strip()
+
+
+def whisper_language():
+    """Whisper 用的 language 参数：ASR_LANG=auto/空 → None（让它自己判中英文）。
+
+    以前这里写死 "zh"，就算传 --asr-lang auto/en 也没用；2026-12-27 改。
+    """
+    v = (ASR_LANG or "").strip().lower()
+    return None if v in ("", "auto") else v
 
 
 def pick_engine(requested, allow_cloud=True):
@@ -624,9 +636,39 @@ def fix_homophones(text):
 
 
 def find_wake(text, wake_words):
-    """返回 (是否唤醒, 去掉唤醒词后的问题)"""
+    """返回 (是否唤醒, 去掉唤醒词后的问题)。
+
+    中文唤醒词沿用「紧凑匹配」（去空格标点后子串）；英文唤醒词必须出现在
+    句首（前面最多一个 hey/ok/okay），避免视频里随便一句带 engineer/radio
+    就误触发。英文匹配保留原句空格，否则 "what's the gap" 会粘成一串。
+    """
+    text = text or ""
+    # ---- 英文唤醒词：只在句首（可带 hey/ok/okay/hi 前缀）+ 词边界 ----
+    for w in wake_words:
+        if not w.isascii():
+            continue
+        for alias in WAKE_ALIASES.get(w, [w]):
+            pat = r"^\s*(?:(?:hey|ok|okay|hi)[\s,]+)?%s(?![a-z])" % re.escape(alias)
+            m = re.match(pat, text, re.I)
+            if m:
+                after = text[m.end():].strip(" ,，。.!！?？:：;；")
+                return True, fix_homophones(after)
+    # ---- 中文唤醒词：先原文直接找（保留后面的英文空格）----
+    for w in wake_words:
+        if w.isascii():
+            continue
+        for alias in WAKE_ALIASES.get(w, [w]):
+            idx = text.find(alias)
+            if idx >= 0:
+                after = text[idx + len(alias):]
+                before = text[:idx]
+                q = after.strip(" ,，。.!！?？:：;；") or before.strip(" ,，。.!！?？:：;；")
+                return True, fix_homophones(q.strip())
+    # ---- 退路：识别结果在汉字中间夹了空格/标点，用紧凑文本再找一次 ----
     n = normalize(text)
     for w in wake_words:
+        if w.isascii():
+            continue
         for alias in WAKE_ALIASES.get(w, [w]):
             a = normalize(alias)
             if a and a in n:
@@ -636,7 +678,7 @@ def find_wake(text, wake_words):
                 # 唤醒词后面是问题；如果它说在最后（"油够吗工程师"），就取前面那段。
                 # 只叫了唤醒词、什么都没问 → 返回空，调用方会忽略。
                 return True, fix_homophones((after or before).strip())
-    return False, fix_homophones(n)
+    return False, fix_homophones(n.strip())
 
 
 def beep(freq=880, ms=70):
@@ -968,12 +1010,18 @@ def main():
             if is_self_echo(text):
                 print("         [跳过] 这句像是我们自己的播报回声：%s" % text.strip()[:20])
                 continue
-            # 英文环境音（B站/YouTube 之类）——挡不住中文的工程师，那条另算
-            if looks_like_ambient(text):
+            # 先判断这句是不是在叫我们（中文唤醒词 / 英文 engineer|radio / 方向盘按键）。
+            # 英文环境音（B站/YouTube 之类）只在"没叫我们"时才丢 ——
+            # 叫了唤醒词的英文句子必须放行（2026-12-27 用户反馈英文识别不到：
+            # 以前这一步在唤醒判断之前，整句英文一律按环境音扔掉了）。
+            if ptt is not None:
+                woke, q = True, text.strip()   # 按键本身就是唤醒，不用再叫唤醒词
+            else:
+                woke, q = find_wake(text, wake_words)
+            if not woke and looks_like_ambient(text):
                 print("         [跳过] 整句英文，当环境音：%s" % text.strip()[:24])
                 continue
             # 识别结果先写出来（面板每秒读一次显示在控制台上）。
-            # 放在唤醒词判断之前：哪怕这句话没叫唤醒词、被忽略，你也能看见它听成了什么。
             _publish_heard(text)
             # 控制口令优先，而且**不需要唤醒词**：想让它闭嘴的时候，
             # 你多半已经烦了，不该还要求你先喊一声"工程师"。
@@ -985,10 +1033,6 @@ def main():
             # ⚠️ 主动提问**一律不看 mode**。静音策略只挡自动播报：
             # 他按键问就是当下想要答案，拦掉等于把这个功能删了。
             # 排位、练习、发车前 3 圈这些静音条件，对问答全部不生效。
-            if ptt is not None:
-                woke, q = True, text.strip()   # 按键本身就是唤醒，不用再叫唤醒词
-            else:
-                woke, q = find_wake(text, wake_words)
             print("[听到] %s   (%.1fs)" % (text, cost))
             if not woke:
                 print("         没叫唤醒词，忽略")
