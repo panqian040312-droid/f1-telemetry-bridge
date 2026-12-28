@@ -450,7 +450,12 @@ SPEECH_TRIGGER = 0.16     # 连续有声 0.16 秒算开始说话
 SILENCE_END = 0.85        # 静音 0.85 秒算说完了
 MAX_RECORD = 9.0
 PRE_ROLL = 0.9            # 按下键后的音频先全留着，判明开口才决定留不留
-NOISE_FLOOR = 0.008       # 本底噪声的下限，防止安静环境里阈值过低
+# 0.008 时最低门限是 0.0096（noise 最低被钳到 0.4×这个值再 ×3）。2026-12-27 实测：
+# UGREEN CM564 底噪块 rms ~0.001，扬声器放 0.3 幅度的 800Hz 只收到 0.0037 —— 用户说话
+# 整段过不了门限，一节 50 分钟一条都没触发。10-28 同一条麦的说话录音块 rms 是 0.067–0.089，
+# 说明是电平掉下来（麦没插好/加强没了），但门限也不该把最低值顶到 -40 dBFS。0.003 时
+# 最低门限 0.0036，底噪 0.001 仍在线下，不会自己乱触发。
+NOISE_FLOOR = 0.003
 
 
 HEARD_FILE = os.path.join(HERE, "run", "heard.txt")
@@ -696,6 +701,8 @@ def beep(freq=880, ms=70):
 class Turn:
     def __init__(self, np, sd, device):
         self.np, self.sd, self.device = np, sd, device
+        self.last_peak = 0.0    # 上一次 record() 里最响的那个 30ms 块（rms）—— 判"是不是麦太小声"
+        self.last_thr = 0.0     # 上一次 record() 当时的门限
 
     def record(self, max_wait_speech=None):
         """录一句话。返回 float32 一维数组（16kHz）。
@@ -711,6 +718,7 @@ class Turn:
             print("[错误] 打不开麦克风：%s" % e)
             return None
         chunks, spoke, silent, voiced = [], 0, 0.0, 0.0
+        peak = 0.0
         started = time.time()
         # 预录缓冲：按下键之后的音频**全部留着**，只在判明确实开口时才丢。
         # 以前是先读 0.5 秒测本底噪声、那 0.5 秒直接扔掉 —— 一按就开口的人
@@ -721,8 +729,11 @@ class Turn:
             while True:
                 d, _ = stream.read(int(SAMPLE_RATE * BLOCK))
                 rms = float((d ** 2).mean() ** 0.5)
+                if rms > peak:
+                    peak = rms
                 ring_d.append(d.copy())
                 thr = max(noise * 3.0, NOISE_FLOOR)
+                self.last_peak, self.last_thr = peak, thr
                 if rms > thr:
                     silent = 0.0
                     voiced += BLOCK
@@ -752,6 +763,27 @@ class Turn:
         if not chunks:
             return None
         return np.concatenate(chunks).flatten()
+
+
+def wait_for_wheel(button, device, poll=1.0):
+    """按键模式但方向盘还没上线（先开控制台、后开 Pit House 是常态）：
+    原地等它出现，**不退回唤醒词**（不退就一直开着麦）；一上线就接上按键监听。"""
+    import wheel
+    told = False
+    while True:
+        try:
+            if any(d[3] for d in wheel.devices()):
+                w = wheel.Watcher(button, device=device)
+                w.start()
+                return w
+        except Exception as e:
+            if not told:
+                print("  [错误] 读不了方向盘：%s" % e)
+                told = True
+        if not told:
+            print("  [等待] 方向盘还没上线（Pit House 开着了吗？）—— 连上就自动接上，这之前不开麦")
+            told = True
+        time.sleep(poll)
 
 
 def main():
@@ -798,6 +830,14 @@ def main():
 
     wake_words = [w.strip() for w in args.wake.replace(";", ",").split(",") if w.strip()]
     gw_ok = gateway_alive(args.gateway, args.gateway_password)
+    if not gw_ok and args.mode != "local" and not args.ask:
+        # 面板的启动顺序是「语音 → 网关 → 桥」，语音先起来时网关要 3–5 秒才就绪。
+        # 以前只看一眼就打印"✗ 网关没起，只能本地答"，用户以为整场没 AI；
+        # 这里给网关 20 秒上线时间（面板本来就会起它）。
+        deadline = time.time() + 20.0
+        while not gw_ok and time.time() < deadline:
+            time.sleep(0.5)
+            gw_ok = gateway_alive(args.gateway, args.gateway_password)
     cli = args.gateway if gw_ok else None
 
     
@@ -850,9 +890,18 @@ def main():
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         out = (r.stdout or "") + (r.stderr or "")
         local_text = None
-        for line in out.splitlines():
+        lines = out.splitlines()
+        for i, line in enumerate(lines):
             if "[回答]" in line:
-                local_text = line.split("[回答]", 1)[1].strip()
+                # 2026-12-28 修：以前只取 "[回答]" 那一行，radio() 的多行汇报
+                # （【正赛2】第 7/29 圈… / 【燃油】… / 【轮胎】…）只念了第一行，
+                # 用户听到的就是半句话"【正赛2】第 7/29 圈｜位置 P1"。
+                chunk = [line.split("[回答]", 1)[1].strip()]
+                for nxt in lines[i + 1:]:
+                    if nxt.lstrip().startswith("["):
+                        break
+                    chunk.append(nxt.rstrip())
+                local_text = "\n".join(chunk).strip()
                 print("  [回答] %s" % local_text)
         if r.returncode != 0 and not out.strip():
             print("  [错误] voice.py 调用失败：%s" % r.stderr[:120])
@@ -924,22 +973,24 @@ def main():
     print("  麦克风    %s" % dev_name[:44])
 
     # ---- 按键唤醒（可选）：直接读方向盘上的物理按键，不需要映射软件
+    # 启动时方向盘还没开（先开控制台、后开 Pit House 是常态）**不退回唤醒词**：
+    # 只有"完全没配按键"才走唤醒词；配了按键就等方向盘上线（主循环里 wait_for_wheel）。
     ptt = None
     if args.ptt_button:
+        pads = []
         try:
             import wheel
-            devs = wheel.devices()
+            pads = [d for d in wheel.devices() if d[3]]
         except Exception as e:
-            devs = []
             print("  [错误] 读不了方向盘：%s" % e)
-        if not devs:
-            print("  [警告] 没找到游戏控制器，按键模式没开，退回唤醒词")
-            args.ptt_button = None
-        else:
+        if pads:
             ptt = wheel.Watcher(args.ptt_button, device=args.ptt_device)
             ptt.start()
             print("  触发方式  方向盘 %d 号键（按一下就说，不用叫唤醒词）" % args.ptt_button)
-            print("  唤醒词    （按键模式下不需要）")
+        else:
+            print("  触发方式  方向盘 %d 号键（还没上线：等它连上，不退回唤醒词）" % args.ptt_button)
+            print("  现在      等方向盘 —— 开 Pit House / 连上就自动接上，不用重启")
+        print("  唤醒词    （按键模式下不需要）")
     if not args.ptt_button:
         print("  唤醒词    %s" % " / ".join(wake_words))
         print("  用法      说「%s，油够吗」——先叫唤醒词，停一下，再说问题" % wake_words[0])
@@ -975,19 +1026,25 @@ def main():
 
     try:
         while True:
-            if ptt is not None:
+            if args.ptt_button:
+                if ptt is None:                # 方向盘还没上线（或中途拔了）
+                    ptt = wait_for_wheel(args.ptt_button, args.ptt_device)
+                    print("  方向盘上线：%d 号键（按一下就说）" % args.ptt_button)
                 print("  [等待] 按方向盘 %d 号键…" % args.ptt_button)
-                ptt.arm()                      # 阻塞，直到"刚按下"
-                if not ptt.alive:
-                    print("  [警告] 方向盘读不到了（拔了？切到 Xbox 模式了？）")
+                ok = ptt.arm()                 # 阻塞，直到"刚按下"
+                if not ok or not ptt.alive:
+                    print("  [警告] 方向盘读不到了（拔了？切到 Xbox 模式了？）—— 等它回来")
+                    ptt = None
+                    continue
                 if not args.no_ptt_beep:
                     beep()                     # 滴一声，确认它听见你按了
                 print("  [收音] 说话…（停 1 秒自动结束）")
 
-            audio = turn.record(max_wait_speech=(8.0 if ptt is not None else None))
+            audio = turn.record(max_wait_speech=(8.0 if args.ptt_button else None))
             if audio is None or len(audio) < SAMPLE_RATE * 0.4:
-                if ptt is not None:
-                    print("         没听到声音（按了键但没说话？）")
+                if args.ptt_button:
+                    print("         没听到声音（按了键但没说话？最响一块 %.4f，门限 %.4f）"
+                          % (turn.last_peak, turn.last_thr))
                 continue
             t0 = time.time()
             text = model.transcribe(audio)
@@ -1014,7 +1071,7 @@ def main():
             # 英文环境音（B站/YouTube 之类）只在"没叫我们"时才丢 ——
             # 叫了唤醒词的英文句子必须放行（2026-12-27 用户反馈英文识别不到：
             # 以前这一步在唤醒判断之前，整句英文一律按环境音扔掉了）。
-            if ptt is not None:
+            if args.ptt_button:
                 woke, q = True, text.strip()   # 按键本身就是唤醒，不用再叫唤醒词
             else:
                 woke, q = find_wake(text, wake_words)

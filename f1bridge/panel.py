@@ -542,7 +542,7 @@ class Panel:
         #    问 "video check" / "无线电检查" 查联通 —— 它走本地口令，不依赖
         #    网关也不依赖桥，所以放在所有服务之前。
         if sup.start_voice():
-            self.push_log("语音已优先启动 —— 现在就能按说话键说「video check」或「无线电检查」")
+            self.push_log("语音已优先启动 —— " + sup.voice_trigger_hint())
         else:
             self.push_log("语音没起来，看 logs/voice_*.log")
 

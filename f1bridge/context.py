@@ -67,8 +67,24 @@ def build():
     而旧代码直接把空情报发出去 —— 宁可让 AI 说"我不知道"，也不能让它拿到空白还硬答。
     现在：先重试一次，再退回 45 秒内的上一份快照并标明快照时间。
     """
-    st = _get("/state")
     stale_note = ""
+    st = None
+    strat = None
+    # 2026-12-29：优先走 /briefing_snapshot —— 桥在同一把锁里取一份 LIVE/STATE，
+    # state 与 strategy 共用一个 snapshotId，不再各请求一次拼两个时刻。
+    combo = _get("/briefing_snapshot")
+    if isinstance(combo, dict) and isinstance(combo.get("state"), dict):
+        st = combo["state"]
+        strat = combo.get("strategy") or {}
+        _LAST.update({"st": st, "strat": strat, "at": time.time()})
+        cap = (combo.get("snapshot") or {}).get("capturedAt")
+        if cap:
+            age = time.time() - float(cap)
+            if age > 5:
+                stale_note = ("（注意：这份快照已经 %.0f 秒没更新，"
+                              "涉及位置/圈数的判断要说清是旧快照）" % age)
+    if not st:
+        st = _get("/state")
     if not st:
         time.sleep(0.3)                      # 桥在忙时给一拍缓冲
         st = _get("/state", timeout=4)
@@ -79,7 +95,7 @@ def build():
             stale_note = "（注意：这是 %.0f 秒前的快照，桥刚才没响应；涉及位置/圈数的判断要说清是快照）" % age
         else:
             return "（遥测桥没响应：游戏可能在菜单里，或桥没启动。别猜任何数字）"
-    else:
+    elif strat is None:
         strat = _get("/strategy") or {}
         _LAST.update({"st": st, "strat": strat, "at": time.time()})
 

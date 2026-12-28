@@ -725,6 +725,24 @@ class LapLog:
 
     # ---------------------------------------------------------- 策略
 
+    @staticmethod
+    def _laps_left(session, lap, cur_lap, total):
+        """剩余圈数 = 没跑的整圈 + 当前圈剩下的部分。冲线后归零。
+
+        2026-12-28 修：原来用 total-cur_lap+1，把当前圈整圈算进去，而油量是
+        圈中实时值，中段凭空多算 0.5 圈（约 1 kg）需求，整场误报"燃油不够"。
+        """
+        if not (total and cur_lap):
+            return None
+        if lap.get("resultStatus") == "完赛":
+            return 0.0
+        track_len = session.get("trackLengthM") or 0
+        dist = lap.get("lapDistanceM")
+        frac = 0.0
+        if track_len and dist is not None:
+            frac = min(1.0, max(0.0, dist / float(track_len)))
+        return round(max(0.0, (total - cur_lap) + (1.0 - frac)), 2)
+
     def strategy(self, state):
         session = state.get("session") or {}
         lap = state.get("lapData") or {}
@@ -733,7 +751,7 @@ class LapLog:
 
         cur_lap = lap.get("currentLapNum") or 0
         total = session.get("totalLaps") or 0
-        laps_left = (total - cur_lap + 1) if (total and cur_lap) else None
+        laps_left = self._laps_left(session, lap, cur_lap, total)
 
         # ---- 燃油
         fpl = self.fuel_per_lap()
@@ -757,11 +775,11 @@ class LapLog:
             tyre_laps_left = max(0.0, (WEAR_LIMIT - wear_now) / deg)
 
         verdict = []
-        if laps_left:
+        if laps_left and laps_left > 0.05:
             if fuel_delta is not None:
                 if fuel_delta < -0.3:
                     verdict.append("燃油不够：还差 %.1f kg，平均每圈要多省 %.2f kg"
-                                   % (-fuel_delta, (-fuel_delta) / max(laps_left, 1)))
+                                   % (-fuel_delta, (-fuel_delta) / max(laps_left, 0.1)))
                 elif fuel_delta > 2.0:
                     verdict.append("燃油够了，还剩 %.1f kg 余量" % fuel_delta)
                 else:

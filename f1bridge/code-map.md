@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-27 15:37　文件 85 个　函数 825 个
+生成时间：2026-12-29 00:27　文件 85 个　函数 834 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -13,22 +13,22 @@
 | `aec_probe.py` | 371 | 回声消除可行性探针 —— 先量数据，再决定要不要工程化。 | — | aec_test.py, mic_check.py |
 | `aec_test.py` | 577 | 回声消除测试台（网页版）—— 点一下按钮，结果直接看。 | aec_probe, listen | — |
 | `ai_direct.py` | 351 | AI 直连网关：替掉 codebuddy CLI 的 serve，直接用访问密钥调模型。 | — | calc.py |
-| `analysis.py` | 883 | 把桥收到的实时数据累积成"圈次日志"，并算出策略结论。 | — | bridge.py, replay.py |
+| `analysis.py` | 901 | 把桥收到的实时数据累积成"圈次日志"，并算出策略结论。 | — | bridge.py, replay.py |
 | `asr_cloud.py` | 199 | 腾讯云「一句话识别」—— 云端 ASR。 | — | listen.py |
 | `asr_test.py` | 348 | 语音测试台（网页版）：按住空格说话，立刻看到它听成了什么。 | listen | — |
 | `atomicio.py` | 90 | 跨进程状态文件的原子写。 | — | bridge.py, chat.py, mode.py, pitentry.py, practice.py, racenet.py, voice.py |
 | `autofit.py` | 129 | 自动对齐：把官方 gates 中心线贴到卫星图的路网上，网格搜索最优经纬度+缩放。 | — | — |
 | `autofit2.py` | 130 | 用 OSM 路网做配准：把官方 gates 拟合到道路网络上。 | — | — |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 2648 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, rivals, speech, tray, ttslock | lapdata.py, replaytest.py |
+| `bridge.py` | 2797 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, rivals, speech, tray, ttslock | lapdata.py, replaytest.py |
 | `broadcast_audit.py` | 420 | 播报审计：这句话从"算出来"到"念出来"隔了多久，车又跑了多远。 | — | — |
 | `calc.py` | 224 | 让模型"临场算"——但它只出算式，数字由本地精确求值。 | ai_direct | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
 | `check-apikey.py` | 93 | 检查 apikey.txt 格式对不对 —— 只看格式，不显示内容 | — | — |
 | `check-index.py` | 173 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
-| `coach.py` | 1163 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
+| `coach.py` | 1185 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
 | `codemap.py` | 645 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
-| `context.py` | 473 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py, mcp_tools.py |
+| `context.py` | 489 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py, mcp_tools.py |
 | `corners.py` | 250 | 把一圈切成弯：每个弯的弯心、刹车点、刹车距离、挡位、进出弯速度。 | — | — |
 | `desktop_icon.py` | 149 | 在桌面生成一个带 F1 图标的「F1控制台」快捷方式。 | — | — |
 | `drive.py` | 357 | 逐帧跑法分析：锁死、跑出赛道、逐圈速度对比 | — | — |
@@ -45,7 +45,7 @@
 | `lapctx.py` | 985 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | tyre_labels | bridge.py, lapdata.py, replaytest.py |
 | `lapdata.py` | 553 | 统一取数适配层（Round 1 公共入口）：把"库里的圈"和"raw 里的圈"变成同一种 dict。 | bridge, lapctx, packets, tyre_labels | stint_fit.py |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
-| `listen.py` | 1051 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, manualtyre, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
+| `listen.py` | 1108 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, manualtyre, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
 | `lv_clean.py` | 182 | 拉斯维加斯赛道纯几何图（不依赖卫星底图）。 | — | — |
 | `lv_gates.py` | 226 | 拉斯维加斯赛道图 —— 官方 gates 中心线 + 遥测速度着色 + 卫星底图。 | — | — |
 | `lv_lap_html.py` | 186 | 拉斯维加斯圈速复盘 HTML：卫星瓦片 + 遥测轨迹叠加（照 brake-map.html 的做法）。 | — | — |
@@ -57,7 +57,7 @@
 | `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
 | `packets.py` | 1187 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, ers_plan.py, lapdata.py, racestrategy.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py, trackmap.py |
 | `panel.py` | 871 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
-| `pitentry.py` | 201 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
+| `pitentry.py` | 205 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
 | `practice.py` | 717 | 练习赛三组长距离 → 比赛策略 | atomicio | — |
 | `prefetch_tracks.py` | 122 | 一次性把所有赛道的卫星瓦片下到本地，以后谁都不用再联网。 | — | — |
 | `quali.py` | 232 | 排位赛分析：三节排位跑完，告诉你时间丢在哪一段、哪一圈。 | — | — |
@@ -66,7 +66,7 @@
 | `racenet_all.py` | 255 | racenet_all —— 一次把每条赛道的「参考走线 + 最快走线」都取下来并生成页面。 | racenet | — |
 | `racestrategy.py` | 1272 | 确定性策略数学：几停 + 第几圈进（纯函数、离线、可手算复算）。 | packets, rivals, tyre_labels, tyre_model | — |
 | `racingline.py` | 186 | racingline —— 由赛道中心线算一条「几何参考走线」。 | — | — |
-| `radio.py` | 283 | 电台调度：什么时候该说话，什么时候该闭嘴。 | speech | bridge.py, listen.py |
+| `radio.py` | 338 | 电台调度：什么时候该说话，什么时候该闭嘴。 | speech | bridge.py, listen.py |
 | `rawdump.py` | 178 | 原始 UDP 包存档：把收到的每一帧原样写盘，供开发期回溯。 | rawread | bridge.py |
 | `rawprune.py` | 151 | 原始包存档的清理：按「最近 N 场 + M 天」给出可删清单。 | — | — |
 | `rawread.py` | 140 | 读原始包存档（raw_*.bin），把里面的包还原出来。 | — | ers.py, rawdump.py |
@@ -81,7 +81,7 @@
 | `setup-hooks.py` | 76 | 把 tools/pre-commit 装进 .git/hooks/pre-commit。 | — | — |
 | `speech.py` | 312 | 喇叭的唯一出口：所有 TTS 都从这里走，所以能被"掐断"。 | duck, tts_edge | bridge.py, radio.py, voice.py |
 | `stint_fit.py` | 888 | 轮胎退化拟合 v2（P1，赛后历史分析）。 | garage, lapdata, tyre_labels | race_report.py |
-| `sup.py` | 646 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | mcp_tools | healthcheck.py, panel.py |
+| `sup.py` | 674 | 后台总管：把三个服务全丢到后台，一个窗口都不留。 | mcp_tools, wheel | healthcheck.py, panel.py |
 | `telemetry_view.py` | 241 | telemetry_view —— 生成「单圈逐帧分析」网页（仿 Racenet Detailed Analysis）。 | — | — |
 | `trace.py` | 416 | trace —— 需求 / 代码 / 官方规格 三层双向索引（可倒查）。 | packets | — |
 | `trackmap.py` | 167 | 赛道轮廓：从遥测里自动找出每个弯和每段直道（不靠手写表）。 | packets | ers_plan.py |
@@ -92,8 +92,8 @@
 | `tyre_model.py` | 631 | 轮胎模型读取接口 —— 全项目唯一的「标定参数」入口。 | tyre_labels | racestrategy.py, rivals.py |
 | `udpcover.py` | 249 | UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。 | — | — |
 | `verify_ers.py` | 14 | 兼容入口。**口径与实现全部收在 `ers.py`**，这里只做转发，不再重复解析。 | ers | — |
-| `voice.py` | 1035 | F1 25 语音助手 —— 比赛中说一句，它念出回答 | atomicio, coach, healthcheck, speech, ttslock | listen.py |
-| `wheel.py` | 236 | 直接读方向盘/手柄上的物理按键，不需要 JoyToKey 之类的映射软件。 | — | healthcheck.py, listen.py |
+| `voice.py` | 1041 | F1 25 语音助手 —— 比赛中说一句，它念出回答 | atomicio, coach, healthcheck, speech, ttslock | listen.py |
+| `wheel.py` | 237 | 直接读方向盘/手柄上的物理按键，不需要 JoyToKey 之类的映射软件。 | — | healthcheck.py, listen.py, sup.py |
 
 ## 二、对外接口
 
@@ -109,6 +109,7 @@
 | `/ask` | `asr_test.py` |
 | `/index.html` | `asr_test.py` |
 | `/recognize` | `asr_test.py` |
+| `/briefing_snapshot` | `bridge.py` |
 | `/laps` | `bridge.py` |
 | `/laps/revisions` | `bridge.py` |
 | `/radio` | `bridge.py` |
@@ -127,6 +128,7 @@
 | 路由 | 文件 |
 |---|---|
 | `/state` | `codemap.py` |
+| `/briefing_snapshot` | `context.py` |
 | `/state` | `context.py` |
 | `/strategy` | `context.py` |
 | `/api/v1/runs` | `listen.py` |
@@ -436,25 +438,26 @@
 
 ### `bridge.py`
 
-- `save_pits()` L116 — 原子写：走 atomicio（临时名带 pid/线程，被占用会自动重试）。
-- `pit_approach()` L130 — 离进站口还有多少米。不知道进站口在哪就返回 None（当成"还远"）。
-- `recent_incidents()` L198
-- `warn()` L253
-- `voice_loop()` L356 — 规则播报：只在事件发生时报，不刷屏。
-- `rivals_snapshot()` L757 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
-- `current_for_analysis()` L796
-- `lap_log()` L815 — 每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
-- `rivals_estimate()` L1127 — 对手推算：全场每车"跑了几圈、停了几次、像什么胎、还要不要再停"。
-- `on_packet()` L1808
-- `garage_status()` L1916 — 落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。
-- `pipeline_status()` L1951
-- `snapshot()` L1969
-- `run_http()` L2152
-- `dump_loop()` L2160
-- `game_udp_settings()` L2189 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
-- `game_running()` L2222 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
-- `run_tray()` L2243 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
-- `main()` L2282
+- `save_pits()` L137 — 原子写：走 atomicio（临时名带 pid/线程，被占用会自动重试）。
+- `pit_approach()` L151 — 离进站口还有多少米。不知道进站口在哪就返回 None（当成"还远"）。
+- `recent_incidents()` L219
+- `warn()` L278
+- `voice_loop()` L381 — 规则播报：只在事件发生时报，不刷屏。
+- `rivals_snapshot()` L815 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
+- `current_for_analysis()` L874
+- `lap_log()` L911 — 每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
+- `rivals_estimate()` L1223 — 对手推算：全场每车"跑了几圈、停了几次、像什么胎、还要不要再停"。
+- `on_packet()` L1919
+- `garage_status()` L2030 — 落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。
+- `pipeline_status()` L2065
+- `snapshot()` L2135
+- `briefing_snapshot()` L2141 — 同一次捕获里的 state + strategy（2026-12-29 修 A-01）。
+- `run_http()` L2301
+- `dump_loop()` L2309
+- `game_udp_settings()` L2338 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
+- `game_running()` L2371 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
+- `run_tray()` L2392 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
+- `main()` L2431
 
 ### `broadcast_audit.py`
 
@@ -498,35 +501,35 @@
 - `is_dry()` L19
 - `is_inter()` L23
 - `is_wet()` L27
-- `call()` L54 — 英文电台术语 + 中文解释。
-- `lap_note()` L78 — 圈速只在**不对劲**的时候说。返回 (类型, 文本)。
-- `penalty_plan()` L93 — 罚时**已经**被游戏报过了，这里只说"策略要怎么改"。
-- `lap_diag()` L113 — 圈速慢了，找原因并给建议。
-- `session_kind()` L167 — 'race' / 'quali' / 'practice' / 'other'
-- `is_race()` L184
-- `safety_car()` L190 — 安全车/虚拟安全车出来的那一下：进不进站。
-- `grip_warning()` L253 — 赛道在变湿、但游戏还没报"下雨"—— 只在数据三条件同时成立时开口。
-- `rain_start()` L270 — 刚开始下雨：换不换雨胎、换哪种。
-- `rain_stop()` L304 — 雨停了：什么时候换回干胎。
-- `rain_eta()` L319 — 预报说 N 分钟后下雨——提前那一下该干什么。
-- `tyre_critical()` L341 — 胎撑不到终点——在还没进站的时候提醒一次该进站了。
-- `plan_blocks_pit()` L417 — 计划说"这套胎跑到终点"，那就别再喊进站。
-- `red_flag()` L451 — 红旗：比赛暂停，可以免费换胎 —— 这是重做策略的最好时机。
-- `ers_plan()` L542 — 你问才答：这场电怎么分。
-- `battle_plan()` L573 — 进攻 / 防守 —— 你主动问才答，带距离和电量。
-- `fault_call()` L609 — 机械/电子故障：DRS、ERS、爆缸、卡死。
-- `temps()` L640 — (最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None
-- `cold_warning()` L649 — 安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。
-- `ers_warning()` L682 — ERS 只在两种情况下主动开口，其余一律闭嘴。
-- `tyre_integrity()` L708 — 胎体损伤 / 起泡 —— 但**不能按绝对值报**。
-- `yellow_flag()` L738 — 黄旗该怎么报 —— 关键是"你在不在黄旗区里"，不是报一个玩家看不懂的赛段编号。
-- `chase_warning()` L773 — trend：每圈追近多少秒（正数 = 在追近）。
-- `find_rival()` L803 — 按名次找"紧挨着前面那台车"，返回 (他的圈数据, 他的轮胎)。
-- `traffic_after_pit()` L835 — 估算进站后的落点与会被谁堵。
-- `pit_call()` L883 — undercut / overcut 值不值得做。返回一句话或 None。
-- `pit_traffic()` L948 — 你问"进站会不会被堵"时回答：会落到谁后面、被堵多久。
-- `rival_strategy()` L968 — 预测前车还要不要停 —— 就是虚拟工程师说的"他会停一站/两站"。
-- `data_gap_note()` L1030 — 算不出来的时候，**明确说算不出来、还要等什么**。
+- `call()` L60 — 英文电台术语 + 中文解释。
+- `lap_note()` L84 — 圈速只在**不对劲**的时候说。返回 (类型, 文本)。
+- `penalty_plan()` L99 — 罚时**已经**被游戏报过了，这里只说"策略要怎么改"。
+- `lap_diag()` L135 — 圈速慢了，找原因并给建议。
+- `session_kind()` L189 — 'race' / 'quali' / 'practice' / 'other'
+- `is_race()` L206
+- `safety_car()` L212 — 安全车/虚拟安全车出来的那一下：进不进站。
+- `grip_warning()` L275 — 赛道在变湿、但游戏还没报"下雨"—— 只在数据三条件同时成立时开口。
+- `rain_start()` L292 — 刚开始下雨：换不换雨胎、换哪种。
+- `rain_stop()` L326 — 雨停了：什么时候换回干胎。
+- `rain_eta()` L341 — 预报说 N 分钟后下雨——提前那一下该干什么。
+- `tyre_critical()` L363 — 胎撑不到终点——在还没进站的时候提醒一次该进站了。
+- `plan_blocks_pit()` L439 — 计划说"这套胎跑到终点"，那就别再喊进站。
+- `red_flag()` L473 — 红旗：比赛暂停，可以免费换胎 —— 这是重做策略的最好时机。
+- `ers_plan()` L564 — 你问才答：这场电怎么分。
+- `battle_plan()` L595 — 进攻 / 防守 —— 你主动问才答，带距离和电量。
+- `fault_call()` L631 — 机械/电子故障：DRS、ERS、爆缸、卡死。
+- `temps()` L662 — (最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None
+- `cold_warning()` L671 — 安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。
+- `ers_warning()` L704 — ERS 只在两种情况下主动开口，其余一律闭嘴。
+- `tyre_integrity()` L730 — 胎体损伤 / 起泡 —— 但**不能按绝对值报**。
+- `yellow_flag()` L760 — 黄旗该怎么报 —— 关键是"你在不在黄旗区里"，不是报一个玩家看不懂的赛段编号。
+- `chase_warning()` L795 — trend：每圈追近多少秒（正数 = 在追近）。
+- `find_rival()` L825 — 按名次找"紧挨着前面那台车"，返回 (他的圈数据, 他的轮胎)。
+- `traffic_after_pit()` L857 — 估算进站后的落点与会被谁堵。
+- `pit_call()` L905 — undercut / overcut 值不值得做。返回一句话或 None。
+- `pit_traffic()` L970 — 你问"进站会不会被堵"时回答：会落到谁后面、被堵多久。
+- `rival_strategy()` L990 — 预测前车还要不要停 —— 就是虚拟工程师说的"他会停一站/两站"。
+- `data_gap_note()` L1052 — 算不出来的时候，**明确说算不出来、还要等什么**。
 
 ### `codemap.py`
 
@@ -682,16 +685,17 @@
 - `fix_asr()` L333 — 把识别结果里常见的同音错字纠正掉。返回 (新文本, 是否改过)。
 - `conv_id_now()` L342 — 当前该用哪个会话 id。
 - `ask_gateway()` L366 — 把问题交给网关，顺着 SSE 等回答，返回纯文本（失败返回 None）
-- `whisper_language()` L538 — Whisper 用的 language 参数：ASR_LANG=auto/空 → None（让它自己判中英文）。
-- `pick_engine()` L547 — auto：配了云端密钥就用云端，否则本地 SenseVoice，再退 Whisper
-- `import_deps()` L568 — 麦克风 + 数组是硬依赖；识别引擎按需在 Engine 里自己导入
-- `list_devices()` L580
-- `mic_test()` L590
-- `normalize()` L616
-- `fix_homophones()` L632
-- `find_wake()` L638 — 返回 (是否唤醒, 去掉唤醒词后的问题)。
-- `beep()` L684 — 按键确认音。你盯着赛道，不看屏幕，靠这一声知道"它听见我按了"。
-- `main()` L757
+- `whisper_language()` L543 — Whisper 用的 language 参数：ASR_LANG=auto/空 → None（让它自己判中英文）。
+- `pick_engine()` L552 — auto：配了云端密钥就用云端，否则本地 SenseVoice，再退 Whisper
+- `import_deps()` L573 — 麦克风 + 数组是硬依赖；识别引擎按需在 Engine 里自己导入
+- `list_devices()` L585
+- `mic_test()` L595
+- `normalize()` L621
+- `fix_homophones()` L637
+- `find_wake()` L643 — 返回 (是否唤醒, 去掉唤醒词后的问题)。
+- `beep()` L689 — 按键确认音。你盯着赛道，不看屏幕，靠这一声知道"它听见我按了"。
+- `wait_for_wheel()` L768 — 按键模式但方向盘还没上线（先开控制台、后开 Pit House 是常态）：
+- `main()` L789
 
 ### `lv_clean.py`
 
@@ -807,12 +811,12 @@
 ### `pitentry.py`
 
 - `load_laps()` L38
-- `to_line()` L62
-- `dev_profile()` L70 — 逐点算跟参考线的距离，返回 [(距离, 偏离)]（按赛道距离升序）。
-- `onset()` L83 — 从后往前找脱离点：连续 need 个点都超过阈值的第一处。
-- `all_laps()` L98 — 把多个录制里的圈全捞出来（进站圈和参考圈往往不在同一个文件里）。
-- `median_line()` L109 — 多圈取中位数 → 一条"正常赛车线"。单圈当参考容易被那一圈自己的毛病带偏。
-- `main()` L119
+- `to_line()` L63
+- `dev_profile()` L74 — 逐点算跟参考线的距离，返回 [(距离, 偏离)]（按赛道距离升序）。
+- `onset()` L87 — 从后往前找脱离点：连续 need 个点都超过阈值的第一处。
+- `all_laps()` L102 — 把多个录制里的圈全捞出来（进站圈和参考圈往往不在同一个文件里）。
+- `median_line()` L113 — 多圈取中位数 → 一条"正常赛车线"。单圈当参考容易被那一圈自己的毛病带偏。
+- `main()` L123
 
 ### `practice.py`
 
@@ -1053,9 +1057,11 @@
 - `start_bridge()` L387
 - `start_replaycap()` L433 — 22 车格录制：桥已经把包转发到 GRID_PORT，这里绑住它落盘。
 - `read_ptt_button()` L448 — ptt.txt 里存着"说话键"是方向盘第几号按钮（wheel.py --pick 写的）。
-- `start_voice()` L463
-- `stop_all()` L502
-- `main()` L542
+- `joystick_ready()` L460 — 方向盘在不在（listen.py 启动时用 wheel.devices() 做同一判断）。
+- `voice_trigger_hint()` L473 — 给面板那句"现在就能…"用：说的是语音进程真正会走的触发方式。
+- `start_voice()` L487
+- `stop_all()` L530
+- `main()` L570
 
 ### `telemetry_view.py`
 
@@ -1146,11 +1152,11 @@
 - `get_text()` L465
 - `sec()` L473
 - `is_check_phrase()` L479 — 是不是"做一次联通检查"的口令。
-- `build_answer()` L504 — 返回 (回答文本, 是否答得了)。答不了就交给 AI。
-- `relay_to_ai()` L748 — 本地答不了 -> 把问题和当前遥测快照存下来，等 AI 回答。
-- `one_turn()` L767
-- `watch_ai_answer()` L783 — AI 把答案写进 AI_answer.txt，这里检测到变化就念出来。
-- `main()` L802
+- `build_answer()` L510 — 返回 (回答文本, 是否答得了)。答不了就交给 AI。
+- `relay_to_ai()` L754 — 本地答不了 -> 把问题和当前遥测快照存下来，等 AI 回答。
+- `one_turn()` L773
+- `watch_ai_answer()` L789 — AI 把答案写进 AI_answer.txt，这里检测到变化就念出来。
+- `main()` L808
 
 ### `wheel.py`
 

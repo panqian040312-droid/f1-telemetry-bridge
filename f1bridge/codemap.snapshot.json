@@ -87,7 +87,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 883
+  "lines": 901
  },
  "asr_cloud.py": {
   "funcs": [
@@ -185,15 +185,20 @@
  "bridge.py": {
   "funcs": [
    "_add_incident",
+   "_advice_guard",
    "_archive_pending",
    "_broadcast_file",
+   "_build_analysis_locked",
    "_bump",
+   "_copy_state_locked",
    "_feed_lapctx",
    "_feed_side_channels",
+   "_finish_snapshot",
    "_garage_sync",
    "_hold_window",
    "_lap_event_fh",
    "_latency_stats",
+   "_mark_live",
    "_msgbox",
    "_on_lap_event",
    "_on_penalty",
@@ -220,6 +225,7 @@
    "_trim_summary",
    "_update_live",
    "_warn_file",
+   "briefing_snapshot",
    "current_for_analysis",
    "dump_loop",
    "game_running",
@@ -241,6 +247,7 @@
    "warn"
   ],
   "routes": [
+   "/briefing_snapshot",
    "/laps",
    "/laps/revisions",
    "/radio",
@@ -255,7 +262,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2648
+  "lines": 2797
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -383,7 +390,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 1163
+  "lines": 1185
  },
  "codemap.py": {
   "funcs": [
@@ -438,11 +445,12 @@
    "build"
   ],
   "routes": [
+   "/briefing_snapshot",
    "/state",
    "/strategy"
   ],
   "files": [],
-  "lines": 473
+  "lines": 489
  },
  "corners.py": {
   "funcs": [
@@ -721,6 +729,7 @@
    "normalize",
    "pick_engine",
    "set_muted",
+   "wait_for_wheel",
    "whisper_language"
   ],
   "routes": [
@@ -735,7 +744,7 @@
    "spoken.txt",
    "tokens.txt"
   ],
-  "lines": 1051
+  "lines": 1108
  },
  "lv_clean.py": {
   "funcs": [
@@ -957,7 +966,7 @@
   "files": [
    "pits.json"
   ],
-  "lines": 201
+  "lines": 205
  },
  "practice.py": {
   "funcs": [
@@ -1177,7 +1186,7 @@
    "/state"
   ],
   "files": [],
-  "lines": 283
+  "lines": 338
  },
  "rawdump.py": {
   "funcs": [],
@@ -1412,6 +1421,7 @@
    "find_first",
    "game_udp_broadcast",
    "game_udp_port",
+   "joystick_ready",
    "log",
    "main",
    "open_log",
@@ -1425,6 +1435,7 @@
    "start_voice",
    "status",
    "stop_all",
+   "voice_trigger_hint",
    "wait_port"
   ],
   "routes": [],
@@ -1439,7 +1450,7 @@
    "停止        双击 stop-all.cmd",
    "收到 stop.flag"
   ],
-  "lines": 646
+  "lines": 674
  },
  "telemetry_view.py": {
   "funcs": [
@@ -1636,7 +1647,7 @@
    "_phrases.json",
    "转接文件   AI_question.json / AI_answer.txt"
   ],
-  "lines": 1035
+  "lines": 1041
  },
  "wheel.py": {
   "funcs": [
@@ -1649,6 +1660,6 @@
   "files": [
    "ptt.txt"
   ],
-  "lines": 236
+  "lines": 237
  }
 }

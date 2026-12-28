@@ -457,6 +457,30 @@ def read_ptt_button():
         return None
 
 
+def joystick_ready():
+    """方向盘在不在（listen.py 启动时用 wheel.devices() 做同一判断）。
+
+    找不到它 listen.py 会自己退回唤醒词模式（一直开着麦，等「工程师 / 无线电」）。
+    2026-12-27 15:33 就是：配了 23 号键但 Pit House 没开，面板照着 ptt.txt 报了
+    "按键说话"，实际那节跑的是唤醒词 —— 用户以为不按键就不听，被坑了一整节。"""
+    try:
+        import wheel
+        return bool(wheel.devices())
+    except Exception:
+        return False
+
+
+def voice_trigger_hint():
+    """给面板那句"现在就能…"用：说的是语音进程真正会走的触发方式。"""
+    btn = read_ptt_button()
+    if btn and joystick_ready():
+        return "现在就能按方向盘 %d 号键说「video check」或「无线电检查」" % btn
+    if btn:
+        return ("方向盘还没上线（Pit House 开着了吗？）—— 语音在等它，连上后按 %d 号键"
+                "说话；在那之前不开麦" % btn)
+    return "语音在唤醒词模式：叫「工程师」或「无线电」再说问题"
+
+
 VOICE_PID = os.path.join(RUNDIR, "voice.pid")
 
 
@@ -483,7 +507,11 @@ def start_voice():
     btn = read_ptt_button()
     if btn:
         cmd += ["--ptt-button", str(btn)]
-        log("[语音] 触发方式：方向盘 %d 号键（ptt.txt）" % btn)
+        if joystick_ready():
+            log("[语音] 触发方式：方向盘 %d 号键（ptt.txt）" % btn)
+        else:
+            log("[语音] ⚠ 配了 %d 号键，但现在没找到方向盘（Pit House 没开？）"
+                "—— 语音先等它：连上后按 %d 号键说话，在那之前不开麦（不退回唤醒词）" % (btn, btn))
     else:
         log("[语音] 触发方式：唤醒词（想改成按键：双击 pick-button.cmd）")
     p = spawn("voice", cmd)

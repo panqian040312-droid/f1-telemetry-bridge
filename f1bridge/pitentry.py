@@ -43,7 +43,8 @@ def load_laps(path):
                 r = json.loads(line)
             except Exception:
                 continue
-            if r.get("dist") is None or r.get("x") is None or r.get("spd") is None:
+            if (r.get("dist") is None or r.get("x") is None
+                    or r.get("z") is None or r.get("spd") is None):
                 continue
             rows.append(r)
     laps, cur, prev = [], [], None
@@ -61,8 +62,11 @@ def load_laps(path):
 
 def to_line(lap):
     b = {}
+    # 水平面是 x/z；y 是海拔（2026-12-27 实测卢赛尔一圈 y 只在 25~29 m 之间，
+    # x-z 轨迹长 5371 m 约等于赛道长）。以前写成 (x, y)，等于拿"横向 + 高度"
+    # 算偏离 —— 直道沿 z 走时碰巧结果一样，换个走向的赛道就会算错。
     for r in lap:
-        b.setdefault(int(r["dist"] // STEP), []).append((r["x"], r["y"]))
+        b.setdefault(int(r["dist"] // STEP), []).append((r["x"], r["z"]))
     return {k: (statistics.median(p[0] for p in v), statistics.median(p[1] for p in v))
             for k, v in b.items()}
 

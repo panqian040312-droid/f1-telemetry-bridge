@@ -37,7 +37,13 @@ def _parts(st, strat):
 
 
 def _pit_state(lap):
-    return lap.get("pitStatus") or 0
+    # 2026-12-29 修：原来取 lap["pitStatus"]，那是中文枚举（"在赛道"/"进站中"/"维修区"），
+    # 下面所有 `in (1, 2)` 判断永远为假 —— 加了门禁也拦不住进站后还喊 Box。
+    # 数值口径是 pitStatusId。
+    v = lap.get("pitStatusId")
+    if v is not None:
+        return v
+    return {"在赛道": 0, "进站中": 1, "维修区": 2}.get(lap.get("pitStatus"), 0)
 
 
 # ============================================================================
@@ -94,20 +100,36 @@ def penalty_plan(st, strat, pen):
     """罚时**已经**被游戏报过了，这里只说"策略要怎么改"。
 
     不重复"你被罚 5 秒"——游戏自带的工程师会念，我们再念就是叠音。
-    罚时本质是"先落后 X 秒"，它直接改变进站节奏和还剩几圈够不够追。
+    2026-12-29 修（卡塔尔站）：先看净领先 = 后车差距 − 罚时。
+    P1 领先 20 多秒吃 3 秒罚时，还要求"每圈追 X 秒"或换软胎是错的。
     """
     if not pen or pen < 2:
         return None
     remain = strat.get("lapsRemaining")
     if not remain:
         return None
-
+    stops = (st.get("lapData") or {}).get("numPitStops") or 0
+    lead_ms = strat.get("gapBehindMs")
+    lead = lead_ms / 1000.0 if lead_ms is not None else None
+    if stops > 0:
+        if lead is not None:
+            net = lead - pen
+            if net >= 5:
+                return ("那 %d 秒吃了也还净领先 %.0f 秒。按节奏跑，不用追。" % (pen, net))
+            if net > 0:
+                return ("那 %d 秒吃了只剩 %.1f 秒净领先。别进站，守住节奏。" % (pen, net))
+            per_lap = -net / max(float(remain), 0.1)
+            return ("那 %d 秒吃了净落后 %.1f 秒。剩下 %.0f 圈每圈追 %.2f 秒。"
+                    % (pen, -net, remain, per_lap))
+        per_lap = pen / max(float(remain), 0.1)
+        return ("那 %d 秒我算进总成绩了：你已经进过站，没有进站窗口可挪，"
+                "剩下 %.0f 圈每圈得追 %.2f 秒才补得回来。" % (pen, remain, per_lap))
     if remain >= 8:
         return ("那 %d 秒我算进策略了：等于先落后 %d 秒。"
                 "原来的进站节奏不够用，窗口往前挪一圈，靠赛道追回来。"
                 % (pen, pen))
     return ("那 %d 秒我算进去了：圈数不多了，纯靠赛道追 %d 秒不现实，"
-            "要么赌安全车，要么现在就换软胎赌一把。" % (pen, pen))
+            "进站时只能用新胎拼一把，或者赌安全车。" % (pen, pen))
 
 
 def lap_diag(rec, tr, st, strat=None, avg_ms=None, prev_wear=None):

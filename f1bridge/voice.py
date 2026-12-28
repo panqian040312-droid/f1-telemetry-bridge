@@ -496,6 +496,12 @@ def is_check_phrase(q):
     if any(w in s for w in ("无线电", "无限电", "无线点", "无县电",
                             "無線電", "無限電")):
         return True
+    # 唤醒词模式下「无线电检查」会被 listen.find_wake 拆成 唤醒词「无线电」+ 问题「检查」，
+    # 传到这里的只剩「检查」两个字，上面那些整词都匹配不到（2026-12-11 的日志里
+    # 就这么答成了"还没跑完一整圈…"；2026-12-27 用户又说"无线电检查"没反应）。整句只有
+    # 「检查」时按自检口令处理；"检查轮胎"这类更长的问题不受影响。
+    if s in ("检查", "捡查", "檢查", "检査"):
+        return True
     return any(w in s for w in ("自检", "自檢", "联通检查", "检查联通", "连接检查",
                                 "链路检查", "检查一下联通", "查一下联通",
                                 "视频检查", "視頻檢查"))
@@ -514,14 +520,14 @@ def build_answer(q):
 
     st = get_json("/strategy")
     if not st or st.get("currentLap") is None:
-        return ("读不到遥测数据。桥是不是没开？或者还没进赛道。", True)
+        # 桥暂时连不上：别用本地规则把问题截胡（以前 return ... , True），
+        # 交给 AI 至少能结合上下文解释；桥断了 AI 的工具也会明确说没数据。
+        return (None, False)
     full = get_json("/state") or {}
-    # 桥在收数据、但一圈都还没跑完的状态：模型手里没有胎耗/油量/圈速，
-    # 只能回"先出去跑两圈"。实测一整场 7 次 AI 调用里 6 次都在这个状态，
-    # 每次白等 3–4 秒。这里直接本地答，不转 AI。
-    if not (full.get("lapsRecorded") or 0):
-        return ("还没跑完一整圈，胎耗、油耗和圈速趋势都还没有，这个问题现在算不出来。"
-                "跑完一圈再问。", True)
+    # 2026-12-28 删掉"没跑完一整圈就直接本地回死话"的早退：桥在比赛中间重启过
+    # （23:05 那场），lapsRecorded 归零，导致"现在什么情况/胎能跑完吗"被一句
+    # "还没跑完一整圈"或"读不到遥测数据"挡掉，AI 一次都没被叫到。
+    # 下面每个分支自己都对缺数据有兜底（油/胎/圈速都会说"数据还不够"）。
     scope = full.get("scope") or {}
     # 包 7 = 车辆状态（燃油/ERS/轮胎配方），字段嵌在 carStatus 里
     status = (scope.get("7") or {}).get("carStatus") or {}
@@ -549,7 +555,7 @@ def build_answer(q):
             return ("油耗数据还不够，再跑一两圈干净圈我才能算。", True)
         if d < -0.3:
             return ("燃油不够，跑完全程还差 %.1f 公斤，接下来每圈至少省 %.2f 公斤。"
-                    % (-d, (-d) / max(st.get("lapsRemaining") or 1, 1)), True)
+                    % (-d, (-d) / max(st.get("lapsRemaining") or 1, 0.1)), True)
         if d < 2.0:
             return ("燃油刚好，只多 %.1f 公斤，别再浪费了。" % d, True)
         return ("燃油够，还剩 %.1f 公斤余量。箱里 %.1f 公斤，平均每圈 %.2f 公斤。"

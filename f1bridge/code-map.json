@@ -321,7 +321,7 @@
  },
  "analysis.py": {
   "doc": "把桥收到的实时数据累积成\"圈次日志\"，并算出策略结论。",
-  "lines": 883,
+  "lines": 901,
   "funcs": [
    {
     "name": "_fmt",
@@ -342,7 +342,7 @@
    {
     "name": "LapLog",
     "line": 42,
-    "methods": 30
+    "methods": 31
    }
   ],
   "imports": [],
@@ -708,389 +708,431 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 2648,
+  "lines": 2797,
   "funcs": [
    {
+    "name": "_mark_live",
+    "line": 80,
+    "args": 0,
+    "doc": "记下这些 LIVE 字段的更新时间（调用方持 LOCK）。",
+    "private": true
+   },
+   {
     "name": "_store_tables",
-    "line": 71,
+    "line": 87,
     "args": 1,
     "doc": "把\"整张表\"类的数据塞进 LIVE：对手的胎、每圈名次、赛车手名、调校、成绩单。",
     "private": true
    },
    {
     "name": "save_pits",
-    "line": 116,
+    "line": 137,
     "args": 0,
     "doc": "原子写：走 atomicio（临时名带 pid/线程，被占用会自动重试）。",
     "private": false
    },
    {
     "name": "pit_approach",
-    "line": 130,
+    "line": 151,
     "args": 1,
     "doc": "离进站口还有多少米。不知道进站口在哪就返回 None（当成\"还远\"）。",
     "private": false
    },
    {
     "name": "_add_incident",
-    "line": 156,
+    "line": 177,
     "args": 5,
     "doc": "",
     "private": true
    },
    {
     "name": "_track_incidents",
-    "line": 166,
+    "line": 187,
     "args": 0,
     "doc": "按 60Hz 的车遥测包算一次：这一帧有没有锁死 / 打滑 / 压草",
     "private": true
    },
    {
     "name": "recent_incidents",
-    "line": 198,
+    "line": 219,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_warn_file",
-    "line": 230,
+    "line": 255,
     "args": 1,
     "doc": "把告警追加进 logs/warnings.log，同时打到标准输出。",
     "private": true
    },
    {
     "name": "warn",
-    "line": 253,
+    "line": 278,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "_broadcast_file",
-    "line": 281,
+    "line": 306,
     "args": 1,
     "doc": "一句话一行 JSON 追加到 logs/broadcast.jsonl。写不出去就吞掉。",
     "private": true
    },
    {
     "name": "_radio_log",
-    "line": 352,
+    "line": 377,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "voice_loop",
-    "line": 356,
+    "line": 381,
     "args": 0,
     "doc": "规则播报：只在事件发生时报，不刷屏。",
     "private": false
    },
    {
     "name": "rivals_snapshot",
-    "line": 757,
+    "line": 815,
     "args": 0,
     "doc": "全场每台车现在的胎：配方 + 这套跑了多少圈。",
     "private": false
    },
    {
+    "name": "_build_analysis_locked",
+    "line": 854,
+    "args": 0,
+    "doc": "持锁调用：复制 LIVE，并打上这一次捕获的快照版本/回退代数/字段年龄。",
+    "private": true
+   },
+   {
     "name": "current_for_analysis",
-    "line": 796,
+    "line": 874,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
+    "name": "_advice_guard",
+    "line": 879,
+    "args": 3,
+    "doc": "给会改变行动的播报做有效期/前提门禁（2026-12-29）。",
+    "private": true
+   },
+   {
     "name": "lap_log",
-    "line": 815,
+    "line": 911,
     "args": 2,
     "doc": "每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。",
     "private": false
    },
    {
     "name": "_raw_put",
-    "line": 1039,
+    "line": 1135,
     "args": 1,
     "doc": "原始包入队。收包线程只做这一件事，真正的写盘在 _raw_writer 里。",
     "private": true
    },
    {
     "name": "_record_latency",
-    "line": 1071,
+    "line": 1167,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_latency_stats",
-    "line": 1076,
+    "line": 1172,
     "args": 0,
     "doc": "",
     "private": true
    },
    {
     "name": "_garage_sync",
-    "line": 1093,
+    "line": 1189,
     "args": 1,
     "doc": "把新完成的圈写进车库数据库（旧链路，默认已被事件链路取代）。",
     "private": true
    },
    {
     "name": "rivals_estimate",
-    "line": 1127,
+    "line": 1223,
     "args": 0,
     "doc": "对手推算：全场每车\"跑了几圈、停了几次、像什么胎、还要不要再停\"。",
     "private": false
    },
    {
     "name": "_lap_event_fh",
-    "line": 1145,
+    "line": 1241,
     "args": 0,
     "doc": "实验材料：每个圈事件写一行 JSON。行缓冲，taskkill /F 也只丢最后一行。",
     "private": true
    },
    {
     "name": "_track_flags",
-    "line": 1172,
+    "line": 1268,
     "args": 2,
     "doc": "把旗况变化写进车库 events 表 + /state。",
     "private": true
    },
    {
     "name": "_feed_side_channels",
-    "line": 1224,
+    "line": 1320,
     "args": 2,
     "doc": "侧信道：历史包补对手圈速、参与者包挂名字。",
     "private": true
    },
    {
     "name": "_feed_lapctx",
-    "line": 1264,
+    "line": 1360,
     "args": 1,
     "doc": "P0-1：把这一包喂给字段台账 + 圈事件机。任何异常都不许影响收包与解析。",
     "private": true
    },
    {
     "name": "_persist_lap_event",
-    "line": 1278,
+    "line": 1374,
     "args": 1,
     "doc": "P0-2：圈事件 → SQLite。失败必须可见，不许静默丢圈。",
     "private": true
    },
    {
     "name": "_on_lap_event",
-    "line": 1330,
+    "line": 1426,
     "args": 1,
     "doc": "圈事件：落盘 + 写数据库 + 更新 /state 计数。",
     "private": true
    },
    {
     "name": "_on_penalty",
-    "line": 1383,
+    "line": 1479,
     "args": 1,
     "doc": "罚单落库。**全场都记**，不靠 parsed[\"player\"] 过滤 ——",
     "private": true
    },
    {
     "name": "_reject_packet",
-    "line": 1404,
+    "line": 1500,
     "args": 4,
     "doc": "一包不该进当前状态时的统一出口：只计数、只告警，一个字段都不写。",
     "private": true
    },
    {
     "name": "_update_live",
-    "line": 1446,
+    "line": 1542,
     "args": 1,
     "doc": "把这一包的实时字段并进 LIVE —— 策略判据读的就是它。",
     "private": true
    },
    {
     "name": "_reset_lost",
-    "line": 1488,
+    "line": 1588,
     "args": 0,
     "doc": "场次变了 / 倒带之后重新学步长。倒带会让帧号倒退，旧基准必须作废。",
     "private": true
    },
    {
     "name": "_bump",
-    "line": 1502,
+    "line": 1602,
     "args": 2,
     "doc": "STATE 计数器 +n（调用方持有 LOCK）。",
     "private": true
    },
    {
     "name": "_rewind_clear_caches",
-    "line": 1507,
+    "line": 1607,
     "args": 0,
     "doc": "回退当下就能做的清理（不依赖目标圈号）。",
     "private": true
    },
    {
     "name": "_rewind_prune_rivals",
-    "line": 1517,
+    "line": 1628,
     "args": 1,
     "doc": "阶段2：拿**已确认的回退目标圈号**裁对手历史。",
     "private": true
    },
    {
     "name": "_archive_pending",
-    "line": 1528,
+    "line": 1639,
     "args": 2,
     "doc": "把过期/被驱逐的挂起项压进有界摘要环（调用方持 LOCK）。",
     "private": true
    },
    {
     "name": "_prune_pending",
-    "line": 1543,
+    "line": 1654,
     "args": 1,
     "doc": "TTL 过期项移入摘要（调用方持 LOCK）。每次丢弃都留计数，不静默。",
     "private": true
    },
    {
     "name": "_trim_summary",
-    "line": 1555,
+    "line": 1666,
     "args": 1,
     "doc": "摘要环按 TTL 清理（调用方持 LOCK）。",
     "private": true
    },
    {
     "name": "_pending_eval",
-    "line": 1561,
+    "line": 1672,
     "args": 5,
     "doc": "评估一条挂起候选。返回 (\"confirmed\"|\"ambiguous\", score) 或 None。",
     "private": true
    },
    {
     "name": "_scan_pending",
-    "line": 1589,
+    "line": 1700,
     "args": 4,
     "doc": "返回 (最佳 confirmed 下标或 None, 矛盾候选数)。调用方持 LOCK。",
     "private": true
    },
    {
     "name": "_summary_eval",
-    "line": 1605,
+    "line": 1716,
     "args": 5,
     "doc": "摘要项是否能识别这次晚到确认（只返回 confirmed 分数或 None）。",
     "private": true
    },
    {
     "name": "_take_summary",
-    "line": 1632,
+    "line": 1743,
     "args": 4,
     "doc": "从摘要里取最匹配的晚到确认（消费后移除）。调用方持 LOCK。",
     "private": true
    },
    {
     "name": "_on_rewind",
-    "line": 1644,
+    "line": 1755,
     "args": 8,
     "doc": "回退统一入口（两阶段）。2026-12-16 审计 P1-A / P1-B + 复核 P1-C / P1-D / P2-D。",
     "private": true
    },
    {
     "name": "_track_lost",
-    "line": 1737,
+    "line": 1848,
     "args": 3,
     "doc": "按帧号差判断这一包之前丢了几条。返回新丢的条数，0 = 没丢。",
     "private": true
    },
    {
     "name": "_record_event_history",
-    "line": 1786,
+    "line": 1897,
     "args": 1,
     "doc": "把一条事件包并入 STATE[\"events\"]（最近 50 条）。调用方需持有 LOCK。",
     "private": true
    },
    {
     "name": "on_packet",
-    "line": 1808,
+    "line": 1919,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "garage_status",
-    "line": 1916,
+    "line": 2030,
     "args": 0,
     "doc": "落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。",
     "private": false
    },
    {
     "name": "pipeline_status",
-    "line": 1951,
+    "line": 2065,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
+    "name": "_copy_state_locked",
+    "line": 2083,
+    "args": 0,
+    "doc": "持锁调用：复制 STATE 到可序列化的 dict（含当前快照版本/回退代数）。",
+    "private": true
+   },
+   {
+    "name": "_finish_snapshot",
+    "line": 2101,
+    "args": 1,
+    "doc": "LOCK 之外的派生信息（对手、落库状态、电台队列等）。",
+    "private": true
+   },
+   {
     "name": "snapshot",
-    "line": 1969,
+    "line": 2135,
     "args": 0,
     "doc": "",
+    "private": false
+   },
+   {
+    "name": "briefing_snapshot",
+    "line": 2141,
+    "args": 0,
+    "doc": "同一次捕获里的 state + strategy（2026-12-29 修 A-01）。",
     "private": false
    },
    {
     "name": "run_http",
-    "line": 2152,
+    "line": 2301,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dump_loop",
-    "line": 2160,
+    "line": 2309,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "game_udp_settings",
-    "line": 2189,
+    "line": 2338,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 2222,
+    "line": 2371,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 2234,
+    "line": 2383,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 2243,
+    "line": 2392,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 2282,
+    "line": 2431,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 2616,
+    "line": 2765,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 2628,
+    "line": 2777,
     "args": 0,
     "doc": "",
     "private": true
@@ -1099,17 +1141,17 @@
   "classes": [
    {
     "name": "Voice",
-    "line": 296,
+    "line": 321,
     "methods": 3
    },
    {
     "name": "Recorder",
-    "line": 845,
+    "line": 941,
     "methods": 6
    },
    {
     "name": "Handler",
-    "line": 2068,
+    "line": 2215,
     "methods": 3
    }
   ],
@@ -1130,6 +1172,7 @@
    "ttslock"
   ],
   "routes": [
+   "/briefing_snapshot",
    "/laps",
    "/laps/revisions",
    "/radio",
@@ -1446,7 +1489,7 @@
  },
  "coach.py": {
   "doc": "策略决策：出事的那一刻，该做什么。",
-  "lines": 1163,
+  "lines": 1185,
   "funcs": [
    {
     "name": "is_dry",
@@ -1485,266 +1528,266 @@
    },
    {
     "name": "call",
-    "line": 54,
+    "line": 60,
     "args": 2,
     "doc": "英文电台术语 + 中文解释。",
     "private": false
    },
    {
     "name": "_fmt_lap",
-    "line": 70,
+    "line": 76,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "lap_note",
-    "line": 78,
+    "line": 84,
     "args": 3,
     "doc": "圈速只在**不对劲**的时候说。返回 (类型, 文本)。",
     "private": false
    },
    {
     "name": "penalty_plan",
-    "line": 93,
+    "line": 99,
     "args": 3,
     "doc": "罚时**已经**被游戏报过了，这里只说\"策略要怎么改\"。",
     "private": false
    },
    {
     "name": "lap_diag",
-    "line": 113,
+    "line": 135,
     "args": 6,
     "doc": "圈速慢了，找原因并给建议。",
     "private": false
    },
    {
     "name": "session_kind",
-    "line": 167,
+    "line": 189,
     "args": 1,
     "doc": "'race' / 'quali' / 'practice' / 'other'",
     "private": false
    },
    {
     "name": "is_race",
-    "line": 184,
+    "line": 206,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "safety_car",
-    "line": 190,
+    "line": 212,
     "args": 3,
     "doc": "安全车/虚拟安全车出来的那一下：进不进站。",
     "private": false
    },
    {
     "name": "_rain_turning",
-    "line": 238,
+    "line": 260,
     "args": 1,
     "doc": "预报里下一次干湿状态变化：(几分钟后, 是否变湿, 降雨百分比) 或 None",
     "private": true
    },
    {
     "name": "grip_warning",
-    "line": 253,
+    "line": 275,
     "args": 2,
     "doc": "赛道在变湿、但游戏还没报\"下雨\"—— 只在数据三条件同时成立时开口。",
     "private": false
    },
    {
     "name": "rain_start",
-    "line": 270,
+    "line": 292,
     "args": 2,
     "doc": "刚开始下雨：换不换雨胎、换哪种。",
     "private": false
    },
    {
     "name": "rain_stop",
-    "line": 304,
+    "line": 326,
     "args": 2,
     "doc": "雨停了：什么时候换回干胎。",
     "private": false
    },
    {
     "name": "rain_eta",
-    "line": 319,
+    "line": 341,
     "args": 4,
     "doc": "预报说 N 分钟后下雨——提前那一下该干什么。",
     "private": false
    },
    {
     "name": "tyre_critical",
-    "line": 341,
+    "line": 363,
     "args": 2,
     "doc": "胎撑不到终点——在还没进站的时候提醒一次该进站了。",
     "private": false
    },
    {
     "name": "_uid",
-    "line": 393,
+    "line": 415,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_plan_set",
-    "line": 397,
+    "line": 419,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_plan_clear",
-    "line": 401,
+    "line": 423,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_plan",
-    "line": 405,
+    "line": 427,
     "args": 1,
     "doc": "取当前计划，顺手做过期检查：圈号回退（重启/重开）或已经换过胎就作废。",
     "private": true
    },
    {
     "name": "plan_blocks_pit",
-    "line": 417,
+    "line": 439,
     "args": 2,
     "doc": "计划说\"这套胎跑到终点\"，那就别再喊进站。",
     "private": false
    },
    {
     "name": "_next_rain",
-    "line": 439,
+    "line": 461,
     "args": 1,
     "doc": "预报里下一次\"要下雨\"：(几分钟后, 降雨百分比) 或 None",
     "private": true
    },
    {
     "name": "red_flag",
-    "line": 451,
+    "line": 473,
     "args": 2,
     "doc": "红旗：比赛暂停，可以免费换胎 —— 这是重做策略的最好时机。",
     "private": false
    },
    {
     "name": "_track_plan",
-    "line": 511,
+    "line": 533,
     "args": 1,
     "doc": "读赛前生成的 plans/ers_<trackId>.json（按赛道算的预算，不是通用常数）。",
     "private": true
    },
    {
     "name": "_gap_behind_ms",
-    "line": 530,
+    "line": 552,
     "args": 1,
     "doc": "后车离我多远：找名次 = 我+1 的车，它的 gapAheadMs 就是差距。",
     "private": true
    },
    {
     "name": "ers_plan",
-    "line": 542,
+    "line": 564,
     "args": 2,
     "doc": "你问才答：这场电怎么分。",
     "private": false
    },
    {
     "name": "battle_plan",
-    "line": 573,
+    "line": 595,
     "args": 3,
     "doc": "进攻 / 防守 —— 你主动问才答，带距离和电量。",
     "private": false
    },
    {
     "name": "fault_call",
-    "line": 609,
+    "line": 631,
     "args": 2,
     "doc": "机械/电子故障：DRS、ERS、爆缸、卡死。",
     "private": false
    },
    {
     "name": "temps",
-    "line": 640,
+    "line": 662,
     "args": 1,
     "doc": "(最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None",
     "private": false
    },
    {
     "name": "cold_warning",
-    "line": 649,
+    "line": 671,
     "args": 2,
     "doc": "安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。",
     "private": false
    },
    {
     "name": "ers_warning",
-    "line": 682,
+    "line": 704,
     "args": 3,
     "doc": "ERS 只在两种情况下主动开口，其余一律闭嘴。",
     "private": false
    },
    {
     "name": "tyre_integrity",
-    "line": 708,
+    "line": 730,
     "args": 2,
     "doc": "胎体损伤 / 起泡 —— 但**不能按绝对值报**。",
     "private": false
    },
    {
     "name": "yellow_flag",
-    "line": 738,
+    "line": 760,
     "args": 2,
     "doc": "黄旗该怎么报 —— 关键是\"你在不在黄旗区里\"，不是报一个玩家看不懂的赛段编号。",
     "private": false
    },
    {
     "name": "chase_warning",
-    "line": 773,
+    "line": 795,
     "args": 3,
     "doc": "trend：每圈追近多少秒（正数 = 在追近）。",
     "private": false
    },
    {
     "name": "find_rival",
-    "line": 803,
+    "line": 825,
     "args": 2,
     "doc": "按名次找\"紧挨着前面那台车\"，返回 (他的圈数据, 他的轮胎)。",
     "private": false
    },
    {
     "name": "traffic_after_pit",
-    "line": 835,
+    "line": 857,
     "args": 2,
     "doc": "估算进站后的落点与会被谁堵。",
     "private": false
    },
    {
     "name": "pit_call",
-    "line": 883,
+    "line": 905,
     "args": 2,
     "doc": "undercut / overcut 值不值得做。返回一句话或 None。",
     "private": false
    },
    {
     "name": "pit_traffic",
-    "line": 948,
+    "line": 970,
     "args": 2,
     "doc": "你问\"进站会不会被堵\"时回答：会落到谁后面、被堵多久。",
     "private": false
    },
    {
     "name": "rival_strategy",
-    "line": 968,
+    "line": 990,
     "args": 4,
     "doc": "预测前车还要不要停 —— 就是虚拟工程师说的\"他会停一站/两站\"。",
     "private": false
    },
    {
     "name": "data_gap_note",
-    "line": 1030,
+    "line": 1052,
     "args": 4,
     "doc": "算不出来的时候，**明确说算不出来、还要等什么**。",
     "private": false
@@ -1927,7 +1970,7 @@
  },
  "context.py": {
   "doc": "给 AI 工程师喂的\"情报简报\"。",
-  "lines": 473,
+  "lines": 489,
   "funcs": [
    {
     "name": "_get",
@@ -1964,6 +2007,7 @@
    "garage"
   ],
   "routes": [
+   "/briefing_snapshot",
    "/state",
    "/strategy"
   ],
@@ -3183,7 +3227,7 @@
  },
  "listen.py": {
   "doc": "Whisper 语音前端：听得准，答案交给 voice.py 的本地规则",
-  "lines": 1051,
+  "lines": 1108,
   "funcs": [
    {
     "name": "gateway_alive",
@@ -3264,77 +3308,84 @@
    },
    {
     "name": "_publish_heard",
-    "line": 459,
+    "line": 464,
     "args": 1,
     "doc": "把识别结果写给面板看。",
     "private": true
    },
    {
     "name": "whisper_language",
-    "line": 538,
+    "line": 543,
     "args": 0,
     "doc": "Whisper 用的 language 参数：ASR_LANG=auto/空 → None（让它自己判中英文）。",
     "private": false
    },
    {
     "name": "pick_engine",
-    "line": 547,
+    "line": 552,
     "args": 2,
     "doc": "auto：配了云端密钥就用云端，否则本地 SenseVoice，再退 Whisper",
     "private": false
    },
    {
     "name": "import_deps",
-    "line": 568,
+    "line": 573,
     "args": 0,
     "doc": "麦克风 + 数组是硬依赖；识别引擎按需在 Engine 里自己导入",
     "private": false
    },
    {
     "name": "list_devices",
-    "line": 580,
+    "line": 585,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "mic_test",
-    "line": 590,
+    "line": 595,
     "args": 4,
     "doc": "",
     "private": false
    },
    {
     "name": "normalize",
-    "line": 616,
+    "line": 621,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "fix_homophones",
-    "line": 632,
+    "line": 637,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "find_wake",
-    "line": 638,
+    "line": 643,
     "args": 2,
     "doc": "返回 (是否唤醒, 去掉唤醒词后的问题)。",
     "private": false
    },
    {
     "name": "beep",
-    "line": 684,
+    "line": 689,
     "args": 2,
     "doc": "按键确认音。你盯着赛道，不看屏幕，靠这一声知道\"它听见我按了\"。",
     "private": false
    },
    {
+    "name": "wait_for_wheel",
+    "line": 768,
+    "args": 3,
+    "doc": "按键模式但方向盘还没上线（先开控制台、后开 Pit House 是常态）：",
+    "private": false
+   },
+   {
     "name": "main",
-    "line": 757,
+    "line": 789,
     "args": 0,
     "doc": "",
     "private": false
@@ -3343,12 +3394,12 @@
   "classes": [
    {
     "name": "Engine",
-    "line": 485,
+    "line": 490,
     "methods": 3
    },
    {
     "name": "Turn",
-    "line": 696,
+    "line": 701,
     "methods": 2
    }
   ],
@@ -4294,7 +4345,7 @@
  },
  "pitentry.py": {
   "doc": "算\"真正开始进站\"的那个点：从哪一米起你脱离了正常行车线。",
-  "lines": 201,
+  "lines": 205,
   "funcs": [
    {
     "name": "load_laps",
@@ -4305,42 +4356,42 @@
    },
    {
     "name": "to_line",
-    "line": 62,
+    "line": 63,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dev_profile",
-    "line": 70,
+    "line": 74,
     "args": 2,
     "doc": "逐点算跟参考线的距离，返回 [(距离, 偏离)]（按赛道距离升序）。",
     "private": false
    },
    {
     "name": "onset",
-    "line": 83,
+    "line": 87,
     "args": 4,
     "doc": "从后往前找脱离点：连续 need 个点都超过阈值的第一处。",
     "private": false
    },
    {
     "name": "all_laps",
-    "line": 98,
+    "line": 102,
     "args": 1,
     "doc": "把多个录制里的圈全捞出来（进站圈和参考圈往往不在同一个文件里）。",
     "private": false
    },
    {
     "name": "median_line",
-    "line": 109,
+    "line": 113,
     "args": 1,
     "doc": "多圈取中位数 → 一条\"正常赛车线\"。单圈当参考容易被那一圈自己的毛病带偏。",
     "private": false
    },
    {
     "name": "main",
-    "line": 119,
+    "line": 123,
     "args": 0,
     "doc": "",
     "private": false
@@ -5406,7 +5457,7 @@
  },
  "radio.py": {
   "doc": "电台调度：什么时候该说话，什么时候该闭嘴。",
-  "lines": 283,
+  "lines": 338,
   "funcs": [
    {
     "name": "read_state",
@@ -5441,7 +5492,7 @@
    {
     "name": "Radio",
     "line": 111,
-    "methods": 7
+    "methods": 9
    }
   ],
   "imports": [
@@ -6487,7 +6538,7 @@
  },
  "sup.py": {
   "doc": "后台总管：把三个服务全丢到后台，一个窗口都不留。",
-  "lines": 646,
+  "lines": 674,
   "funcs": [
    {
     "name": "_gw_roots",
@@ -6630,22 +6681,36 @@
     "private": false
    },
    {
+    "name": "joystick_ready",
+    "line": 460,
+    "args": 0,
+    "doc": "方向盘在不在（listen.py 启动时用 wheel.devices() 做同一判断）。",
+    "private": false
+   },
+   {
+    "name": "voice_trigger_hint",
+    "line": 473,
+    "args": 0,
+    "doc": "给面板那句\"现在就能…\"用：说的是语音进程真正会走的触发方式。",
+    "private": false
+   },
+   {
     "name": "start_voice",
-    "line": 463,
+    "line": 487,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "stop_all",
-    "line": 502,
+    "line": 530,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "main",
-    "line": 542,
+    "line": 570,
     "args": 0,
     "doc": "",
     "private": false
@@ -6653,7 +6718,8 @@
   ],
   "classes": [],
   "imports": [
-   "mcp_tools"
+   "mcp_tools",
+   "wheel"
   ],
   "routes": [],
   "is_http": false,
@@ -7426,7 +7492,7 @@
  },
  "voice.py": {
   "doc": "F1 25 语音助手 —— 比赛中说一句，它念出回答",
-  "lines": 1035,
+  "lines": 1041,
   "funcs": [
    {
     "name": "parse_hotkey",
@@ -7493,49 +7559,49 @@
    },
    {
     "name": "build_answer",
-    "line": 504,
+    "line": 510,
     "args": 1,
     "doc": "返回 (回答文本, 是否答得了)。答不了就交给 AI。",
     "private": false
    },
    {
     "name": "relay_to_ai",
-    "line": 748,
+    "line": 754,
     "args": 2,
     "doc": "本地答不了 -> 把问题和当前遥测快照存下来，等 AI 回答。",
     "private": false
    },
    {
     "name": "one_turn",
-    "line": 767,
+    "line": 773,
     "args": 4,
     "doc": "",
     "private": false
    },
    {
     "name": "watch_ai_answer",
-    "line": 783,
+    "line": 789,
     "args": 2,
     "doc": "AI 把答案写进 AI_answer.txt，这里检测到变化就念出来。",
     "private": false
    },
    {
     "name": "main",
-    "line": 802,
+    "line": 808,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 1002,
+    "line": 1008,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 1014,
+    "line": 1020,
     "args": 0,
     "doc": "",
     "private": true
@@ -7589,7 +7655,7 @@
  },
  "wheel.py": {
   "doc": "直接读方向盘/手柄上的物理按键，不需要 JoyToKey 之类的映射软件。",
-  "lines": 236,
+  "lines": 237,
   "funcs": [
    {
     "name": "devices",
@@ -7614,7 +7680,7 @@
    },
    {
     "name": "_main",
-    "line": 147,
+    "line": 148,
     "args": 0,
     "doc": "",
     "private": true

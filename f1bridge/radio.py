@@ -67,8 +67,8 @@ def judge(st, urgent=False):
     if not tel or not lap or lap.get("currentLapNum") is None:
         return True, "还没上赛道，直接说"
 
-    # 维修区 / 车库：慢但安全，可以说话
-    if lap.get("pitStatus") in (1, 2):
+    # 维修区 / 车库：慢但安全，可以说话（pitStatus 是中文枚举，数值口径是 pitStatusId）
+    if lap.get("pitStatusId", {"在赛道": 0, "进站中": 1, "维修区": 2}.get(lap.get("pitStatus"))) in (1, 2):
         return True, "在维修区"
 
     brake = tel.get("brake") or 0.0
@@ -121,19 +121,24 @@ class Radio:
         self.log = on_log or (lambda s: None)
         self.get_state = get_state or read_state
         self.enabled = enabled
-        self._q = []                      # [(ready_at, text, urgent)]
+        self._q = []                      # [(queued_at, text, urgent, advice)]
         self._cv = threading.Condition()
         self._running = False
         self._thread = None
         self._stable_since = None
         self._speaking = False
         self._preempt = False             # 紧急消息到了，让正在等的那条先退回去
+        self.dropped_advice = 0           # 出队前因过期/前提失效被作废的条数
 
     # ---------------------------------------------------------- 对外
-    def put(self, text, urgent=False, cut=False):
+    def put(self, text, urgent=False, cut=False, advice=None):
         """cut=True：紧急到不等当前那句说完 —— 直接掐断，并清掉排队里的普通消息。
 
         只有"安全车 + 你快到进站口"这种才配用（见 bridge.py 的 pit_approach）。
+        advice：可选的行动建议元数据（2026-12-29）：
+          {"ttl": 秒, "check": 无参函数 -> (ok: bool, why: str)}
+        出队和真正开口前各校验一次；过期或前提失效就丢掉、不念。
+        普通闲聊不传 advice，行为与旧版一致。
         """
         if not text:
             return
@@ -166,11 +171,37 @@ class Radio:
             if urgent:
                 # 紧急消息插队到最前面，否则会被前面那条普通消息堵住
                 # （普通消息可能正卡在弯里等 10 秒，安全车等不起）
-                self._q.insert(0, (time.time(), text, True))
+                self._q.insert(0, (time.time(), text, True, advice))
                 self._preempt = True
             else:
-                self._q.append((time.time(), text, urgent))
+                self._q.append((time.time(), text, urgent, advice))
             self._cv.notify()
+
+    def purge_advice(self):
+        """回退/换场时清掉还没播出的带门禁建议（普通闲聊不动）。返回清掉条数。"""
+        with self._cv:
+            n = len([x for x in self._q if x[3] is not None])
+            if n:
+                self._q = [x for x in self._q if x[3] is None]
+            return n
+
+    def _advice_ok(self, advice, queued_at):
+        """检查一条带门禁的建议现在还能不能念。返回 (ok, why)。"""
+        if not advice:
+            return True, ""
+        ttl = advice.get("ttl")
+        if ttl is not None and time.time() - queued_at > ttl:
+            return False, "超过 %.0f 秒有效期" % ttl
+        fn = advice.get("check")
+        if fn is None:
+            return True, ""
+        try:
+            res = fn()
+        except Exception as e:            # 校验本身出错 → 宁可不说
+            return False, "校验出错：%s" % str(e)[:40]
+        if isinstance(res, tuple):
+            return bool(res[0]), (res[1] if len(res) > 1 else "")
+        return bool(res), ""
 
     def start(self):
         if not self.enabled or self._running:
@@ -201,16 +232,27 @@ class Radio:
                     self._cv.wait(timeout=1.0)
                 item = self._q[0]
 
-            queued_at, text, urgent = item
+            queued_at, text, urgent, advice = item
             max_wait = URGENT_MAX_WAIT if urgent else NORMAL_MAX_WAIT
             spoken = False
             preempted = False
-            while True:
+            dropped_reason = None
+            # 2026-12-29：带门禁的建议，出队先校验一次（回退/过期/前提没了就别占位）
+            ok_a, why_a = self._advice_ok(advice, queued_at)
+            if not ok_a:
+                dropped_reason = why_a
+            while dropped_reason is None:
                 # 有紧急消息插进来了，而手上这条是普通的 → 放回去，先让紧急的说
                 if self._preempt and not urgent:
                     self._preempt = False
                     preempted = True
                     self.log("[电台] 让路给紧急消息：%s" % text[:24])
+                    break
+
+                # 等窗口期间也要看着点：过期/前提失效立刻作废，不等到 4/10 秒强制播
+                good, why_a = self._advice_ok(advice, queued_at)
+                if not good:
+                    dropped_reason = why_a
                     break
 
                 st = self.get_state()
@@ -220,6 +262,11 @@ class Radio:
                 if ok:
                     # 普通消息还要求"连续稳定"，避免弯心误判
                     if urgent or self._stable_enough(st):
+                        # 真正开口前再校验一次：排队这几秒里可能已经进站/回退/罚时变了
+                        good, why_a = self._advice_ok(advice, queued_at)
+                        if not good:
+                            dropped_reason = why_a
+                            break
                         self.log("[电台] %s → 说：%s" % (why, text[:30]))
                         spoken = True
                         break
@@ -227,6 +274,10 @@ class Radio:
                     self._stable_since = None
 
                 if waited >= max_wait:
+                    good, why_a = self._advice_ok(advice, queued_at)
+                    if not good:
+                        dropped_reason = why_a
+                        break
                     self.log("[电台] 等了 %.0f 秒（%s），不等了，直接说" % (waited, why))
                     spoken = True
                     break
@@ -242,6 +293,10 @@ class Radio:
                     if it is item:
                         del self._q[i]
                         break
+            if dropped_reason is not None:
+                self.dropped_advice += 1
+                self.log("[电台] 建议已失效（%s），丢弃：%s" % (dropped_reason, text[:26]))
+                continue
             if spoken:
                 self._speaking = True
                 try:

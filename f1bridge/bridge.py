@@ -67,20 +67,41 @@ LIVE = {
     "playerCarIndex": None,
 }
 
+# 2026-12-29 时序一致性（见 docs/reviews/2026-12-29-realtime-state-strategy-refactor-plan.md）：
+# 快照带版本号、回退代数、每个 LIVE 字段最后一次写入时间。
+# · _REWIND_EPOCH：每次回退 +1；旧 epoch 的待播建议和旧快照全部作废。
+# · _SNAP_SEQ：每次生成可分析快照 +1，/briefing_snapshot 的 state 与 strategy 共用同一个。
+# · _LIVE_AT：UDP 包异步到达，没有"同一帧"，所以只如实记录每个字段的年龄。
+_REWIND_EPOCH = [0]
+_SNAP_SEQ = [0]
+_LIVE_AT = {}             # LIVE key -> time.time()
+
+
+def _mark_live(*keys, now=None):
+    """记下这些 LIVE 字段的更新时间（调用方持 LOCK）。"""
+    now = time.time() if now is None else now
+    for k in keys:
+        _LIVE_AT[k] = now
+
 
 def _store_tables(parsed):
     """把"整张表"类的数据塞进 LIVE：对手的胎、每圈名次、赛车手名、调校、成绩单。
 
     单独拆出来是为了别把 on_packet 撑爆（那里已经是收包主循环）。
     """
+    touched = []
     for key, dst in (("gridStatus", "gridStatus"), ("gridDamage", "gridDamage"),
                      ("lapPositions", "lapPositions"), ("tyreSets", "tyreSets"),
                      ("carSetups", "carSetups"),
                      ("finalClassification", "finalClassification")):
         if parsed.get(key):
             LIVE[dst] = parsed[key]
+            touched.append(dst)
     if parsed.get("participants"):
         LIVE["participants"] = parsed["participants"]["drivers"]
+        touched.append("participants")
+    if touched:
+        _mark_live(*touched)
 
 # 最近十几秒内的"异常动作"（锁死 / 出弯打滑 / 压出赛道）。
 # 语音里问"我锁死了怎么办"要答得具体，就必须有这个东西。
@@ -216,6 +237,10 @@ STATE = {
     "totalBytes": 0,        # 累计收到的字节数，用来算"全存原始包要多大"
     "forwarded": 0,
     "lastPacketAt": None,
+    # 最近一次"驾驶遥测"（包 0/2/6/7/10/13）到达时间。冲线后游戏还会继续发
+    # SessionHistory / FinalClassification 包，lastPacketAt 一直被刷新，但
+    # LapData/CarStatus 已经冻结在终点那一帧——广播线程必须看这个，不能看 lastPacketAt。
+    "lastLiveAt": None,
     "warnings": [],
     "spoken": [],
 }
@@ -414,7 +439,7 @@ def voice_loop():
                 del STATE["spoken"][:len(STATE["spoken"]) - SPOKEN_MAX]
         _broadcast_file(rec)          # 写盘放在锁外，别占着锁等磁盘
 
-    def fire(key, cooldown, text, urgent=False, cut=False, prio=0):
+    def fire(key, cooldown, text, urgent=False, cut=False, prio=0, advice=None):
         now = time.time()
         if key in PIT_KEYS:
             _sess = LIVE.get("session") or {}
@@ -449,7 +474,7 @@ def voice_loop():
         if RADIO is not None:
             # 排队等直道。urgent 的（安全车/雨/进站）只要没在重刹就说。
             # cut：不等当前那句说完（只有"安全车＋快到进站口"会用到）
-            RADIO.put(text, urgent=urgent, cut=cut)
+            RADIO.put(text, urgent=urgent, cut=cut, advice=advice)
         else:
             VOICE.say(text)
 
@@ -460,7 +485,11 @@ def voice_loop():
         # 游戏没在发数据（菜单 / 车库 / 结算 / 已经退出）就别说话。
         # 以前这里照样拿冻结的遥测继续算，能对着同一份旧数据反复播报天气预报 ——
         # 车手听到的就是"它又莫名其妙说了一句"。
-        last = STATE.get("lastPacketAt")
+        # 2026-12-28 修：原来判断的是 lastPacketAt，冲线后游戏还在发 SessionHistory/
+        # FinalClassification（lastPacketAt 一直新），但 LapData/CarStatus 早就冻在终点
+        # 那一帧（lap=29, dist=3.1, fuel=0.97），于是"燃油不够还差0.8kg"每 5 分钟重播一次
+        # 到 23:50 还在念。改成看驾驶遥测时间，并跳过已经完赛的状态。
+        last = STATE.get("lastLiveAt") or STATE.get("lastPacketAt")
         if not last or time.time() - last > 10:
             continue
         try:
@@ -468,6 +497,8 @@ def voice_loop():
             lap = st.get("lapData")
             if not lap or not lap.get("currentLapNum"):
                 continue
+            if lap.get("resultStatus") == "完赛":
+                continue                      # 冲线后不再播任何策略/提醒
             # 每秒算一次策略，后面安全车/下雨/轮胎临界都要用它
             s = LOG.strategy(st)
             CUR_SID[0] = (st.get("session") or {}).get("sessionTypeId")
@@ -511,7 +542,14 @@ def voice_loop():
                 # 每圈评估一次 undercut / overcut
                 call = coach.pit_call(st, s)
                 if call:
-                    fire("pit_call", 60, call, urgent=True, prio=1)
+                    _cl0 = lap.get("currentLapNum")
+                    fire("pit_call", 60, call, urgent=True, prio=1,
+                         advice=_advice_guard(
+                             lambda cur, _l=_cl0: (
+                                 ((cur.get("lapData") or {}).get("currentLapNum") == _l
+                                  and ((cur.get("lapData") or {}).get("pitStatusId") or 0) == 0),
+                                 "已经过了这一圈或已进站"),
+                             ttl=45))
 
                 # 每圈给所有车记一次磨损：算别人的退化率，才能预测他停几站
                 now_lap = lap.get("currentLapNum")
@@ -542,7 +580,13 @@ def voice_loop():
                 if call:
                     if hurry:
                         print("[播报] 安全车，距进站口约 %d 米 → 掐断当前播报" % gap_m)
-                    fire("sc", 30, call, urgent=True, cut=hurry, prio=2)
+                    fire("sc", 30, call, urgent=True, cut=hurry, prio=2,
+                         advice=_advice_guard(
+                             lambda cur: (
+                                 (((cur.get("session") or {}).get("safetyCarStatusId") or 0) in (1, 2)
+                                  and ((cur.get("lapData") or {}).get("pitStatusId") or 0) == 0),
+                                 "安全车已结束或已经进站"),
+                             max_age=5, ttl=20))
                 if GARAGE:  GARAGE.add_event("vsc" if sc == 2 else "safety_car", {},
                             lap=(st.get("lapData") or {}).get("currentLapNum"))
                 # else：**不出声**。游戏自带的工程师会第一时间报安全车
@@ -608,7 +652,14 @@ def voice_loop():
             if not cliff_done[0]:
                 call = coach.tyre_critical(st, s)
                 if call:
-                    fire("tyre_cliff", 180, call, urgent=True, prio=1)
+                    _ta0 = (st.get("carStatus") or {}).get("tyresAgeLaps") or 0
+                    fire("tyre_cliff", 180, call, urgent=True, prio=1,
+                         advice=_advice_guard(
+                             lambda cur, _a=_ta0: (
+                                 (((cur.get("carStatus") or {}).get("tyresAgeLaps") or 0) >= _a
+                                  and ((cur.get("lapData") or {}).get("pitStatusId") or 0) == 0),
+                                 "已经换胎或已经进站"),
+                             ttl=60))
                     cliff_done[0] = True
             # 换了新胎（胎龄变小）→ 允许下一次再提醒
             age_now = (st.get("carStatus") or {}).get("tyresAgeLaps")
@@ -640,7 +691,14 @@ def voice_loop():
                 pen_state["told"] = True
                 call = coach.penalty_plan(st, s, pen)
                 if call:
-                    fire("penalty_plan", 60, call, prio=1)
+                    fire("penalty_plan", 60, call, prio=1,
+                         advice=_advice_guard(
+                             lambda cur, _p=pen,
+                                    _s=((st.get("lapData") or {}).get("numPitStops") or 0): (
+                                 (((cur.get("lapData") or {}).get("penaltiesSec") or 0) == _p
+                                  and ((cur.get("lapData") or {}).get("numPitStops") or 0) == _s),
+                                 "罚时或进站状态变了"),
+                             max_age=10, ttl=30))
 
             # 4) 位置变化
             p = lap.get("position")
@@ -793,20 +851,58 @@ def rivals_snapshot():
     return out
 
 
+def _build_analysis_locked():
+    """持锁调用：复制 LIVE，并打上这一次捕获的快照版本/回退代数/字段年龄。"""
+    _SNAP_SEQ[0] += 1
+    now = time.time()
+    out = {}
+    for k, v in LIVE.items():
+        out[k] = v
+    out["sessionUID"] = STATE.get("sessionUID")
+    out["snapshot"] = {
+        "id": _SNAP_SEQ[0],
+        "rewindEpoch": _REWIND_EPOCH[0],
+        "capturedAt": round(now, 3),
+        "lastLiveAt": STATE.get("lastLiveAt"),
+        "fieldAgeSec": {k: round(max(0.0, now - t), 3) for k, t in _LIVE_AT.items()},
+    }
+    out["incidents"] = recent_incidents()      # 最近 15 秒的锁死/打滑/压草
+    out["rivals"] = rivals_snapshot()          # 全场每台车的胎（配方 + 年龄）
+    return out
+
+
 def current_for_analysis():
     with LOCK:
-        out = {}
-        for k, v in LIVE.items():
-            if v is None:
-                out[k] = None
-            elif k in ("session", "lapData", "carTelemetry", "carStatus",
-                       "carDamage", "sessionHistory"):
-                out[k] = v          # 这几个是解析后就不再改的新字典
-            else:
-                out[k] = v
-        out["incidents"] = recent_incidents()      # 最近 15 秒的锁死/打滑/压草
-        out["rivals"] = rivals_snapshot()          # 全场每台车的胎（配方 + 年龄）
-        return out
+        return _build_analysis_locked()
+
+
+def _advice_guard(pred=None, max_age=8.0, ttl=30.0):
+    """给会改变行动的播报做有效期/前提门禁（2026-12-29）。
+
+    返回给 Radio.put(advice=...) 的 dict：真正开口前校验
+      ① 回退代数没变；② 没换场；③ 驾驶遥测没超过 max_age 秒；
+      ④ 可选的前提谓词 pred(cur_state) 仍成立。
+    失败就丢弃、不念（宁可闭嘴，不念过期的 Box / 追罚时）。
+    """
+    epoch = _REWIND_EPOCH[0]
+    uid = STATE.get("sessionUID")
+
+    def check():
+        if _REWIND_EPOCH[0] != epoch:
+            return False, "已回退"
+        cur = current_for_analysis()
+        if uid is not None and cur.get("sessionUID") != uid:
+            return False, "换场了"
+        live = STATE.get("lastLiveAt") or 0
+        if max_age and (not live or time.time() - live > max_age):
+            return False, "遥测已过期"
+        if pred is not None:
+            r = pred(cur)
+            if isinstance(r, tuple):
+                return r
+            return bool(r), ("" if r else "前提已变")
+        return True, ""
+    return {"ttl": ttl, "check": check}
 
 
 _LAPLOG_LAST = [0]
@@ -1445,7 +1541,9 @@ def _reject_packet(pid, parsed, data, key):
 
 def _update_live(parsed):
     """把这一包的实时字段并进 LIVE —— 策略判据读的就是它。"""
+    now = time.time()
     LIVE["playerCarIndex"] = parsed.get("playerCarIndex")
+    _mark_live("playerCarIndex", now=now)
     _uid = parsed.get("sessionUID")
     if _uid:                                   # 0 不算场次 id，别拿它覆盖真 uid
         STATE["sessionUID"] = _uid
@@ -1454,9 +1552,11 @@ def _update_live(parsed):
               "sessionHistory", "motionEx"):
         if isinstance(parsed.get(k), dict):
             LIVE[k] = parsed[k]
+            _mark_live(k, now=now)
     # 整张表（22 台车）：undercut/overcut 要用，别当垃圾扔了
     if parsed.get("gridLap"):
         LIVE["gridLap"] = parsed["gridLap"]
+        _mark_live("gridLap", now=now)
         # 改进表 P2-2：以前少了几台没人报。现在 parse_grid_lap 会给出实际台数
         _got = parsed.get("gridCount")
         _want = parsed.get("gridExpected")
@@ -1507,6 +1607,17 @@ def _bump(key, n=1):
 def _rewind_clear_caches():
     """回退当下就能做的清理（不依赖目标圈号）。"""
     FLBK_PENDING[0] = True        # 让播报线程把手里的罚时状态清掉
+    with LOCK:
+        _REWIND_EPOCH[0] += 1     # 2026-12-29：旧 epoch 的待播建议/快照全部作废
+        _bump("rewindEpochBumps")
+    # 回退后队列里还憋着的 Box / 进站建议立刻作废，别等它出队
+    if RADIO is not None:
+        try:
+            n = RADIO.purge_advice()
+            if n:
+                print("[电台] 回退：清掉 %d 条未播建议" % n)
+        except Exception:
+            pass
     _reset_lost()                 # 帧号会倒退，丢帧统计的基准要作废
     TRACE.reset()
     LOG.reset_lap_cache()         # 分段缓存：否则重跑那圈拼上一遍的 S1/S2
@@ -1817,6 +1928,8 @@ def on_packet(data):
         STATE["totalPackets"] += 1
         STATE["totalBytes"] = STATE.get("totalBytes", 0) + len(data)
         STATE["lastPacketAt"] = time.time()
+        if pid in (0, 2, 6, 7, 10, 13):
+            STATE["lastLiveAt"] = STATE["lastPacketAt"]
         if key:
             STATE["counters"][key] = STATE["counters"].get(key, 0) + 1
         if _reject_packet(pid, parsed, data, key):
@@ -1842,6 +1955,7 @@ def on_packet(data):
             HISTORY[sh["carIdx"]] = sh
         if pid == 1:
             LIVE["session"] = parsed
+            _mark_live("session")
         if pid == 3 and parsed.get("code"):
             # 留最近 50 条事件：已解出来的带上明文字段（d），
             # 解不了的码（比如 FTUP 这种规格没写结构的）保留原始 12 字节（raw）。
@@ -1966,19 +2080,26 @@ def pipeline_status():
     }
 
 
-def snapshot():
-    with LOCK:
-        s = dict(STATE)
-        s["scope"] = dict(STATE["scope"])
-        s["raw"] = dict(STATE["raw"])
-        s["counters"] = dict(STATE["counters"])
-        s["sizeMismatch"] = dict(STATE["sizeMismatch"])
-        s["lostFrames"] = dict(STATE["lostFrames"])   # 不浅拷贝会和收包线程抢同一个 dict
-        s["rawDropped"] = _RAW_DROPS[0]               # 原始档丢包（P1-4 队列满时）
-        s["rawQueued"] = _RAW_Q.qsize()               # 还积压多少包没写盘
-        s["warnings"] = list(STATE["warnings"])
-        s["spoken"] = list(STATE["spoken"])[-10:]
-        s["voiceBroken"] = VOICE.broken
+def _copy_state_locked():
+    """持锁调用：复制 STATE 到可序列化的 dict（含当前快照版本/回退代数）。"""
+    s = dict(STATE)
+    s["scope"] = dict(STATE["scope"])
+    s["raw"] = dict(STATE["raw"])
+    s["counters"] = dict(STATE["counters"])
+    s["sizeMismatch"] = dict(STATE["sizeMismatch"])
+    s["lostFrames"] = dict(STATE["lostFrames"])   # 不浅拷贝会和收包线程抢同一个 dict
+    s["rawDropped"] = _RAW_DROPS[0]               # 原始档丢包（P1-4 队列满时）
+    s["rawQueued"] = _RAW_Q.qsize()               # 还积压多少包没写盘
+    s["warnings"] = list(STATE["warnings"])
+    s["spoken"] = list(STATE["spoken"])[-10:]
+    s["voiceBroken"] = VOICE.broken
+    s["snapshotId"] = _SNAP_SEQ[0]
+    s["rewindEpoch"] = _REWIND_EPOCH[0]
+    return s
+
+
+def _finish_snapshot(s):
+    """LOCK 之外的派生信息（对手、落库状态、电台队列等）。"""
     s["uptimeSec"] = round(time.time() - s["startedAt"], 1)
     # 全场每台车的胎（配方+年龄）：从包 11 推出来的，放这里 AI 情报和诊断窗口都能看
     s["rivals"] = rivals_snapshot()
@@ -2004,10 +2125,36 @@ def snapshot():
     # 电台队列里还憋着几句话（在等直道）。调试"为什么它不说话"看这个。
     try:
         s["radioPending"] = RADIO.pending() if RADIO is not None else 0
+        s["radioAdviceDropped"] = RADIO.dropped_advice if RADIO is not None else 0
         s["rawDump"] = RAW.stats() if RAW is not None else {"enabled": False}
     except Exception:
         s["radioPending"] = 0
     return s
+
+
+def snapshot():
+    with LOCK:
+        s = _copy_state_locked()
+    return _finish_snapshot(s)
+
+
+def briefing_snapshot():
+    """同一次捕获里的 state + strategy（2026-12-29 修 A-01）。
+
+    旧路径 /state 与 /strategy 各读一次 STATE/LIVE，AI 情报可能拼到两个时刻。
+    这里在同一把 LOCK 下复制 LIVE 与 STATE，再基于同一份 LIVE 算策略，
+    state、strategy 和返回的 snapshot 元数据共用同一个 snapshotId。
+    """
+    with LOCK:
+        st = _build_analysis_locked()
+        s = _copy_state_locked()
+        s["snapshotId"] = st["snapshot"]["id"]
+        s["rewindEpoch"] = st["snapshot"]["rewindEpoch"]
+        s["snapshot"] = st["snapshot"]
+    s = _finish_snapshot(s)
+    strat = LOG.strategy(st)
+    strat["snapshot"] = st["snapshot"]
+    return {"snapshot": st["snapshot"], "state": s, "strategy": strat}
 
 
 DASHBOARD = """<!DOCTYPE html>
@@ -2086,6 +2233,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(DASHBOARD, "text/html; charset=utf-8")
             if p == "/state":
                 return self._send(json.dumps(snapshot(), ensure_ascii=False, indent=2), js)
+            if p == "/briefing_snapshot":
+                return self._send(json.dumps(briefing_snapshot(), ensure_ascii=False, indent=2), js)
             if p == "/raw":
                 with LOCK:
                     raw = dict(STATE["raw"])

@@ -113,7 +113,8 @@ class Watcher(threading.Thread):
         """等下一次按下（阻塞）"""
         self._want.clear()
         while not self._want.is_set():
-            if self._stop:
+            # 方向盘拔了（run() 会把 alive 置 False）就立刻返回，别在这里死等
+            if self._stop or not self.alive:
                 return False
             time.sleep(0.02)
         return True
