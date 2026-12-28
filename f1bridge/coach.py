@@ -125,6 +125,10 @@ def penalty_plan(st, strat, pen):
         return ("那 %d 秒我算进总成绩了：你已经进过站，没有进站窗口可挪，"
                 "剩下 %.0f 圈每圈得追 %.2f 秒才补得回来。" % (pen, remain, per_lap))
     if remain >= 8:
+        # 还没进站但领先够大：罚时完全被领先吃掉，正常进站窗口进就行（审查 §2 验收场景）
+        if lead is not None and lead - pen >= 5:
+            return ("那 %d 秒吃了也还净领先 %.0f 秒。到窗口正常进站，不用追。"
+                    % (pen, lead - pen))
         return ("那 %d 秒我算进策略了：等于先落后 %d 秒。"
                 "原来的进站节奏不够用，窗口往前挪一圈，靠赛道追回来。"
                 % (pen, pen))
@@ -154,10 +158,15 @@ def lap_diag(rec, tr, st, strat=None, avg_ms=None, prev_wear=None):
     wear_now = max(wear) if wear else None
     if prev_wear is not None and wear_now is not None:
         d = wear_now - prev_wear
-        if d >= 1.5:
+        # 2026-12-29 修（审查 P2-01）：原来单圈涨 ≥1.5% 就喊"考虑进站"。
+        # 可 C1 稳态 3%/圈、C2 3.5、C3 5.2——1.5% 连半圈都不到，正常磨损也会触发。
+        # 改成相对这套胎自己的平均磨损率（degPerLapPercent）看"是不是突然变快"。
+        deg_rate = ((strat or {}).get("tyres") or {}).get("degPerLapPercent")
+        expected = deg_rate if (deg_rate and deg_rate > 0.2) else 3.0
+        if d >= max(1.5, expected * 1.8):
             why.append("这套胎这圈掉了 %.1f%%（现在 %.0f%%）" % (d, wear_now))
-            advice.append("胎已经在掉，下一两圈考虑进站")
-        elif wear_now >= 70:
+            advice.append("这圈磨损比平时快，下一圈收着点")
+        elif wear_now >= 70 and d > 0:
             why.append("磨损已经 %.0f%%" % wear_now)
             advice.append("别再硬推这套胎了")
 
@@ -228,21 +237,29 @@ def safety_car(st, strat, vsc=False):
     left = t.get("lapsLeftAtCurrentRate")
     remain = strat.get("lapsRemaining")
 
-    # 1) 胎撑不到终点 → 必须进（这是最硬的判断）
+    # 1) 胎撑不到终点 → 一般要进，但"刚换的胎 + 差太多"别急着白烧一套
+    # 2026-12-29 修（审查 P1-04）：原来 remain - left > 12 或 age < 5 就一律不喊。
+    # SC 是离散机会，差 13 圈也不该直接放弃这次便宜停站；只有"胎很新且缺口很大"
+    # （现在停也只是多停一次）才不喊。
     if left is not None and remain and left < remain:
-        # 还差十几圈就先不喊。第 4 圈说"第 26 圈进站"没有行动价值，
-        # 真正该喊的时候是"很快就要进"（差 12 圈以内）或者胎已经跑了一会儿。
-        if remain - left > 12 or (age is not None and age < 5):
-            return None
+        deficit = remain - left
+        if age is not None and age < 5 and deficit > 12:
+            return call("Stay out, stay out",
+                        "胎才 %d 圈，差 %d 圈，现在停只是多停一次。" % (age, deficit))
         if vsc:
             return call("Box box, box box",
                         "胎剩 %.0f 圈，差 %d 圈。VSC，进。" % (left, remain))
         return call("Box box, box box",
                     "胎剩 %.0f 圈，差 %d 圈。安全车，进。" % (left, remain))
 
-    # 2) 胎已经老了 → 进（就算勉强够，也值一次免费换胎）
+    # 2) 胎够到终点：不再仅因"胎龄 ≥12"就无条件 Box（审查 P1-05）。
+    #    只有剩下的圈数短到新胎收益能盖过这次停站，才值得进；否则省一次停站。
     if age is not None and age >= 12 and (remain is None or remain >= 6):
-        return call("Box box, box box", "这套 %d 圈了。安全车，换。" % age)
+        if remain is not None and remain <= 8:
+            return call("Box box, box box",
+                        "只剩 %d 圈，这套 %d 圈了。安全车，换新胎冲。" % (remain, age))
+        return call("Stay out, stay out",
+                    "这套 %d 圈但够到终点。安全车不进，省一次停站。" % age)
 
     # 3) 刚换过 → 别进
     if age is not None and age <= 5:
@@ -642,14 +659,21 @@ def fault_call(st, strat):
         return None
     uid = st.get("sessionUID") or "default"
     seen = _FAULT_SEEN.setdefault(uid, set())
+    present = set()
     for key, text in (("engineBlown", "引擎爆了"),
                       ("engineSeized", "引擎卡死"),
                       ("drsFault", "DRS 故障"),
                       ("ersFault", "ERS 故障")):
-        if d.get(key) and key not in seen:
-            seen.add(key)
-            tail = "，直道防守靠不住了" if key == "drsFault" else ""
-            return call("Fault, fault", "%s%s。按故障后的车继续比赛，别硬拼。" % (text, tail))
+        if d.get(key):
+            present.add(key)
+            if key not in seen:
+                seen.add(key)
+                tail = "，直道防守靠不住了" if key == "drsFault" else ""
+                return call("Fault, fault", "%s%s。按故障后的车继续比赛，别硬拼。" % (text, tail))
+    # 2026-12-29 修（审查 P2-02）：故障恢复后清掉标记，同场再次发生还能再报一次。
+    for key in list(seen):
+        if key not in present:
+            seen.discard(key)
     return None
 
 
@@ -804,8 +828,10 @@ def chase_warning(st, strat, trend):
     left = t.get("lapsLeftAtCurrentRate")
     remain = strat.get("lapsRemaining")
 
-    # 追得上但胎撑不住 → 先保胎，这是最容易被忽略的一条
-    if left is not None and remain and left < remain:
+    # 追得上但胎撑不住 → 先保胎，这是最容易被忽略的一条。
+    # 2026-12-29 修（审查 P2-03）：如果已经定好了停站计划（_plan 有值），
+    # 胎撑不到终点本来就是计划内的事，不该因此禁止追击。
+    if left is not None and remain and left < remain and not _plan(st):
         return call("Don't push", "胎撑不到终点。别追。" )
 
     if gap <= 1.0:
@@ -819,7 +845,52 @@ def chase_warning(st, strat, trend):
 
 # ---------------------------------------------------------------- 进站博弈
 
-FRESH_GAIN_PER_LAP = 1.0     # 新胎相对旧胎大约每圈赚 1 秒（经验值，不是测出来的）
+# 新胎相对旧胎每圈赚多少秒（2026-12-29 修审查 P1-07）。
+# 原来写死 1.0 s/圈、undercut 按两圈赚 2 秒算 —— 比实测高 2–10 倍：
+#   12-27/28 卢赛尔同油校正：C3 比 C2 快约 0.5–0.6 s/圈，C2 比 C1 快约 0.1–0.25。
+# 现在优先问 tyre_model（有该赛道拟合时拿旧胎接下来两圈的掉速），
+# 没有模型才退回这张实测配方差表；再没有才用 0.25 的保守值。
+FRESH_GAIN_PER_LAP = 0.25
+COMPOUND_GAIN_S = {("C3", "C2"): 0.55, ("C2", "C1"): 0.20, ("C3", "C1"): 0.75}
+
+
+def _pit_loss_s(st, strat, default=None):
+    """进站净损失：优先用本场 analysis.pit_loss() 的 totalNetSec（进站圈+出站圈两圈
+    相对两个干净圈的净损失，卡塔尔 12-28 正赛实测约 29.8 s），没有才用常数。"""
+    p = (strat or {}).get("pitLoss") or {}
+    net = p.get("totalNetSec")
+    try:
+        if net is not None and 10.0 <= float(net) <= 60.0:
+            return float(net)
+    except (TypeError, ValueError):
+        pass
+    return float(PIT_LOSS_S if default is None else default)
+
+
+def _fresh_gain_per_lap(st, strat, rtyre):
+    """undercut 时新胎相对前车旧胎每圈赚多少秒，返回 (值, 来源)。"""
+    comp_new = (strat.get("tyres") or {}).get("compound")
+    comp_old = (rtyre or {}).get("compound")
+    age_old = (rtyre or {}).get("ageLaps") or 0
+    track = (st.get("session") or {}).get("trackId")
+    if track is not None and comp_old and age_old:
+        try:
+            import tyre_model
+            m = tyre_model.get_model(int(track), comp_old)
+            if m.get("available"):
+                d = tyre_model.predict_loss(m, int(age_old), int(age_old) + 2) / 2.0
+                off = 0.0
+                if comp_new and comp_new != comp_old:
+                    off = COMPOUND_GAIN_S.get((comp_new, comp_old), 0.0)
+                if d is not None:
+                    return max(0.0, d + off), "胎模+配方差"
+        except Exception:
+            pass
+    if comp_new and comp_old != comp_new:
+        off = COMPOUND_GAIN_S.get((comp_new, comp_old))
+        if off is not None:
+            return off, "实测配方差"
+    return FRESH_GAIN_PER_LAP, "保守经验值"
 
 
 def find_rival(st, strat):
@@ -854,15 +925,20 @@ def find_rival(st, strat):
 PIT_LOSS_S = 22.0        # 进站净损失（通道 + 限速 + 停站），拉斯维加斯实测 ~21–23 s
 
 
-def traffic_after_pit(st, loss_s=PIT_LOSS_S):
+def traffic_after_pit(st, loss_s=None):
     """估算进站后的落点与会被谁堵。
 
     单纯的"gap < loss 就掉位置"不成立：**同圈也进站的车同样损失 20 秒**，
     他不会从我前面过去。真正会过去的是"还在场上跑、且这套胎还能撑"的车。
     所以逐个判断：后车如果 3 圈内就要进站 → 不算；还能跑 >3 圈 → 算他会过去。
 
-    rivalsEst 里没有对手数据时，退化成"全部算会过去"（保守）。
+    2026-12-29（审查 P1-02）：margin 的含义是「出站时他领先我多少秒」，
+    `blocked = margin < 1.5` 专指「出站就贴在他后 1.5 秒内吃脏空气」，
+    不是"会不会被超越"。新增语义化字段 exitGapS / closelyBlocked，
+    旧键保留兼容；loss_s 不传时用 PIT_LOSS_S。
     """
+    if loss_s is None:
+        loss_s = PIT_LOSS_S
     gl = st.get("gridLap") or []
     me = (st.get("lapData") or {}).get("position")
     if not gl or not me:
@@ -892,13 +968,15 @@ def traffic_after_pit(st, loss_s=PIT_LOSS_S):
             continue
         behind.append((gap, pos, life))
     if not behind:
-        return {"gapBehind": None, "dropped": 0, "margin": None, "blocked": False}
+        return {"gapBehind": None, "dropped": 0, "margin": None,
+                "exitGapS": None, "blocked": False, "closelyBlocked": False}
     behind.sort()
     gap_b, pos_b, life_b = behind[0]
     # 出站时他领先我多少：我损失 loss_s，他这段时间继续跑
     margin = loss_s - gap_b
     return {"gapBehind": round(gap_b, 1), "dropped": len(behind),
-            "margin": round(margin, 1), "blocked": margin < 1.5,
+            "margin": round(margin, 1), "exitGapS": round(margin, 1),
+            "blocked": margin < 1.5, "closelyBlocked": margin < 1.5,
             "nearestPos": pos_b, "nearestLife": life_b}
 
 
@@ -943,9 +1021,11 @@ def pit_call(st, strat):
     if rtyre and rtyre.get("ageLaps") is not None and rtyre["ageLaps"] < age - 4:
         return None                        # 他的胎比我们还新，undercut 没意义
 
-    gain = FRESH_GAIN_PER_LAP * 2          # 出站后两圈的收益
-    tr = traffic_after_pit(st) or {}
-    blocked = tr.get("blocked")
+    loss = _pit_loss_s(st, strat)
+    per_lap, _src = _fresh_gain_per_lap(st, strat, rtyre)
+    gain = round(per_lap * 2, 2)           # 出站后两圈的收益
+    tr = traffic_after_pit(st, loss) or {}
+    blocked = tr.get("closelyBlocked")
     behind_txt = ""
     if tr.get("dropped"):
         behind_txt = "，但会掉到 %d 台车后面（最近 %.1f 秒）" % (
@@ -969,7 +1049,7 @@ def pit_call(st, strat):
 
 def pit_traffic(st, strat):
     """你问"进站会不会被堵"时回答：会落到谁后面、被堵多久。"""
-    tr = traffic_after_pit(st)
+    tr = traffic_after_pit(st, _pit_loss_s(st, strat))
     if not tr:
         return None
     if not tr.get("dropped"):

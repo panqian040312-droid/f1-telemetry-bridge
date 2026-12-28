@@ -321,7 +321,7 @@
  },
  "analysis.py": {
   "doc": "把桥收到的实时数据累积成\"圈次日志\"，并算出策略结论。",
-  "lines": 901,
+  "lines": 915,
   "funcs": [
    {
     "name": "_fmt",
@@ -708,7 +708,7 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 2797,
+  "lines": 2799,
   "funcs": [
    {
     "name": "_mark_live",
@@ -796,343 +796,343 @@
    },
    {
     "name": "rivals_snapshot",
-    "line": 815,
+    "line": 817,
     "args": 0,
     "doc": "全场每台车现在的胎：配方 + 这套跑了多少圈。",
     "private": false
    },
    {
     "name": "_build_analysis_locked",
-    "line": 854,
+    "line": 856,
     "args": 0,
     "doc": "持锁调用：复制 LIVE，并打上这一次捕获的快照版本/回退代数/字段年龄。",
     "private": true
    },
    {
     "name": "current_for_analysis",
-    "line": 874,
+    "line": 876,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_advice_guard",
-    "line": 879,
+    "line": 881,
     "args": 3,
     "doc": "给会改变行动的播报做有效期/前提门禁（2026-12-29）。",
     "private": true
    },
    {
     "name": "lap_log",
-    "line": 911,
+    "line": 913,
     "args": 2,
     "doc": "每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。",
     "private": false
    },
    {
     "name": "_raw_put",
-    "line": 1135,
+    "line": 1137,
     "args": 1,
     "doc": "原始包入队。收包线程只做这一件事，真正的写盘在 _raw_writer 里。",
     "private": true
    },
    {
     "name": "_record_latency",
-    "line": 1167,
+    "line": 1169,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_latency_stats",
-    "line": 1172,
+    "line": 1174,
     "args": 0,
     "doc": "",
     "private": true
    },
    {
     "name": "_garage_sync",
-    "line": 1189,
+    "line": 1191,
     "args": 1,
     "doc": "把新完成的圈写进车库数据库（旧链路，默认已被事件链路取代）。",
     "private": true
    },
    {
     "name": "rivals_estimate",
-    "line": 1223,
+    "line": 1225,
     "args": 0,
     "doc": "对手推算：全场每车\"跑了几圈、停了几次、像什么胎、还要不要再停\"。",
     "private": false
    },
    {
     "name": "_lap_event_fh",
-    "line": 1241,
+    "line": 1243,
     "args": 0,
     "doc": "实验材料：每个圈事件写一行 JSON。行缓冲，taskkill /F 也只丢最后一行。",
     "private": true
    },
    {
     "name": "_track_flags",
-    "line": 1268,
+    "line": 1270,
     "args": 2,
     "doc": "把旗况变化写进车库 events 表 + /state。",
     "private": true
    },
    {
     "name": "_feed_side_channels",
-    "line": 1320,
+    "line": 1322,
     "args": 2,
     "doc": "侧信道：历史包补对手圈速、参与者包挂名字。",
     "private": true
    },
    {
     "name": "_feed_lapctx",
-    "line": 1360,
+    "line": 1362,
     "args": 1,
     "doc": "P0-1：把这一包喂给字段台账 + 圈事件机。任何异常都不许影响收包与解析。",
     "private": true
    },
    {
     "name": "_persist_lap_event",
-    "line": 1374,
+    "line": 1376,
     "args": 1,
     "doc": "P0-2：圈事件 → SQLite。失败必须可见，不许静默丢圈。",
     "private": true
    },
    {
     "name": "_on_lap_event",
-    "line": 1426,
+    "line": 1428,
     "args": 1,
     "doc": "圈事件：落盘 + 写数据库 + 更新 /state 计数。",
     "private": true
    },
    {
     "name": "_on_penalty",
-    "line": 1479,
+    "line": 1481,
     "args": 1,
     "doc": "罚单落库。**全场都记**，不靠 parsed[\"player\"] 过滤 ——",
     "private": true
    },
    {
     "name": "_reject_packet",
-    "line": 1500,
+    "line": 1502,
     "args": 4,
     "doc": "一包不该进当前状态时的统一出口：只计数、只告警，一个字段都不写。",
     "private": true
    },
    {
     "name": "_update_live",
-    "line": 1542,
+    "line": 1544,
     "args": 1,
     "doc": "把这一包的实时字段并进 LIVE —— 策略判据读的就是它。",
     "private": true
    },
    {
     "name": "_reset_lost",
-    "line": 1588,
+    "line": 1590,
     "args": 0,
     "doc": "场次变了 / 倒带之后重新学步长。倒带会让帧号倒退，旧基准必须作废。",
     "private": true
    },
    {
     "name": "_bump",
-    "line": 1602,
+    "line": 1604,
     "args": 2,
     "doc": "STATE 计数器 +n（调用方持有 LOCK）。",
     "private": true
    },
    {
     "name": "_rewind_clear_caches",
-    "line": 1607,
+    "line": 1609,
     "args": 0,
     "doc": "回退当下就能做的清理（不依赖目标圈号）。",
     "private": true
    },
    {
     "name": "_rewind_prune_rivals",
-    "line": 1628,
+    "line": 1630,
     "args": 1,
     "doc": "阶段2：拿**已确认的回退目标圈号**裁对手历史。",
     "private": true
    },
    {
     "name": "_archive_pending",
-    "line": 1639,
+    "line": 1641,
     "args": 2,
     "doc": "把过期/被驱逐的挂起项压进有界摘要环（调用方持 LOCK）。",
     "private": true
    },
    {
     "name": "_prune_pending",
-    "line": 1654,
+    "line": 1656,
     "args": 1,
     "doc": "TTL 过期项移入摘要（调用方持 LOCK）。每次丢弃都留计数，不静默。",
     "private": true
    },
    {
     "name": "_trim_summary",
-    "line": 1666,
+    "line": 1668,
     "args": 1,
     "doc": "摘要环按 TTL 清理（调用方持 LOCK）。",
     "private": true
    },
    {
     "name": "_pending_eval",
-    "line": 1672,
+    "line": 1674,
     "args": 5,
     "doc": "评估一条挂起候选。返回 (\"confirmed\"|\"ambiguous\", score) 或 None。",
     "private": true
    },
    {
     "name": "_scan_pending",
-    "line": 1700,
+    "line": 1702,
     "args": 4,
     "doc": "返回 (最佳 confirmed 下标或 None, 矛盾候选数)。调用方持 LOCK。",
     "private": true
    },
    {
     "name": "_summary_eval",
-    "line": 1716,
+    "line": 1718,
     "args": 5,
     "doc": "摘要项是否能识别这次晚到确认（只返回 confirmed 分数或 None）。",
     "private": true
    },
    {
     "name": "_take_summary",
-    "line": 1743,
+    "line": 1745,
     "args": 4,
     "doc": "从摘要里取最匹配的晚到确认（消费后移除）。调用方持 LOCK。",
     "private": true
    },
    {
     "name": "_on_rewind",
-    "line": 1755,
+    "line": 1757,
     "args": 8,
     "doc": "回退统一入口（两阶段）。2026-12-16 审计 P1-A / P1-B + 复核 P1-C / P1-D / P2-D。",
     "private": true
    },
    {
     "name": "_track_lost",
-    "line": 1848,
+    "line": 1850,
     "args": 3,
     "doc": "按帧号差判断这一包之前丢了几条。返回新丢的条数，0 = 没丢。",
     "private": true
    },
    {
     "name": "_record_event_history",
-    "line": 1897,
+    "line": 1899,
     "args": 1,
     "doc": "把一条事件包并入 STATE[\"events\"]（最近 50 条）。调用方需持有 LOCK。",
     "private": true
    },
    {
     "name": "on_packet",
-    "line": 1919,
+    "line": 1921,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "garage_status",
-    "line": 2030,
+    "line": 2032,
     "args": 0,
     "doc": "落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。",
     "private": false
    },
    {
     "name": "pipeline_status",
-    "line": 2065,
+    "line": 2067,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_copy_state_locked",
-    "line": 2083,
+    "line": 2085,
     "args": 0,
     "doc": "持锁调用：复制 STATE 到可序列化的 dict（含当前快照版本/回退代数）。",
     "private": true
    },
    {
     "name": "_finish_snapshot",
-    "line": 2101,
+    "line": 2103,
     "args": 1,
     "doc": "LOCK 之外的派生信息（对手、落库状态、电台队列等）。",
     "private": true
    },
    {
     "name": "snapshot",
-    "line": 2135,
+    "line": 2137,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "briefing_snapshot",
-    "line": 2141,
+    "line": 2143,
     "args": 0,
     "doc": "同一次捕获里的 state + strategy（2026-12-29 修 A-01）。",
     "private": false
    },
    {
     "name": "run_http",
-    "line": 2301,
+    "line": 2303,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dump_loop",
-    "line": 2309,
+    "line": 2311,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "game_udp_settings",
-    "line": 2338,
+    "line": 2340,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 2371,
+    "line": 2373,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 2383,
+    "line": 2385,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 2392,
+    "line": 2394,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 2431,
+    "line": 2433,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 2765,
+    "line": 2767,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 2777,
+    "line": 2779,
     "args": 0,
     "doc": "",
     "private": true
@@ -1146,12 +1146,12 @@
    },
    {
     "name": "Recorder",
-    "line": 941,
+    "line": 943,
     "methods": 6
    },
    {
     "name": "Handler",
-    "line": 2215,
+    "line": 2217,
     "methods": 3
    }
   ],
@@ -1489,7 +1489,7 @@
  },
  "coach.py": {
   "doc": "策略决策：出事的那一刻，该做什么。",
-  "lines": 1185,
+  "lines": 1265,
   "funcs": [
    {
     "name": "is_dry",
@@ -1556,245 +1556,261 @@
    },
    {
     "name": "lap_diag",
-    "line": 135,
+    "line": 139,
     "args": 6,
     "doc": "圈速慢了，找原因并给建议。",
     "private": false
    },
    {
     "name": "session_kind",
-    "line": 189,
+    "line": 198,
     "args": 1,
     "doc": "'race' / 'quali' / 'practice' / 'other'",
     "private": false
    },
    {
     "name": "is_race",
-    "line": 206,
+    "line": 215,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "safety_car",
-    "line": 212,
+    "line": 221,
     "args": 3,
     "doc": "安全车/虚拟安全车出来的那一下：进不进站。",
     "private": false
    },
    {
     "name": "_rain_turning",
-    "line": 260,
+    "line": 277,
     "args": 1,
     "doc": "预报里下一次干湿状态变化：(几分钟后, 是否变湿, 降雨百分比) 或 None",
     "private": true
    },
    {
     "name": "grip_warning",
-    "line": 275,
+    "line": 292,
     "args": 2,
     "doc": "赛道在变湿、但游戏还没报\"下雨\"—— 只在数据三条件同时成立时开口。",
     "private": false
    },
    {
     "name": "rain_start",
-    "line": 292,
+    "line": 309,
     "args": 2,
     "doc": "刚开始下雨：换不换雨胎、换哪种。",
     "private": false
    },
    {
     "name": "rain_stop",
-    "line": 326,
+    "line": 343,
     "args": 2,
     "doc": "雨停了：什么时候换回干胎。",
     "private": false
    },
    {
     "name": "rain_eta",
-    "line": 341,
+    "line": 358,
     "args": 4,
     "doc": "预报说 N 分钟后下雨——提前那一下该干什么。",
     "private": false
    },
    {
     "name": "tyre_critical",
-    "line": 363,
+    "line": 380,
     "args": 2,
     "doc": "胎撑不到终点——在还没进站的时候提醒一次该进站了。",
     "private": false
    },
    {
     "name": "_uid",
-    "line": 415,
+    "line": 432,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_plan_set",
-    "line": 419,
+    "line": 436,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_plan_clear",
-    "line": 423,
+    "line": 440,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_plan",
-    "line": 427,
+    "line": 444,
     "args": 1,
     "doc": "取当前计划，顺手做过期检查：圈号回退（重启/重开）或已经换过胎就作废。",
     "private": true
    },
    {
     "name": "plan_blocks_pit",
-    "line": 439,
+    "line": 456,
     "args": 2,
     "doc": "计划说\"这套胎跑到终点\"，那就别再喊进站。",
     "private": false
    },
    {
     "name": "_next_rain",
-    "line": 461,
+    "line": 478,
     "args": 1,
     "doc": "预报里下一次\"要下雨\"：(几分钟后, 降雨百分比) 或 None",
     "private": true
    },
    {
     "name": "red_flag",
-    "line": 473,
+    "line": 490,
     "args": 2,
     "doc": "红旗：比赛暂停，可以免费换胎 —— 这是重做策略的最好时机。",
     "private": false
    },
    {
     "name": "_track_plan",
-    "line": 533,
+    "line": 550,
     "args": 1,
     "doc": "读赛前生成的 plans/ers_<trackId>.json（按赛道算的预算，不是通用常数）。",
     "private": true
    },
    {
     "name": "_gap_behind_ms",
-    "line": 552,
+    "line": 569,
     "args": 1,
     "doc": "后车离我多远：找名次 = 我+1 的车，它的 gapAheadMs 就是差距。",
     "private": true
    },
    {
     "name": "ers_plan",
-    "line": 564,
+    "line": 581,
     "args": 2,
     "doc": "你问才答：这场电怎么分。",
     "private": false
    },
    {
     "name": "battle_plan",
-    "line": 595,
+    "line": 612,
     "args": 3,
     "doc": "进攻 / 防守 —— 你主动问才答，带距离和电量。",
     "private": false
    },
    {
     "name": "fault_call",
-    "line": 631,
+    "line": 648,
     "args": 2,
     "doc": "机械/电子故障：DRS、ERS、爆缸、卡死。",
     "private": false
    },
    {
     "name": "temps",
-    "line": 662,
+    "line": 686,
     "args": 1,
     "doc": "(最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None",
     "private": false
    },
    {
     "name": "cold_warning",
-    "line": 671,
+    "line": 695,
     "args": 2,
     "doc": "安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。",
     "private": false
    },
    {
     "name": "ers_warning",
-    "line": 704,
+    "line": 728,
     "args": 3,
     "doc": "ERS 只在两种情况下主动开口，其余一律闭嘴。",
     "private": false
    },
    {
     "name": "tyre_integrity",
-    "line": 730,
+    "line": 754,
     "args": 2,
     "doc": "胎体损伤 / 起泡 —— 但**不能按绝对值报**。",
     "private": false
    },
    {
     "name": "yellow_flag",
-    "line": 760,
+    "line": 784,
     "args": 2,
     "doc": "黄旗该怎么报 —— 关键是\"你在不在黄旗区里\"，不是报一个玩家看不懂的赛段编号。",
     "private": false
    },
    {
     "name": "chase_warning",
-    "line": 795,
+    "line": 819,
     "args": 3,
     "doc": "trend：每圈追近多少秒（正数 = 在追近）。",
     "private": false
    },
    {
+    "name": "_pit_loss_s",
+    "line": 857,
+    "args": 3,
+    "doc": "进站净损失：优先用本场 analysis.pit_loss() 的 totalNetSec（进站圈+出站圈两圈",
+    "private": true
+   },
+   {
+    "name": "_fresh_gain_per_lap",
+    "line": 870,
+    "args": 3,
+    "doc": "undercut 时新胎相对前车旧胎每圈赚多少秒，返回 (值, 来源)。",
+    "private": true
+   },
+   {
     "name": "find_rival",
-    "line": 825,
+    "line": 896,
     "args": 2,
     "doc": "按名次找\"紧挨着前面那台车\"，返回 (他的圈数据, 他的轮胎)。",
     "private": false
    },
    {
     "name": "traffic_after_pit",
-    "line": 857,
+    "line": 928,
     "args": 2,
     "doc": "估算进站后的落点与会被谁堵。",
     "private": false
    },
    {
     "name": "pit_call",
-    "line": 905,
+    "line": 983,
     "args": 2,
     "doc": "undercut / overcut 值不值得做。返回一句话或 None。",
     "private": false
    },
    {
     "name": "pit_traffic",
-    "line": 970,
+    "line": 1050,
     "args": 2,
     "doc": "你问\"进站会不会被堵\"时回答：会落到谁后面、被堵多久。",
     "private": false
    },
    {
     "name": "rival_strategy",
-    "line": 990,
+    "line": 1070,
     "args": 4,
     "doc": "预测前车还要不要停 —— 就是虚拟工程师说的\"他会停一站/两站\"。",
     "private": false
    },
    {
     "name": "data_gap_note",
-    "line": 1052,
+    "line": 1132,
     "args": 4,
     "doc": "算不出来的时候，**明确说算不出来、还要等什么**。",
     "private": false
    }
   ],
   "classes": [],
-  "imports": [],
+  "imports": [
+   "tyre_model"
+  ],
   "routes": [],
   "is_http": false,
   "files": [],

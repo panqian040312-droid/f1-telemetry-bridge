@@ -87,7 +87,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 901
+  "lines": 915
  },
  "asr_cloud.py": {
   "funcs": [
@@ -262,7 +262,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2797
+  "lines": 2799
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -345,9 +345,11 @@
  "coach.py": {
   "funcs": [
    "_fmt_lap",
+   "_fresh_gain_per_lap",
    "_gap_behind_ms",
    "_next_rain",
    "_parts",
+   "_pit_loss_s",
    "_pit_state",
    "_plan",
    "_plan_clear",
@@ -390,7 +392,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 1185
+  "lines": 1265
  },
  "codemap.py": {
   "funcs": [

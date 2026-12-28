@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-29 00:27　文件 85 个　函数 834 个
+生成时间：2026-12-29 00:33　文件 85 个　函数 836 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -13,20 +13,20 @@
 | `aec_probe.py` | 371 | 回声消除可行性探针 —— 先量数据，再决定要不要工程化。 | — | aec_test.py, mic_check.py |
 | `aec_test.py` | 577 | 回声消除测试台（网页版）—— 点一下按钮，结果直接看。 | aec_probe, listen | — |
 | `ai_direct.py` | 351 | AI 直连网关：替掉 codebuddy CLI 的 serve，直接用访问密钥调模型。 | — | calc.py |
-| `analysis.py` | 901 | 把桥收到的实时数据累积成"圈次日志"，并算出策略结论。 | — | bridge.py, replay.py |
+| `analysis.py` | 915 | 把桥收到的实时数据累积成"圈次日志"，并算出策略结论。 | — | bridge.py, replay.py |
 | `asr_cloud.py` | 199 | 腾讯云「一句话识别」—— 云端 ASR。 | — | listen.py |
 | `asr_test.py` | 348 | 语音测试台（网页版）：按住空格说话，立刻看到它听成了什么。 | listen | — |
 | `atomicio.py` | 90 | 跨进程状态文件的原子写。 | — | bridge.py, chat.py, mode.py, pitentry.py, practice.py, racenet.py, voice.py |
 | `autofit.py` | 129 | 自动对齐：把官方 gates 中心线贴到卫星图的路网上，网格搜索最优经纬度+缩放。 | — | — |
 | `autofit2.py` | 130 | 用 OSM 路网做配准：把官方 gates 拟合到道路网络上。 | — | — |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 2797 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, rivals, speech, tray, ttslock | lapdata.py, replaytest.py |
+| `bridge.py` | 2799 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, rivals, speech, tray, ttslock | lapdata.py, replaytest.py |
 | `broadcast_audit.py` | 420 | 播报审计：这句话从"算出来"到"念出来"隔了多久，车又跑了多远。 | — | — |
 | `calc.py` | 224 | 让模型"临场算"——但它只出算式，数字由本地精确求值。 | ai_direct | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
 | `check-apikey.py` | 93 | 检查 apikey.txt 格式对不对 —— 只看格式，不显示内容 | — | — |
 | `check-index.py` | 173 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
-| `coach.py` | 1185 | 策略决策：出事的那一刻，该做什么。 | — | bridge.py, context.py, replay.py, voice.py |
+| `coach.py` | 1265 | 策略决策：出事的那一刻，该做什么。 | tyre_model | bridge.py, context.py, replay.py, voice.py |
 | `codemap.py` | 645 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
 | `context.py` | 489 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py, mcp_tools.py |
 | `corners.py` | 250 | 把一圈切成弯：每个弯的弯心、刹车点、刹车距离、挡位、进出弯速度。 | — | — |
@@ -89,7 +89,7 @@
 | `tts_edge.py` | 254 | 神经语音（edge-tts）+ 本地缓存。念一句话，尽量快、尽量像人。 | — | panel.py, speech.py |
 | `ttslock.py` | 69 | 同一个喇叭，两套程序都想说话——得排队。 | — | bridge.py, voice.py |
 | `tyre_labels.py` | 215 | 轮胎配方与颜色的标签层（纯函数，无 IO、无第三方依赖）。 | — | garage.py, lapctx.py, lapdata.py, racestrategy.py, stint_fit.py, tyre_model.py |
-| `tyre_model.py` | 631 | 轮胎模型读取接口 —— 全项目唯一的「标定参数」入口。 | tyre_labels | racestrategy.py, rivals.py |
+| `tyre_model.py` | 631 | 轮胎模型读取接口 —— 全项目唯一的「标定参数」入口。 | tyre_labels | coach.py, racestrategy.py, rivals.py |
 | `udpcover.py` | 249 | UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。 | — | — |
 | `verify_ers.py` | 14 | 兼容入口。**口径与实现全部收在 `ers.py`**，这里只做转发，不再重复解析。 | ers | — |
 | `voice.py` | 1041 | F1 25 语音助手 —— 比赛中说一句，它念出回答 | atomicio, coach, healthcheck, speech, ttslock | listen.py |
@@ -443,21 +443,21 @@
 - `recent_incidents()` L219
 - `warn()` L278
 - `voice_loop()` L381 — 规则播报：只在事件发生时报，不刷屏。
-- `rivals_snapshot()` L815 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
-- `current_for_analysis()` L874
-- `lap_log()` L911 — 每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
-- `rivals_estimate()` L1223 — 对手推算：全场每车"跑了几圈、停了几次、像什么胎、还要不要再停"。
-- `on_packet()` L1919
-- `garage_status()` L2030 — 落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。
-- `pipeline_status()` L2065
-- `snapshot()` L2135
-- `briefing_snapshot()` L2141 — 同一次捕获里的 state + strategy（2026-12-29 修 A-01）。
-- `run_http()` L2301
-- `dump_loop()` L2309
-- `game_udp_settings()` L2338 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
-- `game_running()` L2371 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
-- `run_tray()` L2392 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
-- `main()` L2431
+- `rivals_snapshot()` L817 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
+- `current_for_analysis()` L876
+- `lap_log()` L913 — 每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
+- `rivals_estimate()` L1225 — 对手推算：全场每车"跑了几圈、停了几次、像什么胎、还要不要再停"。
+- `on_packet()` L1921
+- `garage_status()` L2032 — 落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。
+- `pipeline_status()` L2067
+- `snapshot()` L2137
+- `briefing_snapshot()` L2143 — 同一次捕获里的 state + strategy（2026-12-29 修 A-01）。
+- `run_http()` L2303
+- `dump_loop()` L2311
+- `game_udp_settings()` L2340 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
+- `game_running()` L2373 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
+- `run_tray()` L2394 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
+- `main()` L2433
 
 ### `broadcast_audit.py`
 
@@ -504,32 +504,32 @@
 - `call()` L60 — 英文电台术语 + 中文解释。
 - `lap_note()` L84 — 圈速只在**不对劲**的时候说。返回 (类型, 文本)。
 - `penalty_plan()` L99 — 罚时**已经**被游戏报过了，这里只说"策略要怎么改"。
-- `lap_diag()` L135 — 圈速慢了，找原因并给建议。
-- `session_kind()` L189 — 'race' / 'quali' / 'practice' / 'other'
-- `is_race()` L206
-- `safety_car()` L212 — 安全车/虚拟安全车出来的那一下：进不进站。
-- `grip_warning()` L275 — 赛道在变湿、但游戏还没报"下雨"—— 只在数据三条件同时成立时开口。
-- `rain_start()` L292 — 刚开始下雨：换不换雨胎、换哪种。
-- `rain_stop()` L326 — 雨停了：什么时候换回干胎。
-- `rain_eta()` L341 — 预报说 N 分钟后下雨——提前那一下该干什么。
-- `tyre_critical()` L363 — 胎撑不到终点——在还没进站的时候提醒一次该进站了。
-- `plan_blocks_pit()` L439 — 计划说"这套胎跑到终点"，那就别再喊进站。
-- `red_flag()` L473 — 红旗：比赛暂停，可以免费换胎 —— 这是重做策略的最好时机。
-- `ers_plan()` L564 — 你问才答：这场电怎么分。
-- `battle_plan()` L595 — 进攻 / 防守 —— 你主动问才答，带距离和电量。
-- `fault_call()` L631 — 机械/电子故障：DRS、ERS、爆缸、卡死。
-- `temps()` L662 — (最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None
-- `cold_warning()` L671 — 安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。
-- `ers_warning()` L704 — ERS 只在两种情况下主动开口，其余一律闭嘴。
-- `tyre_integrity()` L730 — 胎体损伤 / 起泡 —— 但**不能按绝对值报**。
-- `yellow_flag()` L760 — 黄旗该怎么报 —— 关键是"你在不在黄旗区里"，不是报一个玩家看不懂的赛段编号。
-- `chase_warning()` L795 — trend：每圈追近多少秒（正数 = 在追近）。
-- `find_rival()` L825 — 按名次找"紧挨着前面那台车"，返回 (他的圈数据, 他的轮胎)。
-- `traffic_after_pit()` L857 — 估算进站后的落点与会被谁堵。
-- `pit_call()` L905 — undercut / overcut 值不值得做。返回一句话或 None。
-- `pit_traffic()` L970 — 你问"进站会不会被堵"时回答：会落到谁后面、被堵多久。
-- `rival_strategy()` L990 — 预测前车还要不要停 —— 就是虚拟工程师说的"他会停一站/两站"。
-- `data_gap_note()` L1052 — 算不出来的时候，**明确说算不出来、还要等什么**。
+- `lap_diag()` L139 — 圈速慢了，找原因并给建议。
+- `session_kind()` L198 — 'race' / 'quali' / 'practice' / 'other'
+- `is_race()` L215
+- `safety_car()` L221 — 安全车/虚拟安全车出来的那一下：进不进站。
+- `grip_warning()` L292 — 赛道在变湿、但游戏还没报"下雨"—— 只在数据三条件同时成立时开口。
+- `rain_start()` L309 — 刚开始下雨：换不换雨胎、换哪种。
+- `rain_stop()` L343 — 雨停了：什么时候换回干胎。
+- `rain_eta()` L358 — 预报说 N 分钟后下雨——提前那一下该干什么。
+- `tyre_critical()` L380 — 胎撑不到终点——在还没进站的时候提醒一次该进站了。
+- `plan_blocks_pit()` L456 — 计划说"这套胎跑到终点"，那就别再喊进站。
+- `red_flag()` L490 — 红旗：比赛暂停，可以免费换胎 —— 这是重做策略的最好时机。
+- `ers_plan()` L581 — 你问才答：这场电怎么分。
+- `battle_plan()` L612 — 进攻 / 防守 —— 你主动问才答，带距离和电量。
+- `fault_call()` L648 — 机械/电子故障：DRS、ERS、爆缸、卡死。
+- `temps()` L686 — (最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None
+- `cold_warning()` L695 — 安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。
+- `ers_warning()` L728 — ERS 只在两种情况下主动开口，其余一律闭嘴。
+- `tyre_integrity()` L754 — 胎体损伤 / 起泡 —— 但**不能按绝对值报**。
+- `yellow_flag()` L784 — 黄旗该怎么报 —— 关键是"你在不在黄旗区里"，不是报一个玩家看不懂的赛段编号。
+- `chase_warning()` L819 — trend：每圈追近多少秒（正数 = 在追近）。
+- `find_rival()` L896 — 按名次找"紧挨着前面那台车"，返回 (他的圈数据, 他的轮胎)。
+- `traffic_after_pit()` L928 — 估算进站后的落点与会被谁堵。
+- `pit_call()` L983 — undercut / overcut 值不值得做。返回一句话或 None。
+- `pit_traffic()` L1050 — 你问"进站会不会被堵"时回答：会落到谁后面、被堵多久。
+- `rival_strategy()` L1070 — 预测前车还要不要停 —— 就是虚拟工程师说的"他会停一站/两站"。
+- `data_gap_note()` L1132 — 算不出来的时候，**明确说算不出来、还要等什么**。
 
 ### `codemap.py`
 

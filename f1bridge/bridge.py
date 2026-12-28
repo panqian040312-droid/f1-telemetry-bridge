@@ -424,7 +424,9 @@ def voice_loop():
              "dist": round(lapd.get("lapDistanceM") or 0.0, 1),
              "spd": round(tel.get("speedKph") or 0.0, 1),
              "sid": sid, "sid_src": sid_src, "prio": prio, "key": key,
-             "urgent": True if urgent else False}
+             "urgent": True if urgent else False,
+             # 2026-12-29：每条播报都能对回生成它的快照版本/回退代数（可诊断）
+             "snap": _SNAP_SEQ[0], "rewindEpoch": _REWIND_EPOCH[0]}
         if muted:
             r["muted"] = True
         if why:

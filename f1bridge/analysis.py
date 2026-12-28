@@ -695,11 +695,25 @@ class LapLog:
             return None
         med = statistics.median(x["lapTimeMs"] for x in c)
         p = pits[-1]
+        # 2026-12-29：netSec 只是进站圈比干净圈慢多少（卡塔尔 12-28 正赛实测 7.2 s），
+        # 不含出站圈的损失。真正损失要把进站圈 + 下一圈出站圈一起算：
+        #   卡塔尔这场 (94.43 + 109.85) − 2×87.24 ≈ 29.8 s。
+        # totalNetSec = 两圈合计相对两个干净圈的净损失；找不到出站圈时为 None。
+        out_lap = None
+        for l in self.laps:
+            if l.get("lap") == p["lap"] + 1 and l.get("lapTimeMs"):
+                out_lap = l
+                break
+        total = None
+        if out_lap:
+            total = round((p["lapTimeMs"] + out_lap["lapTimeMs"] - 2 * med) / 1000.0, 1)
         return {
             "lap": p["lap"],
             "pitLapSec": round(p["lapTimeMs"] / 1000.0, 3),
+            "outLapSec": round(out_lap["lapTimeMs"] / 1000.0, 3) if out_lap else None,
             "cleanMedSec": round(med / 1000.0, 3),
             "netSec": round((p["lapTimeMs"] - med) / 1000.0, 1),
+            "totalNetSec": total,
             "pitLaneSec": round((p.get("pitLaneMs") or 0) / 1000.0, 1),
             "pitStopSec": round((p.get("pitStopMs") or 0) / 1000.0, 1),
             "samples": len(pits),

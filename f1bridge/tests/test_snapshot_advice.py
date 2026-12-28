@@ -45,6 +45,10 @@ def test_penalty_net_lead():
     c = coach.penalty_plan({"lapData": {"numPitStops": 0}},
                            {"lapsRemaining": 12.0}, 3)
     assert "窗口往前挪一圈" in c, c
+    # 还没进站但领先 24 秒：也不该要求追，正常窗口进站即可
+    d = coach.penalty_plan({"lapData": {"numPitStops": 0}},
+                           {"lapsRemaining": 12.0, "gapBehindMs": 24000}, 3)
+    assert "不用追" in d and "正常进站" in d, d
 
 
 def test_pit_state_numeric():
