@@ -1489,7 +1489,7 @@
  },
  "coach.py": {
   "doc": "策略决策：出事的那一刻，该做什么。",
-  "lines": 1265,
+  "lines": 1275,
   "funcs": [
    {
     "name": "is_dry",
@@ -1556,252 +1556,252 @@
    },
    {
     "name": "lap_diag",
-    "line": 139,
+    "line": 149,
     "args": 6,
     "doc": "圈速慢了，找原因并给建议。",
     "private": false
    },
    {
     "name": "session_kind",
-    "line": 198,
+    "line": 208,
     "args": 1,
     "doc": "'race' / 'quali' / 'practice' / 'other'",
     "private": false
    },
    {
     "name": "is_race",
-    "line": 215,
+    "line": 225,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "safety_car",
-    "line": 221,
+    "line": 231,
     "args": 3,
     "doc": "安全车/虚拟安全车出来的那一下：进不进站。",
     "private": false
    },
    {
     "name": "_rain_turning",
-    "line": 277,
+    "line": 287,
     "args": 1,
     "doc": "预报里下一次干湿状态变化：(几分钟后, 是否变湿, 降雨百分比) 或 None",
     "private": true
    },
    {
     "name": "grip_warning",
-    "line": 292,
+    "line": 302,
     "args": 2,
     "doc": "赛道在变湿、但游戏还没报\"下雨\"—— 只在数据三条件同时成立时开口。",
     "private": false
    },
    {
     "name": "rain_start",
-    "line": 309,
+    "line": 319,
     "args": 2,
     "doc": "刚开始下雨：换不换雨胎、换哪种。",
     "private": false
    },
    {
     "name": "rain_stop",
-    "line": 343,
+    "line": 353,
     "args": 2,
     "doc": "雨停了：什么时候换回干胎。",
     "private": false
    },
    {
     "name": "rain_eta",
-    "line": 358,
+    "line": 368,
     "args": 4,
     "doc": "预报说 N 分钟后下雨——提前那一下该干什么。",
     "private": false
    },
    {
     "name": "tyre_critical",
-    "line": 380,
+    "line": 390,
     "args": 2,
     "doc": "胎撑不到终点——在还没进站的时候提醒一次该进站了。",
     "private": false
    },
    {
     "name": "_uid",
-    "line": 432,
+    "line": 442,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_plan_set",
-    "line": 436,
+    "line": 446,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
     "name": "_plan_clear",
-    "line": 440,
+    "line": 450,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_plan",
-    "line": 444,
+    "line": 454,
     "args": 1,
     "doc": "取当前计划，顺手做过期检查：圈号回退（重启/重开）或已经换过胎就作废。",
     "private": true
    },
    {
     "name": "plan_blocks_pit",
-    "line": 456,
+    "line": 466,
     "args": 2,
     "doc": "计划说\"这套胎跑到终点\"，那就别再喊进站。",
     "private": false
    },
    {
     "name": "_next_rain",
-    "line": 478,
+    "line": 488,
     "args": 1,
     "doc": "预报里下一次\"要下雨\"：(几分钟后, 降雨百分比) 或 None",
     "private": true
    },
    {
     "name": "red_flag",
-    "line": 490,
+    "line": 500,
     "args": 2,
     "doc": "红旗：比赛暂停，可以免费换胎 —— 这是重做策略的最好时机。",
     "private": false
    },
    {
     "name": "_track_plan",
-    "line": 550,
+    "line": 560,
     "args": 1,
     "doc": "读赛前生成的 plans/ers_<trackId>.json（按赛道算的预算，不是通用常数）。",
     "private": true
    },
    {
     "name": "_gap_behind_ms",
-    "line": 569,
+    "line": 579,
     "args": 1,
     "doc": "后车离我多远：找名次 = 我+1 的车，它的 gapAheadMs 就是差距。",
     "private": true
    },
    {
     "name": "ers_plan",
-    "line": 581,
+    "line": 591,
     "args": 2,
     "doc": "你问才答：这场电怎么分。",
     "private": false
    },
    {
     "name": "battle_plan",
-    "line": 612,
+    "line": 622,
     "args": 3,
     "doc": "进攻 / 防守 —— 你主动问才答，带距离和电量。",
     "private": false
    },
    {
     "name": "fault_call",
-    "line": 648,
+    "line": 658,
     "args": 2,
     "doc": "机械/电子故障：DRS、ERS、爆缸、卡死。",
     "private": false
    },
    {
     "name": "temps",
-    "line": 686,
+    "line": 696,
     "args": 1,
     "doc": "(最冷的刹车, 最冷的胎面, 最冷的胎体)，缺数据给 None",
     "private": false
    },
    {
     "name": "cold_warning",
-    "line": 695,
+    "line": 705,
     "args": 2,
     "doc": "安全车下/刚换胎那两圈，刹车和轮胎会掉温度——重启那一下最容易锁死、打滑。",
     "private": false
    },
    {
     "name": "ers_warning",
-    "line": 728,
+    "line": 738,
     "args": 3,
     "doc": "ERS 只在两种情况下主动开口，其余一律闭嘴。",
     "private": false
    },
    {
     "name": "tyre_integrity",
-    "line": 754,
+    "line": 764,
     "args": 2,
     "doc": "胎体损伤 / 起泡 —— 但**不能按绝对值报**。",
     "private": false
    },
    {
     "name": "yellow_flag",
-    "line": 784,
+    "line": 794,
     "args": 2,
     "doc": "黄旗该怎么报 —— 关键是\"你在不在黄旗区里\"，不是报一个玩家看不懂的赛段编号。",
     "private": false
    },
    {
     "name": "chase_warning",
-    "line": 819,
+    "line": 829,
     "args": 3,
     "doc": "trend：每圈追近多少秒（正数 = 在追近）。",
     "private": false
    },
    {
     "name": "_pit_loss_s",
-    "line": 857,
+    "line": 867,
     "args": 3,
     "doc": "进站净损失：优先用本场 analysis.pit_loss() 的 totalNetSec（进站圈+出站圈两圈",
     "private": true
    },
    {
     "name": "_fresh_gain_per_lap",
-    "line": 870,
+    "line": 880,
     "args": 3,
     "doc": "undercut 时新胎相对前车旧胎每圈赚多少秒，返回 (值, 来源)。",
     "private": true
    },
    {
     "name": "find_rival",
-    "line": 896,
+    "line": 906,
     "args": 2,
     "doc": "按名次找\"紧挨着前面那台车\"，返回 (他的圈数据, 他的轮胎)。",
     "private": false
    },
    {
     "name": "traffic_after_pit",
-    "line": 928,
+    "line": 938,
     "args": 2,
     "doc": "估算进站后的落点与会被谁堵。",
     "private": false
    },
    {
     "name": "pit_call",
-    "line": 983,
+    "line": 993,
     "args": 2,
     "doc": "undercut / overcut 值不值得做。返回一句话或 None。",
     "private": false
    },
    {
     "name": "pit_traffic",
-    "line": 1050,
+    "line": 1060,
     "args": 2,
     "doc": "你问\"进站会不会被堵\"时回答：会落到谁后面、被堵多久。",
     "private": false
    },
    {
     "name": "rival_strategy",
-    "line": 1070,
+    "line": 1080,
     "args": 4,
     "doc": "预测前车还要不要停 —— 就是虚拟工程师说的\"他会停一站/两站\"。",
     "private": false
    },
    {
     "name": "data_gap_note",
-    "line": 1132,
+    "line": 1142,
     "args": 4,
     "doc": "算不出来的时候，**明确说算不出来、还要等什么**。",
     "private": false

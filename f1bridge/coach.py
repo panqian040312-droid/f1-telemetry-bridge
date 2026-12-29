@@ -100,35 +100,45 @@ def penalty_plan(st, strat, pen):
     """罚时**已经**被游戏报过了，这里只说"策略要怎么改"。
 
     不重复"你被罚 5 秒"——游戏自带的工程师会念，我们再念就是叠音。
-    2026-12-29 修（卡塔尔站）：先看净领先 = 后车差距 − 罚时。
-    P1 领先 20 多秒吃 3 秒罚时，还要求"每圈追 X 秒"或换软胎是错的。
+    2026-12-29 修（卡塔尔站）：先看净领先 = 后车差距 − 罚时，并把位次和后车
+    差距一起说出来。P1 领先 24 秒就算罚 10 秒也还净领先 14 秒，此时任何
+    "每圈追 X 秒 / 额外进站 / 换软胎赌一把"都是错的。
     """
     if not pen or pen < 2:
         return None
     remain = strat.get("lapsRemaining")
     if not remain:
         return None
-    stops = (st.get("lapData") or {}).get("numPitStops") or 0
+    lap = st.get("lapData") or {}
+    stops = lap.get("numPitStops") or 0
+    pos = strat.get("position") or lap.get("position")
     lead_ms = strat.get("gapBehindMs")
     lead = lead_ms / 1000.0 if lead_ms is not None else None
-    if stops > 0:
-        if lead is not None:
-            net = lead - pen
-            if net >= 5:
-                return ("那 %d 秒吃了也还净领先 %.0f 秒。按节奏跑，不用追。" % (pen, net))
-            if net > 0:
-                return ("那 %d 秒吃了只剩 %.1f 秒净领先。别进站，守住节奏。" % (pen, net))
-            per_lap = -net / max(float(remain), 0.1)
-            return ("那 %d 秒吃了净落后 %.1f 秒。剩下 %.0f 圈每圈追 %.2f 秒。"
-                    % (pen, -net, remain, per_lap))
+    who = ("P%d " % pos) if pos else ""
+    net = (lead - pen) if lead is not None else None
+
+    if net is not None:
+        if net >= 5:
+            tail = "按节奏跑，不用追。" if stops > 0 else "到窗口正常进站，不用追。"
+            return ("%s领先后车 %.0f 秒，罚 %d 秒后还净领先 %.0f 秒。%s"
+                    % (who, lead, pen, net, tail))
+        if net > 0:
+            tail = "别额外进站，守住位置。" if stops > 0 else "进站窗口别拖，守住位置。"
+            return ("%s领先后车 %.0f 秒，罚 %d 秒后只剩 %.1f 秒净领先。%s"
+                    % (who, lead, pen, net, tail))
+
+    # 后车差距读不到：不确定就不要求追，只按最坏情况给每圈补多少
+    if net is None:
         per_lap = pen / max(float(remain), 0.1)
-        return ("那 %d 秒我算进总成绩了：你已经进过站，没有进站窗口可挪，"
-                "剩下 %.0f 圈每圈得追 %.2f 秒才补得回来。" % (pen, remain, per_lap))
+        return ("那 %d 秒我算进总成绩了：后车差距没读到，按最坏情况算，"
+                "剩下 %.0f 圈每圈补 %.2f 秒。" % (pen, remain, per_lap))
+
+    # net <= 0：罚时吃掉了领先，确实要追
+    if stops > 0:
+        per_lap = -net / max(float(remain), 0.1)
+        return ("%s罚 %d 秒后净落后 %.1f 秒。剩下 %.0f 圈每圈追 %.2f 秒。"
+                % (who, pen, -net, remain, per_lap))
     if remain >= 8:
-        # 还没进站但领先够大：罚时完全被领先吃掉，正常进站窗口进就行（审查 §2 验收场景）
-        if lead is not None and lead - pen >= 5:
-            return ("那 %d 秒吃了也还净领先 %.0f 秒。到窗口正常进站，不用追。"
-                    % (pen, lead - pen))
         return ("那 %d 秒我算进策略了：等于先落后 %d 秒。"
                 "原来的进站节奏不够用，窗口往前挪一圈，靠赛道追回来。"
                 % (pen, pen))

@@ -38,17 +38,31 @@ def _drive_state(brake=0.9, speed=200):
 
 def test_penalty_net_lead():
     st = {"lapData": {"numPitStops": 1}}
-    a = coach.penalty_plan(st, {"lapsRemaining": 10.0, "gapBehindMs": 22000}, 3)
-    assert "不用追" in a and "净领先" in a, a
-    b = coach.penalty_plan(st, {"lapsRemaining": 10.0, "gapBehindMs": 2000}, 3)
+    a = coach.penalty_plan(st, {"lapsRemaining": 10.0, "gapBehindMs": 22000,
+                                "position": 1}, 3)
+    assert "不用追" in a and "净领先" in a and "P1" in a and "22" in a, a
+    b = coach.penalty_plan(st, {"lapsRemaining": 10.0, "gapBehindMs": 2000,
+                                "position": 1}, 3)
     assert "净落后" in b and "进站" not in b, b
+    # 后车差距读不到：不凭空要求追，只按最坏情况给每圈补多少
     c = coach.penalty_plan({"lapData": {"numPitStops": 0}},
                            {"lapsRemaining": 12.0}, 3)
-    assert "窗口往前挪一圈" in c, c
+    assert "差距没读到" in c and "追" not in c, c
     # 还没进站但领先 24 秒：也不该要求追，正常窗口进站即可
     d = coach.penalty_plan({"lapData": {"numPitStops": 0}},
-                           {"lapsRemaining": 12.0, "gapBehindMs": 24000}, 3)
-    assert "不用追" in d and "正常进站" in d, d
+                           {"lapsRemaining": 12.0, "gapBehindMs": 24000,
+                            "position": 1}, 3)
+    assert "不用追" in d and "正常进站" in d and "净领先 21" in d, d
+    # 用户原话场景：领先 24 秒，罚 10 秒也还净领先 14 秒 → 不追、不额外进站
+    e = coach.penalty_plan(st, {"lapsRemaining": 10.0, "gapBehindMs": 24000,
+                                "position": 1}, 10)
+    assert "净领先 14" in e and "不用追" in e, e
+    assert "进站" not in e and "追" not in e.replace("不用追", ""), e
+    # 领先只剩 2 秒、罚 3 秒 → 净落后 1 秒，明确要追但不提进站
+    f = coach.penalty_plan(st, {"lapsRemaining": 10.0, "gapBehindMs": 2000,
+                                "position": 1}, 3)
+    assert "净落后 1.0 秒" in f and "每圈追 0.10 秒" in f, f
+    assert "进站" not in f, f
 
 
 def test_pit_state_numeric():
