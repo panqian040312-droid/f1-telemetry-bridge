@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2027-01-02 02:24　文件 85 个　函数 836 个
+生成时间：2027-01-02 02:35　文件 85 个　函数 836 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -28,7 +28,7 @@
 | `check-index.py` | 173 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
 | `coach.py` | 1275 | 策略决策：出事的那一刻，该做什么。 | tyre_model | bridge.py, context.py, replay.py, voice.py |
 | `codemap.py` | 645 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
-| `context.py` | 489 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py, mcp_tools.py |
+| `context.py` | 493 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py, mcp_tools.py |
 | `corners.py` | 250 | 把一圈切成弯：每个弯的弯心、刹车点、刹车距离、挡位、进出弯速度。 | — | — |
 | `desktop_icon.py` | 149 | 在桌面生成一个带 F1 图标的「F1控制台」快捷方式。 | — | — |
 | `drive.py` | 357 | 逐帧跑法分析：锁死、跑出赛道、逐圈速度对比 | — | — |

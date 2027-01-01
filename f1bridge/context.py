@@ -352,13 +352,17 @@ def build():
         if w.get("advice"):
             L.append("【换胎】" + w["advice"])
 
-    # ---- 进站损失：实测值比经验值（20–24 秒）可靠，dry/wet 差别不大但别跨赛道套
+    # ---- 进站损失：优先两圈实测 totalNetSec（进站圈+出站圈 − 2×干净圈）；
+    #      旧字段 netSec 只是进站圈差（卡塔尔 7.2 vs 实际 29.8），不能单用。
     pl = strat.get("pitLoss") or {}
-    if pl.get("netSec") is not None:
-        L.append("【进站】实测这条赛道一次 %.1f 秒（进站圈 %.3f − 干净圈 %.3f，"
-                 "维修区 %.1f 秒含静止 %.1f 秒；样本 %d 次）"
-                 % (pl["netSec"], pl["pitLapSec"], pl["cleanMedSec"],
-                    pl["pitLaneSec"], pl["pitStopSec"], pl["samples"]))
+    if pl.get("totalNetSec") is not None:
+        L.append("【进站】实测这条赛道一次 %.1f 秒（进站圈 %.3f + 出站圈 %.3f − 2×干净圈 %.3f；"
+                 "样本 %d 次）"
+                 % (pl["totalNetSec"], pl["pitLapSec"], pl.get("outLapSec") or 0.0,
+                    pl["cleanMedSec"], pl["samples"]))
+    elif pl.get("netSec") is not None:
+        L.append("【进站】只有进站圈比干净圈慢 %.1f 秒（缺出站圈，总损失按 20–24 秒估）"
+                 % pl["netSec"])
 
     # ---- ERS 电量（问"电还剩多少/怎么分"必须有这个数，之前整条漏了）
     e = strat.get("ers") or {}
