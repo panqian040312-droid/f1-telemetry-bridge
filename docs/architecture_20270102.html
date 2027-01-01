@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F1 25 遥测策略桥 · 代码架构（2027-01-02）</title>
+<style>
+  :root{
+    --bg:#EFECE4; --panel:#FBFAF7; --ink:#262624; --muted:#66645E;
+    --line:#D3D0C6; --blue:#2F5D8C; --blue-bg:#E8F0F7;
+    --green:#2E6B4F; --green-bg:#E8F2EC;
+    --amber:#9A6516; --amber-bg:#F8EFDD;
+    --purple:#5B4A8A; --purple-bg:#EFEBF8;
+    --red:#9B3B32; --red-bg:#F7E8E5;
+    --slate:#4A5560; --slate-bg:#EDF0F2;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:14px/1.6 "Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif}
+  .page{max-width:1280px;margin:0 auto;padding:30px 26px 42px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:16px}
+  h1{font-size:22px;margin:0 0 4px;font-weight:650;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:12.5px}
+  .commit{font:12px/1.5 ui-monospace,Consolas,monospace;background:#fff;border:1px solid var(--line);
+          border-radius:8px;padding:6px 10px;color:var(--slate);white-space:nowrap}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:10px 0 18px;
+          font-size:12px;color:var(--muted)}
+  .lg{display:flex;align-items:center;gap:6px}
+  .sw{width:26px;height:0;border-top:2px solid var(--blue);position:relative}
+  .sw.dash{border-top-style:dashed;border-color:var(--purple)}
+  .sw.gate{border-top:0;width:12px;height:12px;border-radius:50%;background:var(--amber)}
+  .sw.store{width:12px;height:12px;border-radius:3px;background:var(--slate)}
+
+  .layer{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 15px 15px;
+         box-shadow:0 1px 0 rgba(0,0,0,.02)}
+  .layer-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .tag{font-size:11px;font-weight:650;letter-spacing:.6px;padding:2px 8px;border-radius:999px;
+       white-space:nowrap}
+  .layer-title{font-size:13px;font-weight:650}
+  .layer-note{font-size:11.5px;color:var(--muted);margin-left:auto;text-align:right}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .card{flex:1 1 200px;min-width:185px;background:#fff;border:1px solid var(--line);
+        border-radius:10px;padding:10px 12px}
+  .card h3{font-size:12.5px;margin:0 0 4px;font-weight:650;display:flex;align-items:center;gap:6px}
+  .card p{margin:0;font-size:11.5px;color:var(--muted);line-height:1.55}
+  .card code,.mono{font:11.5px/1.45 ui-monospace,Consolas,monospace;background:#F3F1EA;
+       border-radius:4px;padding:0 4px;color:#3B3A36}
+  .chip{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:5px;margin:3px 3px 0 0;
+        background:var(--slate-bg);color:var(--slate)}
+  .small-tag{font-size:10px;font-weight:650;padding:1px 5px;border-radius:4px;margin-left:auto}
+
+  .blue{border-left:4px solid var(--blue)} .blue .tag{background:var(--blue-bg);color:var(--blue)}
+  .green{border-left:4px solid var(--green)} .green .tag{background:var(--green-bg);color:var(--green)}
+  .amber{border-left:4px solid var(--amber)} .amber .tag{background:var(--amber-bg);color:var(--amber)}
+  .purple{border-left:4px solid var(--purple)} .purple .tag{background:var(--purple-bg);color:var(--purple)}
+  .red{border-left:4px solid var(--red)} .red .tag{background:var(--red-bg);color:var(--red)}
+  .slate{border-left:4px solid var(--slate)} .slate .tag{background:var(--slate-bg);color:var(--slate)}
+
+  .flow-arrow{display:flex;align-items:center;justify-content:center;gap:8px;height:26px;
+              color:var(--muted);font-size:11px}
+  .flow-arrow:before{content:"";width:1px;height:14px;background:var(--line)}
+  .arrow{font-size:14px;line-height:1;color:#9A968C}
+  .stack>.layer{margin-bottom:0}
+  .gap{height:8px}
+
+  .two-col{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;margin-top:8px}
+  @media (max-width:980px){ .two-col{grid-template-columns:1fr} }
+  .panel2{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .panel2 h2{font-size:13.5px;margin:0 0 10px;font-weight:650}
+  .seq{display:flex;flex-direction:column;gap:0}
+  .step{display:flex;gap:10px;align-items:flex-start;position:relative;padding-bottom:14px}
+  .step:last-child{padding-bottom:0}
+  .step .dot{flex:0 0 22px;height:22px;border-radius:50%;background:var(--blue-bg);color:var(--blue);
+             font:650 11px/22px ui-monospace,Consolas,monospace;text-align:center;z-index:1}
+  .step.gate .dot{background:var(--amber-bg);color:var(--amber)}
+  .step .body{flex:1;min-width:0}
+  .step .body b{display:block;font-size:12.5px;font-weight:650;margin-bottom:1px}
+  .step .body span{font-size:11.5px;color:var(--muted)}
+  .step:not(:last-child):before{content:"";position:absolute;left:10.5px;top:22px;bottom:0;
+       width:1px;border-left:2px dotted var(--line)}
+  .miniwrap{display:flex;flex-direction:column;gap:8px}
+  .mini{background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:11.5px}
+  .mini b{font-size:12px}
+  .mini .arr{text-align:center;color:#9A968C;font-size:12px;line-height:1.1;margin:2px 0}
+  .dash-box{border-style:dashed;border-color:#B9AFCB;background:#FCFAFE}
+
+  .storage-row{display:flex;gap:10px;flex-wrap:wrap}
+  .storecard{flex:1 1 150px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 10px;
+             font-size:11.5px}
+  .storecard b{display:block;font:600 11.5px ui-monospace,Consolas,monospace;margin-bottom:2px}
+  .storecard span{color:var(--muted)}
+  .note{margin-top:14px;font-size:11.5px;color:var(--muted);line-height:1.7;border-top:1px solid var(--line);padding-top:10px}
+  .note b{color:var(--ink)}
+  .kbd{font:11px ui-monospace,Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div>
+      <h1>F1 25 遥测策略桥 · 当前代码架构</h1>
+      <div class="sub">数据怎么流 · 策略在哪算 · 播报在哪里被拦下来</div>
+    </div>
+    <div class="commit">branch main · e27a9bf · 2027-01-02</div>
+  </header>
+
+  <div class="legend">
+    <div class="lg"><span class="sw"></span>实时主链路</div>
+    <div class="lg"><span class="sw dash"></span>离线 / 尚未接入实时</div>
+    <div class="lg"><span class="sw gate"></span>Advice 门禁（时效 / 前提校验）</div>
+    <div class="lg"><span class="sw store"></span>落盘 / 存储</div>
+  </div>
+
+  <div class="stack">
+
+    <!-- 0 INPUT -->
+    <div class="layer blue">
+      <div class="layer-head">
+        <span class="tag">0 · 输入</span>
+        <span class="layer-title">数据源与配置</span>
+        <span class="layer-note">只读 UDP；不注入、不改游戏文件</span>
+      </div>
+      <div class="row">
+        <div class="card">
+          <h3>F1 25 游戏遥测</h3>
+          <p><code>UDP</code> 16 类包（2025 / 2026 格式）经 MOZA Pit House 或直连送到桥。</p>
+        </div>
+        <div class="card">
+          <h3>盘外资料</h3>
+          <p><code>pits.json</code> 进站口 / <code>fits/*.json</code> 轮胎拟合（只有 track 16、31）/ <code>plans/</code> ERS 计划 / <code>stints.json</code>。</p>
+        </div>
+        <div class="card">
+          <h3>离线回放</h3>
+          <p><code>raw/*.bin</code> 原始包 → <code>replaytest.py</code> / 本次离线复现脚本。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-arrow"><span class="arrow">↓</span> recvfrom · 先落盘再解析</div>
+
+    <!-- 1 INGEST -->
+    <div class="layer blue">
+      <div class="layer-head">
+        <span class="tag">1 · 接入 / 时序</span>
+        <span class="layer-title"><code>bridge.py</code> + <code>packets.py</code></span>
+        <span class="layer-note">二进制只在 packets.py 出现</span>
+      </div>
+      <div class="row">
+        <div class="card">
+          <h3>收包 / 解析</h3>
+          <p><code>recv_loop</code> → <code>PARSE_Q</code> → <code>on_packet()</code>；<code>packets.py</code> 按包头格式分流 2025 / 2026。</p>
+        </div>
+        <div class="card">
+          <h3>实时状态 <code>LIVE</code> / <code>STATE</code></h3>
+          <p>最近一包、计数器、旗况、圈事件。<br>
+             快照附加 <code>snapshot.id</code>、<code>rewindEpoch</code>、每字段 <code>fieldAgeSec</code>。</p>
+        </div>
+        <div class="card">
+          <h3><code>current_for_analysis()</code></h3>
+          <p>同一把 <code>LOCK</code> 下复制 LIVE + 场次元数据；<br>
+             <code>/briefing_snapshot</code> 一次产出同版本的 state + strategy。</p>
+        </div>
+        <div class="card">
+          <h3>HTTP <code>:8765</code></h3>
+          <p><code>/state</code> <code>/strategy</code> <code>/briefing_snapshot</code> <code>/laps</code> <code>/radio</code>；面板与 MCP 只读。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-arrow"><span class="arrow">↓</span> on_packet() 分发（同锁）</div>
+
+    <!-- 2 STATE / ANALYSIS -->
+    <div class="layer green">
+      <div class="layer-head">
+        <span class="tag">2 · 状态与测算</span>
+        <span class="layer-title">圈事件 / 对手 / 单一策略事实源</span>
+        <span class="layer-note">实时播报只读这一层的 s</span>
+      </div>
+      <div class="row">
+        <div class="card">
+          <h3><code>lapctx.py</code></h3>
+          <p>字段台账 → 圈事件；Flashback 撤销与 <code>rewindSeq</code>；落库前状态机。</p>
+        </div>
+        <div class="card">
+          <h3><code>analysis.py · LapLog</code></h3>
+          <p><code>strategy(st)</code> 一次算全：<br>
+             剩余圈数（按赛道进度）、油耗/余量、胎耗/还能跑几圈、圈速趋势、ERS、前后差距、</p>
+          <p style="margin-top:4px"><code>pitLoss.totalNetSec</code> = 进站圈 + 出站圈 − 2×干净圈（卡塔尔 29.8 s）。</p>
+        </div>
+        <div class="card">
+          <h3><code>tyre_model.py</code> · <code>rivals.py</code></h3>
+          <p>按 (trackId, compound) 取标定模型（缺拟合返回不可用）；对手配方/年龄/剩余圈估计。</p>
+        </div>
+        <div class="card dash-box">
+          <h3><code>racestrategy.py</code> <span class="small-tag" style="background:var(--purple-bg);color:var(--purple)">离线</span></h3>
+          <p>多停枚举 <code>plan_race</code> / 离散掉速成本；CLI 与测试用，<b>尚未接进实时播报循环</b>。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-arrow"><span class="arrow">↓</span> (st, s) 进入规则层</div>
+
+    <!-- 3 DECIDE -->
+    <div class="layer amber">
+      <div class="layer-head">
+        <span class="tag">3 · 决策 / 建议</span>
+        <span class="layer-title"><code>coach.py</code> 纯判据函数</span>
+        <span class="layer-note">每 1 秒由 voice_loop 调用 · 返回一句话或 None</span>
+      </div>
+      <div class="row">
+        <div class="card">
+          <h3>罚时 / 进站 / 安全车</h3>
+          <span class="chip">penalty_plan 净领先</span><span class="chip">pit_call undercut / overcut</span>
+          <span class="chip">safety_car</span><span class="chip">plan_blocks_pit</span>
+        </div>
+        <div class="card">
+          <h3>轮胎 / 驾驶提示</h3>
+          <span class="chip">tyre_critical</span><span class="chip">tyre_integrity</span>
+          <span class="chip">lap_diag</span><span class="chip">chase_warning</span>
+          <span class="chip">fault_call</span>
+        </div>
+        <div class="card">
+          <h3>天气 / 红旗 / ERS</h3>
+          <span class="chip">rain_start / rain_stop / rain_eta</span><span class="chip">red_flag</span>
+          <span class="chip">grip_warning</span><span class="chip">ers_warning</span><span class="chip">cold_warning</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-arrow"><span class="arrow">↓</span> <code>fire(key, cooldown, text, prio, advice)</code></div>
+
+    <!-- 4 DELIVER -->
+    <div class="layer red">
+      <div class="layer-head">
+        <span class="tag">4 · 播发 / 门禁</span>
+        <span class="layer-title"><code>bridge.voice_loop</code> → <code>fire()</code> → <code>radio.Radio</code> → TTS</span>
+        <span class="layer-note">前 3 圈静音 · 优先级/冷却 · 只在直道说</span>
+      </div>
+      <div class="row">
+        <div class="card">
+          <h3><code>voice_loop()</code> 1Hz</h3>
+          <p>只看 <code>lastLiveAt</code> 新鲜度；完赛跳过。<br>
+             一次取 <code>st</code> → 算 <code>s</code> → 调 coach → <code>fire()</code>。</p>
+        </div>
+        <div class="card">
+          <h3><code>_advice_guard()</code> <span class="small-tag" style="background:var(--amber-bg);color:var(--amber)">门禁</span></h3>
+          <p>高影响建议带 <code>{ttl, check}</code>：回退代数、场次、遥测年龄、位次/进站/罚时等前提。</p>
+        </div>
+        <div class="card">
+          <h3><code>radio.Radio</code></h3>
+          <p>队列优先级 / 插队；<b>出队、等待中、开口前</b>三次校验 Advice；失效丢弃并计数。</p>
+        </div>
+        <div class="card">
+          <h3>TTS / 留痕</h3>
+          <p><code>speech.py</code> 发声；<code>_rec</code> 把每条带 <code>snap</code>、<code>rewindEpoch</code> 记进 <code>broadcast.jsonl</code>。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-arrow"><span class="arrow">↓</span> 并行支路：AI 问答不吃自动播报队列</div>
+
+    <!-- AI + storage -->
+    <div class="two-col">
+      <div class="panel2">
+        <h2>两条使用路径（都基于同一份快照）</h2>
+        <div class="seq">
+          <div class="step">
+            <div class="dot">1</div>
+            <div class="body"><b>自动播报路径（每秒，无需人触发）</b>
+              <span><code>voice_loop</code> → <code>current_for_analysis()</code> → <code>LOG.strategy(st)</code> → <code>coach.*</code> → <code>fire()</code> → Advice 门禁 → <code>radio</code> → TTS</span></div>
+          </div>
+          <div class="step">
+            <div class="dot">2</div>
+            <div class="body"><b>AI 工程师问答路径（按键 / 语音触发）</b>
+              <span><code>listen.py</code> 识别 → <code>voice.py</code>（本地能答先答）→ 否则转 <code>gateway :8098</code>（<code>deepseek-v4.1-flash</code>），情报由 <code>context.build()</code> 调 <code>/briefing_snapshot</code> 组装。</span></div>
+          </div>
+          <div class="step gate">
+            <div class="dot">3</div>
+            <div class="body"><b>回退作废</b>
+              <span>收到 FLBK / lapctx 确认回退 → <code>rewindEpoch + 1</code> → 清空电台未播 Advice；旧快照和建议自然失效。</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel2">
+        <h2>存储与留档</h2>
+        <div class="miniwrap">
+          <div class="mini"><b>garage.db</b><br><span>sessions / laps / lap_revisions / events / stint_fits；每圈封存即落库。</span></div>
+          <div class="mini"><b>raw/*.bin · trace/*.jsonl</b><br><span>原始 UDP 包（先落盘再解析）；60 Hz 逐帧。</span></div>
+          <div class="mini"><b>logs/broadcast.jsonl · spoken.txt</b><br><span>每句播报/静音 + 快照版本；<code>warnings.log</code> 记录异常与堆栈。</span></div>
+          <div class="mini"><b>run/ · pits.json</b><br><span>跨进程临时状态（ptt、面板）、学习到的进站口。</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note">
+      <b>当前边界：</b>① <code>racestrategy.plan_race</code> 仍是离线工具，实时播报只用了 <code>tyre_model</code> 做 undercut 收益；② track 32 没有轮胎拟合，用实测配方差兜底；③ 安全车判据为合成状态验证，尚无真实 SC 回放；④ <code>analysis.pit_loss().totalNetSec</code> 目前样本来自 12-28 卡塔尔正赛 1 次进站。<br>
+      <b>与旧图的关系：</b><code>f1bridge/架构图.md</code> 是 10 月的旧链路描述（analysis 当时只算“对照口径”），现在 <code>analysis.strategy()</code> 已是实时播报的单一事实源；本图对应当前 <code>main</code>。
+    </div>
+  </div>
+</div>
+</body>
+</html>
