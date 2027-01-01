@@ -144,14 +144,24 @@ def t04_bridge_reject():
         + b"FLBK" + struct.pack("<If", 900, 10.0) + b"\0\0\0\0"
     pid, parsed = pk.parse_packet(ev_bad)
     before = bridge.STATE.get("formatMismatch", 0)
-    with bridge.LOCK:
-        r1 = bridge._reject_packet(pid, parsed, ev_bad, str(pid))
-        r2 = bridge._reject_packet(pid, parsed, ev_bad, str(pid))
+    # 2027 是测试合成包，不是游戏发来的。隔离告警落盘，别把
+    # logs/warnings.log 污染成「游戏 UDP 格式 2027」（2026-12-29 被误导过一次）。
+    old_warn_file = bridge._warn_file
+    captured = []
+    bridge._warn_file = lambda msg: captured.append(msg)
+    try:
+        with bridge.LOCK:
+            r1 = bridge._reject_packet(pid, parsed, ev_bad, str(pid))
+            r2 = bridge._reject_packet(pid, parsed, ev_bad, str(pid))
+    finally:
+        bridge._warn_file = old_warn_file
     after = bridge.STATE.get("formatMismatch", 0)
     check("未知格式事件包被拒（返回 True）", r1 is True and r2 is True)
     check("formatMismatch 每包 +1（两次 = +2）", after - before == 2, after - before)
     warns = [w for w in (bridge.STATE.get("warnings") or []) if "UDP 格式" in str(w)]
     check("格式不符告警只喊一次（不刷屏）", len(warns) == 1, warns[:3])
+    check("测试合成 2027 不落真实 warnings.log", any("2027" in str(x) for x in captured),
+          captured[:2])
 
     # 2026 事件包（45B 同长）现在应正常解析并放行
     ev26 = _header(fmt=2026, pid=3, fid=1, ofid=1, st=1.0) \
