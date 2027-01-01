@@ -321,7 +321,7 @@
  },
  "analysis.py": {
   "doc": "把桥收到的实时数据累积成\"圈次日志\"，并算出策略结论。",
-  "lines": 915,
+  "lines": 926,
   "funcs": [
    {
     "name": "_fmt",
@@ -345,7 +345,9 @@
     "methods": 31
    }
   ],
-  "imports": [],
+  "imports": [
+   "tyre_labels"
+  ],
   "routes": [],
   "is_http": false,
   "files": [],
@@ -708,7 +710,7 @@
  },
  "bridge.py": {
   "doc": "F1 25 遥测桥",
-  "lines": 2799,
+  "lines": 2802,
   "funcs": [
    {
     "name": "_mark_live",
@@ -796,343 +798,343 @@
    },
    {
     "name": "rivals_snapshot",
-    "line": 817,
+    "line": 820,
     "args": 0,
     "doc": "全场每台车现在的胎：配方 + 这套跑了多少圈。",
     "private": false
    },
    {
     "name": "_build_analysis_locked",
-    "line": 856,
+    "line": 859,
     "args": 0,
     "doc": "持锁调用：复制 LIVE，并打上这一次捕获的快照版本/回退代数/字段年龄。",
     "private": true
    },
    {
     "name": "current_for_analysis",
-    "line": 876,
+    "line": 879,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_advice_guard",
-    "line": 881,
+    "line": 884,
     "args": 3,
     "doc": "给会改变行动的播报做有效期/前提门禁（2026-12-29）。",
     "private": true
    },
    {
     "name": "lap_log",
-    "line": 913,
+    "line": 916,
     "args": 2,
     "doc": "每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。",
     "private": false
    },
    {
     "name": "_raw_put",
-    "line": 1137,
+    "line": 1140,
     "args": 1,
     "doc": "原始包入队。收包线程只做这一件事，真正的写盘在 _raw_writer 里。",
     "private": true
    },
    {
     "name": "_record_latency",
-    "line": 1169,
+    "line": 1172,
     "args": 1,
     "doc": "",
     "private": true
    },
    {
     "name": "_latency_stats",
-    "line": 1174,
+    "line": 1177,
     "args": 0,
     "doc": "",
     "private": true
    },
    {
     "name": "_garage_sync",
-    "line": 1191,
+    "line": 1194,
     "args": 1,
     "doc": "把新完成的圈写进车库数据库（旧链路，默认已被事件链路取代）。",
     "private": true
    },
    {
     "name": "rivals_estimate",
-    "line": 1225,
+    "line": 1228,
     "args": 0,
     "doc": "对手推算：全场每车\"跑了几圈、停了几次、像什么胎、还要不要再停\"。",
     "private": false
    },
    {
     "name": "_lap_event_fh",
-    "line": 1243,
+    "line": 1246,
     "args": 0,
     "doc": "实验材料：每个圈事件写一行 JSON。行缓冲，taskkill /F 也只丢最后一行。",
     "private": true
    },
    {
     "name": "_track_flags",
-    "line": 1270,
+    "line": 1273,
     "args": 2,
     "doc": "把旗况变化写进车库 events 表 + /state。",
     "private": true
    },
    {
     "name": "_feed_side_channels",
-    "line": 1322,
+    "line": 1325,
     "args": 2,
     "doc": "侧信道：历史包补对手圈速、参与者包挂名字。",
     "private": true
    },
    {
     "name": "_feed_lapctx",
-    "line": 1362,
+    "line": 1365,
     "args": 1,
     "doc": "P0-1：把这一包喂给字段台账 + 圈事件机。任何异常都不许影响收包与解析。",
     "private": true
    },
    {
     "name": "_persist_lap_event",
-    "line": 1376,
+    "line": 1379,
     "args": 1,
     "doc": "P0-2：圈事件 → SQLite。失败必须可见，不许静默丢圈。",
     "private": true
    },
    {
     "name": "_on_lap_event",
-    "line": 1428,
+    "line": 1431,
     "args": 1,
     "doc": "圈事件：落盘 + 写数据库 + 更新 /state 计数。",
     "private": true
    },
    {
     "name": "_on_penalty",
-    "line": 1481,
+    "line": 1484,
     "args": 1,
     "doc": "罚单落库。**全场都记**，不靠 parsed[\"player\"] 过滤 ——",
     "private": true
    },
    {
     "name": "_reject_packet",
-    "line": 1502,
+    "line": 1505,
     "args": 4,
     "doc": "一包不该进当前状态时的统一出口：只计数、只告警，一个字段都不写。",
     "private": true
    },
    {
     "name": "_update_live",
-    "line": 1544,
+    "line": 1547,
     "args": 1,
     "doc": "把这一包的实时字段并进 LIVE —— 策略判据读的就是它。",
     "private": true
    },
    {
     "name": "_reset_lost",
-    "line": 1590,
+    "line": 1593,
     "args": 0,
     "doc": "场次变了 / 倒带之后重新学步长。倒带会让帧号倒退，旧基准必须作废。",
     "private": true
    },
    {
     "name": "_bump",
-    "line": 1604,
+    "line": 1607,
     "args": 2,
     "doc": "STATE 计数器 +n（调用方持有 LOCK）。",
     "private": true
    },
    {
     "name": "_rewind_clear_caches",
-    "line": 1609,
+    "line": 1612,
     "args": 0,
     "doc": "回退当下就能做的清理（不依赖目标圈号）。",
     "private": true
    },
    {
     "name": "_rewind_prune_rivals",
-    "line": 1630,
+    "line": 1633,
     "args": 1,
     "doc": "阶段2：拿**已确认的回退目标圈号**裁对手历史。",
     "private": true
    },
    {
     "name": "_archive_pending",
-    "line": 1641,
+    "line": 1644,
     "args": 2,
     "doc": "把过期/被驱逐的挂起项压进有界摘要环（调用方持 LOCK）。",
     "private": true
    },
    {
     "name": "_prune_pending",
-    "line": 1656,
+    "line": 1659,
     "args": 1,
     "doc": "TTL 过期项移入摘要（调用方持 LOCK）。每次丢弃都留计数，不静默。",
     "private": true
    },
    {
     "name": "_trim_summary",
-    "line": 1668,
+    "line": 1671,
     "args": 1,
     "doc": "摘要环按 TTL 清理（调用方持 LOCK）。",
     "private": true
    },
    {
     "name": "_pending_eval",
-    "line": 1674,
+    "line": 1677,
     "args": 5,
     "doc": "评估一条挂起候选。返回 (\"confirmed\"|\"ambiguous\", score) 或 None。",
     "private": true
    },
    {
     "name": "_scan_pending",
-    "line": 1702,
+    "line": 1705,
     "args": 4,
     "doc": "返回 (最佳 confirmed 下标或 None, 矛盾候选数)。调用方持 LOCK。",
     "private": true
    },
    {
     "name": "_summary_eval",
-    "line": 1718,
+    "line": 1721,
     "args": 5,
     "doc": "摘要项是否能识别这次晚到确认（只返回 confirmed 分数或 None）。",
     "private": true
    },
    {
     "name": "_take_summary",
-    "line": 1745,
+    "line": 1748,
     "args": 4,
     "doc": "从摘要里取最匹配的晚到确认（消费后移除）。调用方持 LOCK。",
     "private": true
    },
    {
     "name": "_on_rewind",
-    "line": 1757,
+    "line": 1760,
     "args": 8,
     "doc": "回退统一入口（两阶段）。2026-12-16 审计 P1-A / P1-B + 复核 P1-C / P1-D / P2-D。",
     "private": true
    },
    {
     "name": "_track_lost",
-    "line": 1850,
+    "line": 1853,
     "args": 3,
     "doc": "按帧号差判断这一包之前丢了几条。返回新丢的条数，0 = 没丢。",
     "private": true
    },
    {
     "name": "_record_event_history",
-    "line": 1899,
+    "line": 1902,
     "args": 1,
     "doc": "把一条事件包并入 STATE[\"events\"]（最近 50 条）。调用方需持有 LOCK。",
     "private": true
    },
    {
     "name": "on_packet",
-    "line": 1921,
+    "line": 1924,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "garage_status",
-    "line": 2032,
+    "line": 2035,
     "args": 0,
     "doc": "落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。",
     "private": false
    },
    {
     "name": "pipeline_status",
-    "line": 2067,
+    "line": 2070,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_copy_state_locked",
-    "line": 2085,
+    "line": 2088,
     "args": 0,
     "doc": "持锁调用：复制 STATE 到可序列化的 dict（含当前快照版本/回退代数）。",
     "private": true
    },
    {
     "name": "_finish_snapshot",
-    "line": 2103,
+    "line": 2106,
     "args": 1,
     "doc": "LOCK 之外的派生信息（对手、落库状态、电台队列等）。",
     "private": true
    },
    {
     "name": "snapshot",
-    "line": 2137,
+    "line": 2140,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "briefing_snapshot",
-    "line": 2143,
+    "line": 2146,
     "args": 0,
     "doc": "同一次捕获里的 state + strategy（2026-12-29 修 A-01）。",
     "private": false
    },
    {
     "name": "run_http",
-    "line": 2303,
+    "line": 2306,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "dump_loop",
-    "line": 2311,
+    "line": 2314,
     "args": 1,
     "doc": "",
     "private": false
    },
    {
     "name": "game_udp_settings",
-    "line": 2340,
+    "line": 2343,
     "args": 0,
     "doc": "读游戏自己的配置文件，看它现在把遥测发到哪个端口。",
     "private": false
    },
    {
     "name": "game_running",
-    "line": 2373,
+    "line": 2376,
     "args": 0,
     "doc": "F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。",
     "private": false
    },
    {
     "name": "_msgbox",
-    "line": 2385,
+    "line": 2388,
     "args": 3,
     "doc": "后台模式没有控制台，出致命错误时弹个框，不然用户什么都看不到。",
     "private": true
    },
    {
     "name": "run_tray",
-    "line": 2394,
+    "line": 2397,
     "args": 1,
     "doc": "把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。",
     "private": false
    },
    {
     "name": "main",
-    "line": 2433,
+    "line": 2436,
     "args": 0,
     "doc": "",
     "private": false
    },
    {
     "name": "_hold_window",
-    "line": 2767,
+    "line": 2770,
     "args": 0,
     "doc": "双击启动时，出错或正常结束都把窗口留住，别一闪就没了。",
     "private": true
    },
    {
     "name": "_run",
-    "line": 2779,
+    "line": 2782,
     "args": 0,
     "doc": "",
     "private": true
@@ -1146,12 +1148,12 @@
    },
    {
     "name": "Recorder",
-    "line": 943,
+    "line": 946,
     "methods": 6
    },
    {
     "name": "Handler",
-    "line": 2217,
+    "line": 2220,
     "methods": 3
    }
   ],
@@ -2985,7 +2987,7 @@
  },
  "lapctx.py": {
   "doc": "圈上下文 / 字段台账 / 圈事件状态机（P0-1）。",
-  "lines": 985,
+  "lines": 991,
   "funcs": [
    {
     "name": "_actual_name",
@@ -3003,35 +3005,35 @@
    },
    {
     "name": "_synth_pkt",
-    "line": 784,
-    "args": 3,
-    "doc": "",
-    "private": true
-   },
-   {
-    "name": "_pkt_only_lap",
     "line": 790,
     "args": 3,
     "doc": "",
     "private": true
    },
    {
+    "name": "_pkt_only_lap",
+    "line": 796,
+    "args": 3,
+    "doc": "",
+    "private": true
+   },
+   {
     "name": "_synth_frame",
-    "line": 798,
+    "line": 804,
     "args": 3,
     "doc": "一帧三种包。注意：真实的 60 Hz 下同一帧里三个包时间几乎相同，",
     "private": true
    },
    {
     "name": "_st_future_and_rewind",
-    "line": 828,
+    "line": 834,
     "args": 1,
     "doc": "未来样本 + 同圈倒带两条边界用例（从 _selftest 里拆出来，避免超长函数）。",
     "private": true
    },
    {
     "name": "_selftest",
-    "line": 877,
+    "line": 883,
     "args": 0,
     "doc": "用合成序列验证四条关键路径。不依赖任何外部数据。",
     "private": true

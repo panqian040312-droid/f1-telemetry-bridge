@@ -809,7 +809,10 @@ def voice_loop():
                 if call:
                     fire("chase", 60, call, prio=0)
         except Exception as e:
-            warn("播报线程出错：%s" % str(e)[:120])
+            # 2026-12-29 到 2027-01-02 这个错只记了 str(e)，找了一周才回放出源头；
+            # 把最后 3 行堆栈压成一行一起记，下次直接知道是哪一行。
+            _tb = [x.strip() for x in traceback.format_exc().strip().splitlines()[-3:]]
+            warn("播报线程出错：%s ｜ %s" % (str(e)[:120], " <- ".join(_tb))[:400])
 
 
 # ---------------------------------------------------------------- 收包

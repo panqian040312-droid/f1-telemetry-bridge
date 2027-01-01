@@ -398,7 +398,18 @@ class LapLog:
 
     def _wear_fallback(self):
         last = (self.laps[-1].get("compound") if self.laps else "") or ""
-        comp = (self.stint_compound or "") + " " + last
+        raw = self.stint_compound
+        # 2026-12-29 实测：stint_compound 存的是 actualTyreCompoundId（int，如 18），
+        # 这里却按字符串相加 → 开赛第一帧没有圈样本时抛 "int + str"，
+        # 播报线程整轮跳过（卡塔尔两场都在开赛时报了一次）。统一成 C 号名字再匹配。
+        name = raw if isinstance(raw, str) else ""
+        if not name and raw is not None:
+            try:
+                import tyre_labels
+                name = tyre_labels.actual_name(raw) or ""
+            except Exception:
+                name = ""
+        comp = (name + " " + str(last)).strip()
         for key, val in self.WEAR_PER_LAP.items():
             if key in comp:
                 return val

@@ -682,6 +682,7 @@ class LapTracker(object):
 
         # 同圈倒带 / 跨圈回退判据（四条腿见 _rewound_now）
         rewound = self._rewound_now(n, st, fid, lp, ofid)
+        rseq = None       # 2027-01-02 修：下面 n < self.lap 分支在 rewound=False 时也会用
         if rewound:
             self._pending_rewind = False
             self._rewind_seq += 1
@@ -704,6 +705,11 @@ class LapTracker(object):
 
         # ---- 回退（Flashback）------------------------------------
         if n < self.lap:
+            if rseq is None:
+                # 圈号倒退但四条腿没判成 rewound（典型：ofid 也倒退/缺失）：
+                # 照样给这批撤销事件一个唯一序号，别让 rseq 悬空。
+                self._rewind_seq += 1
+                rseq = self._rewind_seq
             killed = sorted(k for k in self.closed if k >= n)
             if len(killed) > 1:
                 # 回退超过一圈：进入保护模式，不自动覆盖历史（任务书 §4.2 第 5 条）

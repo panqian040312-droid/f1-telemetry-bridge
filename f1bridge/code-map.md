@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2026-12-29 21:07　文件 85 个　函数 836 个
+生成时间：2027-01-02 02:24　文件 85 个　函数 836 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -13,14 +13,14 @@
 | `aec_probe.py` | 371 | 回声消除可行性探针 —— 先量数据，再决定要不要工程化。 | — | aec_test.py, mic_check.py |
 | `aec_test.py` | 577 | 回声消除测试台（网页版）—— 点一下按钮，结果直接看。 | aec_probe, listen | — |
 | `ai_direct.py` | 351 | AI 直连网关：替掉 codebuddy CLI 的 serve，直接用访问密钥调模型。 | — | calc.py |
-| `analysis.py` | 915 | 把桥收到的实时数据累积成"圈次日志"，并算出策略结论。 | — | bridge.py, replay.py |
+| `analysis.py` | 926 | 把桥收到的实时数据累积成"圈次日志"，并算出策略结论。 | tyre_labels | bridge.py, replay.py |
 | `asr_cloud.py` | 199 | 腾讯云「一句话识别」—— 云端 ASR。 | — | listen.py |
 | `asr_test.py` | 348 | 语音测试台（网页版）：按住空格说话，立刻看到它听成了什么。 | listen | — |
 | `atomicio.py` | 90 | 跨进程状态文件的原子写。 | — | bridge.py, chat.py, mode.py, pitentry.py, practice.py, racenet.py, voice.py |
 | `autofit.py` | 129 | 自动对齐：把官方 gates 中心线贴到卫星图的路网上，网格搜索最优经纬度+缩放。 | — | — |
 | `autofit2.py` | 130 | 用 OSM 路网做配准：把官方 gates 拟合到道路网络上。 | — | — |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 2799 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, rivals, speech, tray, ttslock | lapdata.py, replaytest.py |
+| `bridge.py` | 2802 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, radio, rawdump, rivals, speech, tray, ttslock | lapdata.py, replaytest.py |
 | `broadcast_audit.py` | 420 | 播报审计：这句话从"算出来"到"念出来"隔了多久，车又跑了多远。 | — | — |
 | `calc.py` | 224 | 让模型"临场算"——但它只出算式，数字由本地精确求值。 | ai_direct | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
@@ -42,7 +42,7 @@
 | `garage.py` | 821 | 车库：把每次跑的圈次按赛道永久存下来，方便以后对比进步 | tyre_labels | bridge.py, context.py, race_report.py, replay.py, replaytest.py, stint_fit.py |
 | `healthcheck.py` | 328 | 启动自检：三条链到底通没通。 | sup, wheel | panel.py, voice.py |
 | `incident.py` | 207 | 异常行为分析：把撞车、冲出去、异常停车这些事件单独拎出来看 | — | — |
-| `lapctx.py` | 985 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | tyre_labels | bridge.py, lapdata.py, replaytest.py |
+| `lapctx.py` | 991 | 圈上下文 / 字段台账 / 圈事件状态机（P0-1）。 | tyre_labels | bridge.py, lapdata.py, replaytest.py |
 | `lapdata.py` | 553 | 统一取数适配层（Round 1 公共入口）：把"库里的圈"和"raw 里的圈"变成同一种 dict。 | bridge, lapctx, packets, tyre_labels | stint_fit.py |
 | `lint.py` | 169 | lint —— 这个项目的静态体检。只读，不改代码。 | — | — |
 | `listen.py` | 1108 | Whisper 语音前端：听得准，答案交给 voice.py 的本地规则 | asr_cloud, context, manualtyre, mode, radio, voice, wheel | aec_test.py, asr_test.py, chat.py, mic_check.py |
@@ -88,7 +88,7 @@
 | `tray.py` | 297 | 系统托盘图标（纯 ctypes 调 Win32，不依赖 pystray / pywin32） | — | bridge.py, panel.py |
 | `tts_edge.py` | 254 | 神经语音（edge-tts）+ 本地缓存。念一句话，尽量快、尽量像人。 | — | panel.py, speech.py |
 | `ttslock.py` | 69 | 同一个喇叭，两套程序都想说话——得排队。 | — | bridge.py, voice.py |
-| `tyre_labels.py` | 215 | 轮胎配方与颜色的标签层（纯函数，无 IO、无第三方依赖）。 | — | garage.py, lapctx.py, lapdata.py, racestrategy.py, stint_fit.py, tyre_model.py |
+| `tyre_labels.py` | 215 | 轮胎配方与颜色的标签层（纯函数，无 IO、无第三方依赖）。 | — | analysis.py, garage.py, lapctx.py, lapdata.py, racestrategy.py, stint_fit.py, tyre_model.py |
 | `tyre_model.py` | 631 | 轮胎模型读取接口 —— 全项目唯一的「标定参数」入口。 | tyre_labels | coach.py, racestrategy.py, rivals.py |
 | `udpcover.py` | 249 | UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。 | — | — |
 | `verify_ers.py` | 14 | 兼容入口。**口径与实现全部收在 `ers.py`**，这里只做转发，不再重复解析。 | ers | — |
@@ -443,21 +443,21 @@
 - `recent_incidents()` L219
 - `warn()` L278
 - `voice_loop()` L381 — 规则播报：只在事件发生时报，不刷屏。
-- `rivals_snapshot()` L817 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
-- `current_for_analysis()` L876
-- `lap_log()` L913 — 每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
-- `rivals_estimate()` L1225 — 对手推算：全场每车"跑了几圈、停了几次、像什么胎、还要不要再停"。
-- `on_packet()` L1921
-- `garage_status()` L2032 — 落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。
-- `pipeline_status()` L2067
-- `snapshot()` L2137
-- `briefing_snapshot()` L2143 — 同一次捕获里的 state + strategy（2026-12-29 修 A-01）。
-- `run_http()` L2303
-- `dump_loop()` L2311
-- `game_udp_settings()` L2340 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
-- `game_running()` L2373 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
-- `run_tray()` L2394 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
-- `main()` L2433
+- `rivals_snapshot()` L820 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
+- `current_for_analysis()` L879
+- `lap_log()` L916 — 每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
+- `rivals_estimate()` L1228 — 对手推算：全场每车"跑了几圈、停了几次、像什么胎、还要不要再停"。
+- `on_packet()` L1924
+- `garage_status()` L2035 — 落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。
+- `pipeline_status()` L2070
+- `snapshot()` L2140
+- `briefing_snapshot()` L2146 — 同一次捕获里的 state + strategy（2026-12-29 修 A-01）。
+- `run_http()` L2306
+- `dump_loop()` L2314
+- `game_udp_settings()` L2343 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
+- `game_running()` L2376 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
+- `run_tray()` L2397 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
+- `main()` L2436
 
 ### `broadcast_audit.py`
 

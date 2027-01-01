@@ -87,7 +87,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 915
+  "lines": 926
  },
  "asr_cloud.py": {
   "funcs": [
@@ -262,7 +262,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2799
+  "lines": 2802
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -669,7 +669,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 985
+  "lines": 991
  },
  "lapdata.py": {
   "funcs": [
