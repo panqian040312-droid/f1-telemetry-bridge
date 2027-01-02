@@ -1,0 +1,64 @@
+{
+ "说明": "P0 治理审计执行日志（每次审计追加一条；含基线/提交 SHA、检查输出、未解决项）",
+ "entries": [
+  {
+   "ts": "2027-01-02 22:03:30",
+   "audit": "P0 需求追溯与冲突治理（R11）",
+   "baseline": "12fdcd2",
+   "commit": "8b65f0f5ae0eca84023f637fa63dc708df409121",
+   "commit_short": "8b65f0f",
+   "summary": {
+    "reqs": 30,
+    "新增需求": "R13–R30",
+    "conflicts": 5,
+    "conflict_pending": [
+     "C-01"
+    ],
+    "files_total": 88,
+    "files_linked": 20,
+    "files_exception": 68,
+    "tests_new": "tests/test_reqgate.py 6/6, tests/test_conflict_scenarios.py 3/3"
+   },
+   "checks": [
+    {
+     "cmd": "python reqgate.py --check",
+     "exit": 0,
+     "tail": "[!] C-01 待用户裁决：正赛前 3 圈要不要放行 P2 关键告警（安全车/红旗/降雨）？还是维持「一条都不说」（连关键告警也静音）？\\n需求台账检查通过：30 条需求 / 冲突 5 条 / 根目录 .py 88（挂需求 20、例外 68）"
+    },
+    {
+     "cmd": "python tests/test_reqgate.py",
+     "exit": 0,
+     "tail": "test_reqgate: 6/6 OK"
+    },
+    {
+     "cmd": "python tests/test_conflict_scenarios.py",
+     "exit": 0,
+     "tail": "test_conflict_scenarios: 3/3 OK"
+    },
+    {
+     "cmd": "python trace.py --check",
+     "exit": 0,
+     "tail": "[i] 待人工核对（含嵌套结构）：包 1 PacketSessionData：平铺字段 107B + 包头 29B = 136B，声明 753B（可能含嵌套结构）\\n[i] 待人工核对（含嵌套结构）：包 4 PacketParticipantsData：算式剩 265B，平铺字段 1B，差 264B（多半是嵌套结构，如 liveryColours）\\n[i] 待人工核对（含嵌套结构）：包 11 PacketSessionHistoryData：平铺字段 7B + 包头 29B = 36B，声明 1460B（可能含嵌套结构）\\n[i] 待人工核对（含嵌套结构）：包 12 PacketTyreSetsData：平铺字段 2B + 包头 29B = 31B，声明 231B（可能含嵌套结构）\\n[i] 待人工核对（含嵌套结构）：包 15 PacketLapPositionsData：平铺字段 2B + 包头 29B = 31B，声明 1131B（可能含嵌套结构）\\n[OK] 可自动校验的包全部与规格一致"
+    },
+    {
+     "cmd": "python codemap.py --check",
+     "exit": 0,
+     "tail": "代码体检  |  88 个文件\\n[OK] 没有语法错误，没有循环依赖\\n[OK] 每个文件都有明确的入口或调用者\\n[OK] 地图是最新的"
+    },
+    {
+     "cmd": "python lint.py",
+     "exit": 0,
+     "tail": "代码体检  |  88 个文件  |  问题 8 项（基线 8 项）\\n\\n[OK] 没有新增问题\\n[!] 已知 8 项（基线里；--all 看，--strict 时才算失败）\\n\\n结论：通过"
+    }
+   ],
+   "unresolved": [
+    "C-01 前3圈是否放行P2关键告警（待用户裁决）",
+    "R25 部分实现：evidence 自动聚合 / auto_fallback 未做",
+    "47 个模块待确认是否入账",
+    "C-05 经验默认常数待第二轮用每周末 evidence 标定",
+    "R12 P1 待设计",
+    "SC/红旗场景仅合成状态测试，待有真 raw 回放补验"
+   ]
+  }
+ ]
+}
