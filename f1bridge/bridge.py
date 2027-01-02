@@ -249,6 +249,8 @@ STATE = {
     "racePlan": None,
     "racePlanLive": None,
     "racePlanError": "",
+    # 亮灯前自动兜底（用户忘说“更新策略”时，后台线程汇总练习 raw 生成一次）
+    "racePlanAuto": None,
 }
 
 LOG = LapLog()
@@ -385,6 +387,68 @@ def _radio_log(msg):
 
 
 _PLAN_FILE = {"mtime": None, "plan": None, "error": ""}
+_PLAN_FILE = {"mtime": None, "plan": None, "error": ""}
+_AUTO_FB = {"tried": set()}
+
+
+def _race_not_started(lap):
+    """亮灯前：圈计时还没走（currentLapTimeMs 为 0/缺失），且没完赛。"""
+    lap = lap or {}
+    if (lap.get("resultStatus") or "") in ("完赛", "退赛", "已退赛"):
+        return False
+    t = lap.get("currentLapTimeMs")
+    return t in (0, None)
+
+
+def _auto_fallback_worker(key, track, total, grid):
+    """后台汇总本周末练习 raw → auto_fallback 策略文件（不阻塞收包）。"""
+    info = {"status": "running", "startedAt": round(time.time(), 1)}
+    with LOCK:
+        STATE["racePlanAuto"] = info
+    try:
+        import weekend_prep
+        ev = weekend_prep.collect_evidence(track=track, total_laps=total, grid=grid,
+                                          since_hours=72.0)
+        plan = race_plan.build_plan(ev, source="auto_fallback")
+        ln = (LIVE.get("lapData") or {}).get("currentLapTimeMs")
+        if ln not in (0, None):
+            info = {"status": "too_late", "at": round(time.time(), 1),
+                    "note": "兜底算完时已经起跑，不写入（起跑后不改基础策略）"}
+        else:
+            race_plan.save(plan)
+            _PLAN_FILE["mtime"] = None          # 强制下一拍重读
+            info = {"status": "written", "at": round(time.time(), 1),
+                    "summary": race_plan.summary_line(plan),
+                    "confidence": plan.get("confidence"),
+                    "missing": plan.get("missing")}
+            print("[策略] 自动兜底已写入：%s" % info["summary"])
+    except Exception as e:
+        info = {"status": "failed", "at": round(time.time(), 1), "error": str(e)[:200]}
+        print("[策略] 自动兜底失败：%s" % str(e)[:160])
+    with LOCK:
+        STATE["racePlanAuto"] = info
+
+
+def _maybe_auto_fallback(st, lap=None):
+    """没有有效赛前策略 + 正赛场次 + 亮灯前 → 触发一次自动兜底（每场一次）。"""
+    sess = (st or {}).get("session") or {}
+    if sess.get("sessionTypeId") not in coach.RACE_SESSIONS:
+        return False
+    if not _race_not_started(lap):
+        return False
+    uid = sess.get("sessionUID") or st.get("sessionUID") or "default"
+    key = (uid, sess.get("sessionTypeId"))
+    if key in _AUTO_FB["tried"]:
+        return False
+    _AUTO_FB["tried"].add(key)
+    grid = (lap or {}).get("gridPosition")
+    if grid in (0, 255):
+        grid = None
+    threading.Thread(target=_auto_fallback_worker,
+                     args=(key, sess.get("trackId"), sess.get("totalLaps"), grid),
+                     daemon=True, name="auto-fallback").start()
+    return True
+
 
 
 def _sync_race_plan(st):
@@ -518,14 +582,15 @@ def voice_loop():
         # 用 effective() 而不是直接看 CUR_SID[0]：刚进赛道还没收到 Session 包那几秒
         # CUR_SID[0] 是 None，`None in mode.RACE` 为假，这道闸门就静默失效了。
         # 控制台可以手动指定赛段，把这段空白补上。
-        if mode.effective(CUR_SID[0])[0] in mode.RACE:
-            _ln = (LIVE.get("lapData") or {}).get("currentLapNum") or 0
-            if 0 < _ln <= 3:
-                # 只是不说，算出来的东西照样留痕：/state 里能看到"这条算到过但没说"。
-                # 用户 2026-10-21："不播的东西也要算，计算不能停止。"
-                _keep(_rec(text, muted=True, why="发车前 3 圈",
-                           prio=prio, key=key, urgent=urgent))
-                return
+        _ln = (LIVE.get("lapData") or {}).get("currentLapNum") or 0
+        # 2027-01-02 C-01 用户裁决：前 3 圈 P2 紧急事态（安全车/红旗/雨/故障）照常播，
+        # 只静音 P0/P1；非正赛仍由 mode.threshold() 一刀切静音。
+        if mode.early_lap_muted(_ln, prio, CUR_SID[0]):
+            # 只是不说，算出来的东西照样留痕：/state 里能看到"这条算到过但没说"。
+            # 用户 2026-10-21："不播的东西也要算，计算不能停止。"
+            _keep(_rec(text, muted=True, why="发车前 3 圈（仅非关键静音）",
+                       prio=prio, key=key, urgent=urgent))
+            return
         if now - cool.get(key, 0) < cooldown:
             return
         cool[key] = now
@@ -568,6 +633,8 @@ def voice_loop():
             CUR_SID[0] = (st.get("session") or {}).get("sessionTypeId")
             # 赛前策略文件只读加载；有 plan 才用计划对照，没 plan 一切走旧规则
             plan = _sync_race_plan(st)
+            if plan is None:
+                _maybe_auto_fallback(st, lap)
             live = race_ops.replan_remaining(st, s, plan) if plan else None
             # 2027-01-02 P0 审计 C-02/C-04：同一时刻只允许一个“进不进站”的权威来源
             # （红旗 > 安全车 > 红旗后会话内计划 > 正常判据）；只做仲裁，不改各判据算法。

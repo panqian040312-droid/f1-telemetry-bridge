@@ -1,6 +1,6 @@
 # 代码地图（自动生成，别手改）
 
-生成时间：2027-01-02 22:03　文件 88 个　函数 878 个
+生成时间：2027-01-02 22:15　文件 89 个　函数 889 个
 
 > 这份表由 `python codemap.py --build` 从源码直接读出来，不会过期。
 > 「为什么这么改、连带要动哪几处」这类人脑知识仍在 `索引.md`。
@@ -20,15 +20,15 @@
 | `autofit.py` | 129 | 自动对齐：把官方 gates 中心线贴到卫星图的路网上，网格搜索最优经纬度+缩放。 | — | — |
 | `autofit2.py` | 130 | 用 OSM 路网做配准：把官方 gates 拟合到道路网络上。 | — | — |
 | `brakemap.py` | 207 | 把干地/雨天的刹车点投到卫星图上，生成 map/复盘/brake-map.html。 | — | — |
-| `bridge.py` | 2919 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, race_ops, race_plan, radio, rawdump, rivals, speech, tray, ttslock | lapdata.py, replaytest.py |
+| `bridge.py` | 2986 | F1 25 遥测桥 | analysis, atomicio, coach, driving, garage, lapctx, mode, packets, race_ops, race_plan, radio, rawdump, rivals, speech, tray, ttslock, weekend_prep | lapdata.py, replaytest.py |
 | `broadcast_audit.py` | 420 | 播报审计：这句话从"算出来"到"念出来"隔了多久，车又跑了多远。 | — | — |
 | `calc.py` | 224 | 让模型"临场算"——但它只出算式，数字由本地精确求值。 | ai_direct | — |
 | `chat.py` | 139 | 对话窗口：直接跟 F1 语音大脑（独立网关）打字聊天 | atomicio, context, listen | — |
 | `check-apikey.py` | 93 | 检查 apikey.txt 格式对不对 —— 只看格式，不显示内容 | — | — |
 | `check-index.py` | 173 | 索引一致性检查：核对 索引.md（代码地图）与真实代码是否还对得上。 | — | — |
 | `coach.py` | 1283 | 策略决策：出事的那一刻，该做什么。 | tyre_model | bridge.py, context.py, replay.py, voice.py |
-| `codemap.py` | 645 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
-| `context.py` | 530 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py, mcp_tools.py |
+| `codemap.py` | 646 | codemap —— 自动维护的代码地图（人不用写，AI 每次改完跑一条命令）。 | — | — |
+| `context.py` | 535 | 给 AI 工程师喂的"情报简报"。 | coach, garage | chat.py, listen.py, mcp_tools.py |
 | `corners.py` | 250 | 把一圈切成弯：每个弯的弯心、刹车点、刹车距离、挡位、进出弯速度。 | — | — |
 | `desktop_icon.py` | 149 | 在桌面生成一个带 F1 图标的「F1控制台」快捷方式。 | — | — |
 | `drive.py` | 357 | 逐帧跑法分析：锁死、跑出赛道、逐圈速度对比 | — | — |
@@ -54,15 +54,15 @@
 | `manualtyre.py` | 144 | 对手轮胎手动录入（你能看到，就由你报，我们记）。 | — | listen.py, rivals.py |
 | `mcp_tools.py` | 375 | F1 遥测 MCP 工具层（只读，stdio JSON-RPC）—— 给 CLI 网关里的云端模型调本地数据。 | context | sup.py |
 | `mic_check.py` | 691 | 麦克风识别检查器 —— 用比赛时一模一样的采集方式，测识别准不准。 | aec_probe, listen | — |
-| `mode.py` | 193 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
-| `packets.py` | 1187 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, ers_plan.py, lapdata.py, racestrategy.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py, trackmap.py |
+| `mode.py` | 211 | 播报模式：什么时候该闭嘴。 | atomicio | bridge.py, listen.py, panel.py, replay.py |
+| `packets.py` | 1187 | F1 25 UDP 包结构定义与解析 | — | _tyre_raw.py, bridge.py, ers.py, ers_advice.py, ers_plan.py, lapdata.py, racestrategy.py, replaycap.py, replayprobe.py, rivals.py, selftest.py, trace.py, trackmap.py, weekend_prep.py |
 | `panel.py` | 871 | F1 25 控制台 —— 一个窗口管三样东西。 | healthcheck, mode, sup, tray, tts_edge | — |
 | `pitentry.py` | 205 | 算"真正开始进站"的那个点：从哪一米起你脱离了正常行车线。 | atomicio | — |
 | `practice.py` | 717 | 练习赛三组长距离 → 比赛策略 | atomicio | — |
 | `prefetch_tracks.py` | 122 | 一次性把所有赛道的卫星瓦片下到本地，以后谁都不用再联网。 | — | — |
 | `quali.py` | 232 | 排位赛分析：三节排位跑完，告诉你时间丢在哪一段、哪一圈。 | — | — |
 | `race_ops.py` | 319 | 赛中计划偏差处理（纯函数，输入 dict 输出结论，不碰 IO）。 | — | bridge.py |
-| `race_plan.py` | 331 | 正赛策略文件（Q3 后写入，桥只读）。 | — | bridge.py |
+| `race_plan.py` | 331 | 正赛策略文件（Q3 后写入，桥只读）。 | — | bridge.py, weekend_prep.py |
 | `race_report.py` | 236 | 赛后报告：一场比赛发生了什么、跑得怎么样、胎怎么掉的。 | garage, stint_fit | — |
 | `racenet.py` | 1025 | Racenet 取数：赛道几何、EA 标准行车线、任意一圈的真实走线。 | atomicio | racenet_all.py |
 | `racenet_all.py` | 255 | racenet_all —— 一次把每条赛道的「参考走线 + 最快走线」都取下来并生成页面。 | racenet | — |
@@ -71,7 +71,7 @@
 | `radio.py` | 338 | 电台调度：什么时候该说话，什么时候该闭嘴。 | speech | bridge.py, listen.py |
 | `rawdump.py` | 178 | 原始 UDP 包存档：把收到的每一帧原样写盘，供开发期回溯。 | rawread | bridge.py |
 | `rawprune.py` | 151 | 原始包存档的清理：按「最近 N 场 + M 天」给出可删清单。 | — | — |
-| `rawread.py` | 140 | 读原始包存档（raw_*.bin），把里面的包还原出来。 | — | ers.py, rawdump.py |
+| `rawread.py` | 140 | 读原始包存档（raw_*.bin），把里面的包还原出来。 | — | ers.py, rawdump.py, weekend_prep.py |
 | `replay.py` | 179 | 把一场真实比赛一圈圈喂回去，看这套系统会播什么、算力花在哪。 | analysis, coach, garage, mode | — |
 | `replaycap.py` | 262 | 全场抓取器：把 22 台车的逐帧数据录成一条 JSONL，供赛后解读。 | packets | — |
 | `replayprobe.py` | 253 | 回放抓取探针：验证《F1 25》回放模式到底发不发 UDP 遥测。 | packets | — |
@@ -96,6 +96,7 @@
 | `udpcover.py` | 249 | UDP 字段覆盖率报告：官方规格里有什么、我们解了什么、解了的东西有没有人用。 | — | — |
 | `verify_ers.py` | 14 | 兼容入口。**口径与实现全部收在 `ers.py`**，这里只做转发，不再重复解析。 | ers | — |
 | `voice.py` | 1041 | F1 25 语音助手 —— 比赛中说一句，它念出回答 | atomicio, coach, healthcheck, speech, ttslock | listen.py |
+| `weekend_prep.py` | 410 | weekend_prep —— 从本周末练习赛 raw 自动汇总 evidence（R25 未做完的那块）。 | packets, race_plan, rawread | bridge.py |
 | `wheel.py` | 237 | 直接读方向盘/手柄上的物理按键，不需要 JoyToKey 之类的映射软件。 | — | healthcheck.py, listen.py, sup.py |
 
 ## 二、对外接口
@@ -293,6 +294,8 @@
 | `_loopback.wav` | `voice.py` |
 | `_phrases.json` | `voice.py` |
 | `转接文件   AI_question.json / AI_answer.txt` | `voice.py` |
+| `evidence.json` | `weekend_prep.py` |
+| `garage.db` | `weekend_prep.py` |
 | `ptt.txt` | `wheel.py` |
 
 ## 四、数据库表
@@ -314,6 +317,8 @@
 | `laps` | `replay.py` |
 | `laps` | `session_view.py` |
 | `sessions` | `session_view.py` |
+| `laps` | `weekend_prep.py` |
+| `sessions` | `weekend_prep.py` |
 
 ## 五、协议常量表（包 ID / 字节数等）
 
@@ -452,23 +457,23 @@
 - `save_pits()` L139 — 原子写：走 atomicio（临时名带 pid/线程，被占用会自动重试）。
 - `pit_approach()` L153 — 离进站口还有多少米。不知道进站口在哪就返回 None（当成"还远"）。
 - `recent_incidents()` L221
-- `warn()` L284
-- `voice_loop()` L439 — 规则播报：只在事件发生时报，不刷屏。
-- `rivals_snapshot()` L933 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
-- `current_for_analysis()` L992
-- `lap_log()` L1029 — 每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
-- `rivals_estimate()` L1341 — 对手推算：全场每车"跑了几圈、停了几次、像什么胎、还要不要再停"。
-- `on_packet()` L2037
-- `garage_status()` L2148 — 落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。
-- `pipeline_status()` L2183
-- `snapshot()` L2253
-- `briefing_snapshot()` L2259 — 同一次捕获里的 state + strategy（2026-12-29 修 A-01）。
-- `run_http()` L2423
-- `dump_loop()` L2431
-- `game_udp_settings()` L2460 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
-- `game_running()` L2493 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
-- `run_tray()` L2514 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
-- `main()` L2553
+- `warn()` L286
+- `voice_loop()` L503 — 规则播报：只在事件发生时报，不刷屏。
+- `rivals_snapshot()` L1000 — 全场每台车现在的胎：配方 + 这套跑了多少圈。
+- `current_for_analysis()` L1059
+- `lap_log()` L1096 — 每次玩家过线，往 logs/laps.txt 追一行（圈速 + 分段 + 电量 + 场次）。
+- `rivals_estimate()` L1408 — 对手推算：全场每车"跑了几圈、停了几次、像什么胎、还要不要再停"。
+- `on_packet()` L2104
+- `garage_status()` L2215 — 落库对账：本场应该有几圈 / 库里有几圈 / 缺哪几圈。
+- `pipeline_status()` L2250
+- `snapshot()` L2320
+- `briefing_snapshot()` L2326 — 同一次捕获里的 state + strategy（2026-12-29 修 A-01）。
+- `run_http()` L2490
+- `dump_loop()` L2498
+- `game_udp_settings()` L2527 — 读游戏自己的配置文件，看它现在把遥测发到哪个端口。
+- `game_running()` L2560 — F1 25 是不是开着。游戏退出时才把配置写盘，所以开着的时候文件里的值可能是旧的。
+- `run_tray()` L2581 — 把桥挂到系统托盘。阻塞在托盘的消息循环里，直到用户选「退出」。
+- `main()` L2620
 
 ### `broadcast_audit.py`
 
@@ -545,18 +550,18 @@
 
 ### `codemap.py`
 
-- `scan_module()` L139
-- `scan()` L183
-- `write_maps()` L195
-- `write_inventory()` L287 — 生成 脚本索引.md：按人维护的分组，把文件/行数/职责/跑法列成表。
-- `snapshot_of()` L351
-- `load_snapshot()` L360
-- `diff()` L370
-- `impact()` L386
-- `check()` L436
-- `record()` L494
-- `selftest()` L533
-- `main()` L604
+- `scan_module()` L140
+- `scan()` L184
+- `write_maps()` L196
+- `write_inventory()` L288 — 生成 脚本索引.md：按人维护的分组，把文件/行数/职责/跑法列成表。
+- `snapshot_of()` L352
+- `load_snapshot()` L361
+- `diff()` L371
+- `impact()` L387
+- `check()` L437
+- `record()` L495
+- `selftest()` L534
+- `main()` L605
 
 ### `context.py`
 
@@ -782,7 +787,8 @@
 - `effective()` L128 — 这一刻按哪个赛段判断，以及这个值是哪儿来的。
 - `threshold()` L143 — 这一刻放行到哪一档（低于这个档位的不说）。
 - `allows()` L172 — 这条播报现在能不能说。priority 见上面的 P_KEY / P_TACTIC / P_CHAT。
-- `describe()` L177 — 给人看的一句话（面板上用）。
+- `early_lap_muted()` L177 — 正赛前 3 圈要不要把这条按住。
+- `describe()` L195 — 给人看的一句话（面板上用）。
 
 ### `packets.py`
 
@@ -1198,6 +1204,14 @@
 - `one_turn()` L773
 - `watch_ai_answer()` L789 — AI 把答案写进 AI_answer.txt，这里检测到变化就念出来。
 - `main()` L808
+
+### `weekend_prep.py`
+
+- `scan_file()` L72 — 扫一个 raw，抽出练习赛里的完整圈记录。返回 dict(laps=[...], session_type_ids=set())。
+- `summarize()` L154 — 把 scan_file 的 laps 汇总成 compounds / fuelPerLapKg / notes。纯函数，便于单测。
+- `pit_loss_from_garage()` L245 — 同赛道历史正赛的两圈法实测进站损失（进站圈+出站圈−2×干净圈中位数）。
+- `collect_evidence()` L281 — 扫描 raw → evidence dict（可直接喂 race_plan.build_plan）。
+- `main()` L355
 
 ### `wheel.py`
 

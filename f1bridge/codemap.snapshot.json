@@ -187,6 +187,7 @@
    "_add_incident",
    "_advice_guard",
    "_archive_pending",
+   "_auto_fallback_worker",
    "_broadcast_file",
    "_build_analysis_locked",
    "_bump",
@@ -199,6 +200,7 @@
    "_lap_event_fh",
    "_latency_stats",
    "_mark_live",
+   "_maybe_auto_fallback",
    "_msgbox",
    "_on_lap_event",
    "_on_penalty",
@@ -206,6 +208,7 @@
    "_pending_eval",
    "_persist_lap_event",
    "_prune_pending",
+   "_race_not_started",
    "_radio_log",
    "_raw_put",
    "_record_event_history",
@@ -263,7 +266,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2919
+  "lines": 2986
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -439,7 +442,7 @@
    "索引.md",
    "脚本索引.md"
   ],
-  "lines": 645
+  "lines": 646
  },
  "context.py": {
   "funcs": [
@@ -454,7 +457,7 @@
    "/strategy"
   ],
   "files": [],
-  "lines": 530
+  "lines": 535
  },
  "corners.py": {
   "funcs": [
@@ -884,6 +887,7 @@
   "funcs": [
    "allows",
    "describe",
+   "early_lap_muted",
    "effective",
    "get",
    "is_quali",
@@ -899,7 +903,7 @@
    "session_type.txt",
    "speech_mode.txt"
   ],
-  "lines": 193
+  "lines": 211
  },
  "packets.py": {
   "funcs": [
@@ -1723,6 +1727,23 @@
    "转接文件   AI_question.json / AI_answer.txt"
   ],
   "lines": 1041
+ },
+ "weekend_prep.py": {
+  "funcs": [
+   "_ols_slope",
+   "_peek_session",
+   "collect_evidence",
+   "main",
+   "pit_loss_from_garage",
+   "scan_file",
+   "summarize"
+  ],
+  "routes": [],
+  "files": [
+   "evidence.json",
+   "garage.db"
+  ],
+  "lines": 410
  },
  "wheel.py": {
   "funcs": [

@@ -174,6 +174,24 @@ def allows(priority, session_type_id=None):
     return priority >= threshold(session_type_id)
 
 
+def early_lap_muted(lap_num, priority, session_type_id=None):
+    """正赛前 3 圈要不要把这条按住。
+
+    2027-01-02 冲突 C-01 用户裁决：**前 3 圈紧急事态（P2 关键：安全车/红旗/雨/故障）
+    仍然播报不静音**；只静音 P0/P1（闲聊、战术/进站提醒）。
+    非正赛仍由 threshold() 一刀切静音，不归这条管。
+    """
+    sid, _src = effective(session_type_id)
+    if sid is None or sid not in RACE:
+        return False
+    try:
+        n = int(lap_num or 0)
+        pr = int(priority or 0)
+    except (TypeError, ValueError):
+        return False
+    return 0 < n <= 3 and pr < P_KEY
+
+
 def describe(session_type_id=None):
     """给人看的一句话（面板上用）。
 

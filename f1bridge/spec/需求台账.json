@@ -29,19 +29,24 @@
    "date": "2026-10-21",
    "impl": [
     {
+     "file": "mode.py",
+     "func": "early_lap_muted",
+     "anchor": "正赛 0<圈<=3 且 prio<P_KEY 才静音（C-01 裁决）"
+    },
+    {
      "file": "bridge.py",
      "func": "fire",
-     "anchor": "正赛 0<currentLapNum<=3 直接 return，只用 _keep 留痕 why=发车前 3 圈"
+     "anchor": "调用 mode.early_lap_muted；被挡只 _keep 留痕"
     }
    ],
    "basis": [
     "业务规则：发车圈冷胎冷刹车必然，提醒无信息量"
    ],
-   "verify": "发车后三圈：spoken 里出现 muted:true 且 why=发车前 3 圈",
+   "verify": "发车后前 3 圈：P2 事件照常出声；P1/P0 留痕 muted=true 且 why=发车前 3 圈（仅非关键静音）",
    "priority": "未分级",
    "status": "已实现",
    "source": "2026-10-21 对话（工作日志/trace 建档留档）",
-   "notes": "该拦截位于优先级判断之前，会把 P2 安全车/天气也一起静音；与 R14 冲突见 C-01。"
+   "notes": "2027-01-02 C-01 裁决：正赛前 3 圈只静音 P0/P1；P2 紧急事态（安全车/红旗/雨/故障）仍播报不静音。实现改为 mode.early_lap_muted()，bridge.fire() 调用。"
   },
   {
    "id": "R3",
@@ -323,7 +328,7 @@
     "播报分级：P2 安全车/红旗/天气，P1 进站/胎/油，P0 闲聊"
    ],
    "verify": "mode.allows 矩阵测试；静音+正赛只有 P2 出声",
-   "notes": "与 R2（前 3 圈一条不说）的边界冲突：bridge.fire 先判圈数再判优先级，前 3 圈连 P2 也挡。见 C-01 待用户裁决。"
+   "notes": "2027-01-02 C-01 已裁决：前 3 圈 P2 关键告警照常播（与 R2 的静音边界不再冲突）。"
   },
   {
    "id": "R15",
@@ -581,25 +586,40 @@
    "quote": "这每一个周末我都会跑练习赛，你得根据练习赛生成新的策略，并且在比赛前就给它写进去。……跑完 Q3以后……我会在这个窗口里跟你说要更新这个策略……有多少数据，就根据发车前的多少数据来做正赛的策略。",
    "date": "2027-01-02",
    "priority": "未分级",
-   "status": "部分实现",
+   "status": "已实现",
    "source": "2027-01-02 对话（02:38–02:41 / 15:03）",
    "impl": [
     {
      "file": "race_plan.py",
      "func": "build_plan",
-     "anchor": "由 evidence 枚举停站方案，缺失项进 missing，不写死旧周末常数"
+     "anchor": "由 evidence 枚举方案，缺失项进 missing，不写死旧周末常数"
+    },
+    {
+     "file": "weekend_prep.py",
+     "func": "collect_evidence",
+     "anchor": "练习赛 raw → evidence（干净圈扣油/退化/磨损/寿命/油耗/进站损失）"
+    },
+    {
+     "file": "weekend_prep.py",
+     "func": "summarize",
+     "anchor": "每配方 offset/deg/wear/lifeLaps，样本<3 标 calibrated=false"
     },
     {
      "file": "bridge.py",
      "func": "_sync_race_plan",
      "anchor": "正赛开始只读 run/race_plan.json，按 mtime/赛道/总圈数校验"
+    },
+    {
+     "file": "bridge.py",
+     "func": "_maybe_auto_fallback",
+     "anchor": "无策略文件 + 亮灯前 → 后台兜底一次（source=auto_fallback）"
     }
    ],
    "basis": [
     "练习/排位只积累数据；Q3 后用户说“更新策略”由助手写文件；发车前读取，不现场重算"
    ],
-   "verify": "tests/test_race_plan_ops.py；/strategy 带 racePlan/racePlanLive；无文件时明确报 racePlanError",
-   "notes": "已落地：race_plan 文件格式/生成/桥读取/偏差播报。未做：evidence.json 自动聚合命令、用户忘说时的 auto_fallback 自动兜底（下一批）。"
+   "verify": "tests/test_race_plan_ops.py + tests/test_weekend_prep.py；weekend_prep CLI --write-plan 生成 run/race_plan.json；auto_fallback 仅亮灯前触发一次且起跑后不写",
+   "notes": "2027-01-02 完成：evidence 自动汇总（weekend_prep.py，从本周末同赛道练习 raw 提取练习圈，纯函数 summarize 可测）、亮灯前 auto_fallback 后台兜底（bridge._auto_fallback_worker，source=auto_fallback，起跑后不写）。手动流程仍是 Q3 后用户说“更新策略”→ 助手跑 weekend_prep build --write-plan。"
   },
   {
    "id": "R26",

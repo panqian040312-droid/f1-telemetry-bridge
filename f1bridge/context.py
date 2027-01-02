@@ -508,7 +508,12 @@ def build():
     else:
         err = st.get("racePlanError")
         if err:
-            L.append("【赛前策略】没有生效：%s（不要编造赛前计划）" % err)
+            fa = st.get("racePlanAuto") or {}
+            tail = ""
+            if fa.get("status"):
+                tail = "；自动兜底：%s%s" % (
+                    fa.get("status"), ("（%s）" % fa["error"]) if fa.get("error") else "")
+            L.append("【赛前策略】没有生效：%s（不要编造赛前计划）%s" % (err, tail))
 
     # ---- 行动口径（2027-01-02 P0 冲突审计 C-04）：AI 不拥有行动决定权
     L.append("【行动口径】进站/Box/Stay out 以本地规则与赛前计划为唯一最终结论；"
