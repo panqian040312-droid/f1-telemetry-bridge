@@ -245,6 +245,12 @@ def write_tree(ledger: dict, requirements: list[dict]) -> None:
         lines.append(f"### {r['id']} · {r['title']}")
         lines.append("")
         lines.append(f"- 原话：{r['quote']}（{r['date']}）")
+        if r.get("status") or r.get("priority"):
+            lines.append("- 状态：%s%s" % (
+                r.get("status", "—"),
+                ("　优先级：%s" % r["priority"]) if r.get("priority") else ""))
+        if r.get("source"):
+            lines.append(f"- 来源：{r['source']}")
         for imp in r["impl"]:
             lines.append(f"- 落点：`{imp['file']}` · {imp.get('func', '—')} · {imp['anchor']}")
         if r.get("basis"):
@@ -374,6 +380,7 @@ def cmd_req(rid: str) -> int:
         return 2
     print(f"{hit['id']} · {hit['title']}")
     print(f"  原话：{hit['quote']}（{hit['date']}）")
+    print(f"  状态：{hit.get('status', '—')}　来源：{hit.get('source', '—')}")
     for imp in hit["impl"]:
         print(f"  落点：{imp['file']} · {imp.get('func', '—')} · {imp['anchor']}")
     for b in hit.get("basis", []):

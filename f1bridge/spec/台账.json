@@ -2450,7 +2450,7 @@
   "map": {
    "HEADER": {
     "struct": "PacketHeader",
-    "line": 142,
+    "line": 201,
     "fields": {
      "fmt": "m_packetFormat",
      "year": "m_gameYear",
@@ -2468,7 +2468,7 @@
    },
    "SESSION_HEAD": {
     "struct": "PacketSessionData",
-    "line": 154,
+    "line": 240,
     "fields": {
      "weather": "m_weather",
      "track_temp": "m_trackTemperature",
@@ -2488,31 +2488,9 @@
      "num_zones": "m_numMarshalZones"
     }
    },
-   "MARSHAL_ZONE": {
-    "struct": "MarshalZone",
-    "line": 173,
-    "fields": {
-     "start": "m_zoneStart",
-     "flag": "m_zoneFlag"
-    }
-   },
-   "HIST_LAP": {
-    "struct": "LapHistoryData",
-    "line": 445,
-    "fields": {
-     "t": "m_lapTimeInMS",
-     "s1m": "m_sector1TimeMSPart",
-     "s1min": "m_sector1TimeMinutesPart",
-     "s2m": "m_sector2TimeMSPart",
-     "s2min": "m_sector2TimeMinutesPart",
-     "s3m": "m_sector3TimeMSPart",
-     "s3min": "m_sector3TimeMinutesPart",
-     "flags": "m_lapValidBitFlags"
-    }
-   },
    "FORECAST_SAMPLE": {
     "struct": "WeatherForecastSample",
-    "line": 207,
+    "line": 222,
     "fields": {
      "st_": "m_sessionType",
      "toff": "m_timeOffset",
@@ -2523,27 +2501,46 @@
      "atc": "m_airTemperatureChange",
      "rp": "m_rainPercentage"
     }
+   },
+   "MARSHAL_ZONE": {
+    "struct": "MarshalZone",
+    "line": 259,
+    "fields": {
+     "start": "m_zoneStart",
+     "flag": "m_zoneFlag"
+    }
+   },
+   "HIST_LAP": {
+    "struct": "LapHistoryData",
+    "line": 585,
+    "fields": {
+     "t": "m_lapTimeInMS",
+     "s1m": "m_sector1TimeMSPart",
+     "s1min": "m_sector1TimeMinutesPart",
+     "s2m": "m_sector2TimeMSPart",
+     "s2min": "m_sector2TimeMinutesPart",
+     "s3m": "m_sector3TimeMSPart",
+     "s3min": "m_sector3TimeMinutesPart",
+     "flags": "m_lapValidBitFlags"
+    }
    }
   },
   "skipped": [
-   "LAP_DATA（L261）：格式 33 项 ≠ 变量 1 个",
-   "CAR_TELEM（L302）：格式 31 项 ≠ 变量 1 个",
-   "CAR_STATUS（L325）：格式 25 项 ≠ 变量 1 个",
-   "CAR_DAMAGE（L362）：格式 34 项 ≠ 变量 1 个",
-   "MOTION（L714）：格式 18 项 ≠ 变量 1 个",
-   "MOTIONEX_WHEELS（L792）：格式 61 项 ≠ 变量 1 个",
-   "SESSION_TAIL（L215）：格式 32 项 ≠ 变量 1 个",
-   "LAP_DATA（L503）：格式 33 项 ≠ 变量 1 个",
-   "CAR_STATUS（L521）：格式 25 项 ≠ 变量 1 个",
-   "CAR_DAMAGE（L539）：格式 34 项 ≠ 变量 1 个",
-   "CAR_SETUP（L619）：格式 23 项 ≠ 变量 1 个",
-   "FINAL_CLASS（L652）：格式 36 项 ≠ 变量 1 个",
-   "TYRE_SET（L687）：格式 9 项 ≠ 变量 1 个",
-   "PARTICIPANT（L742）：格式 24 项 ≠ 变量 1 个"
+   "LAP_DATA（L349）：格式 33 项 ≠ 变量 1 个",
+   "CAR_DAMAGE（L468）：格式 34 项 ≠ 变量 1 个",
+   "MOTIONEX_WHEELS（L1069）：格式 61 项 ≠ 变量 1 个",
+   "SESSION_TAIL（L303）：格式 32 项 ≠ 变量 1 个",
+   "LAP_DATA（L648）：格式 33 项 ≠ 变量 1 个",
+   "CAR_DAMAGE（L717）：格式 34 项 ≠ 变量 1 个",
+   "CAR_SETUP（L809）：格式 23 项 ≠ 变量 1 个",
+   "FINAL_CLASS（L847）：格式 36 项 ≠ 变量 1 个",
+   "TYRE_SET（L907）：格式 9 项 ≠ 变量 1 个",
+   "PARTICIPANT（L1009）：格式 24 项 ≠ 变量 1 个",
+   "PARTICIPANT_2026（L995）：格式 7 项 ≠ 变量 1 个"
   ],
   "ambiguous": [
-   "HIST_HEAD（L438）：命中 72 处，不猜",
-   "HIST_STINT（L461）：命中 134 处，不猜"
+   "HIST_HEAD（L578）：命中 72 处，不猜",
+   "HIST_STINT（L601）：命中 134 处，不猜"
   ]
  }
 }

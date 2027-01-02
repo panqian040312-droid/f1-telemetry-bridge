@@ -502,11 +502,18 @@ def build():
                     lv.get("nextStopLap"), lv.get("window"), lv.get("nextCompound"))
             if lv.get("note"):
                 bit += "；" + lv["note"]
+            if lv.get("supersededBy"):
+                bit += "；已被 %s 取代（窗口是赛前静态计划值）" % lv["supersededBy"]
             L.append("【策略偏差】" + bit)
     else:
         err = st.get("racePlanError")
         if err:
             L.append("【赛前策略】没有生效：%s（不要编造赛前计划）" % err)
+
+    # ---- 行动口径（2027-01-02 P0 冲突审计 C-04）：AI 不拥有行动决定权
+    L.append("【行动口径】进站/Box/Stay out 以本地规则与赛前计划为唯一最终结论；"
+             "你只负责解释和回答，不得给出与上面结论相反的行动指令；"
+             "若你认为有矛盾，指出分歧和依据，不要另下相反的指令。")
 
     # ---- 程序自己的判断
     for v in (strat.get("verdict") or [])[:4]:

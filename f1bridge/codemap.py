@@ -66,7 +66,7 @@ CATEGORIES: list[tuple[str, list[str]]] = [
     ]),
     ("六、项目治理（改完代码要跑的）", [
         "codemap.py", "lint.py", "check-index.py", "selftest.py", "verify_ers.py",
-        "setup-hooks.py",
+        "setup-hooks.py", "reqgate.py",
     ]),
     ("七、开发期测试台 / 探针（跑得少，但留着能复现）", [
         "aec_probe.py", "aec_test.py", "asr_test.py", "mic_check.py",

@@ -569,6 +569,12 @@ def voice_loop():
             # 赛前策略文件只读加载；有 plan 才用计划对照，没 plan 一切走旧规则
             plan = _sync_race_plan(st)
             live = race_ops.replan_remaining(st, s, plan) if plan else None
+            # 2027-01-02 P0 审计 C-02/C-04：同一时刻只允许一个“进不进站”的权威来源
+            # （红旗 > 安全车 > 红旗后会话内计划 > 正常判据）；只做仲裁，不改各判据算法。
+            coach_plan_on = coach.active_plan(st) is not None
+            red_now = _FLAG.get("red_lap") is not None
+            auth = race_ops.authority(st, plan, coach_plan=coach_plan_on, red_flag=red_now)
+            live = race_ops.annotate_plan_state(live, red_now, coach_plan_on)
             with LOCK:
                 STATE["racePlanLive"] = live
 
@@ -631,8 +637,9 @@ def voice_loop():
                 if g:
                     gaps.append(g / 1000.0)
                     del gaps[:-4]
-                # 每圈评估一次 undercut / overcut
-                call = coach.pit_call(st, s)
+                # 每圈评估一次 undercut / overcut（安全车/红旗期间让位给唯一权威）
+                call = (coach.pit_call(st, s)
+                        if "pit_call" not in auth["suppress"] else None)
                 if call:
                     _cl0 = lap.get("currentLapNum")
                     fire("pit_call", 60, call, urgent=True, prio=1,
@@ -669,17 +676,20 @@ def voice_loop():
                      and ((cur.get("lapData") or {}).get("pitStatusId") or 0) == 0),
                     "安全车已结束或已经进站"),
                 max_age=5, ttl=20)
-            dec = None
-            if sc in (1, 2) and plan:
-                # 有赛前计划：用计划窗口/寿命/位置算（race_ops），SC 持续期间动作变了可重播
-                dec = race_ops.safety_car_decision(st, s, plan)
+            out = None
+            if sc in (1, 2):
+                # 唯一出口：红旗中被压掉；有赛前计划走 race_ops；其余退回 coach.safety_car
+                out = race_ops.safety_car_output(
+                    st, s, plan, coach_plan=coach_plan_on, red_flag=red_now,
+                    coach_call=lambda _st, _s: coach.safety_car(_st, _s, vsc=(sc == 2)))
+            dec = out.get("dec") if out else None
+            call = out.get("text") if out else None
             if sc in (1, 2) and sc_last[0] == 0:
-                # 离进站口多近？近了就必须立刻说，不能等上一句念完。
-                # 远了、或者刚过进站口这圈已经进不去 → 正常排队，别打断。
-                gap_m = pit_approach(st)
-                hurry = gap_m is not None and 150 <= gap_m <= 1000
-                call = (dec.get("text") if dec else coach.safety_car(st, s, vsc=(sc == 2)))
                 if call:
+                    # 离进站口多近？近了就必须立刻说，不能等上一句念完。
+                    # 远了、或者刚过进站口这圈已经进不去 → 正常排队，别打断。
+                    gap_m = pit_approach(st)
+                    hurry = gap_m is not None and 150 <= gap_m <= 1000
                     if hurry:
                         print("[播报] 安全车，距进站口约 %d 米 → 掐断当前播报" % gap_m)
                     fire("sc", 30, call, urgent=True, cut=hurry, prio=2,
@@ -688,10 +698,8 @@ def voice_loop():
                             lap=(st.get("lapData") or {}).get("currentLapNum"))
                 if dec:
                     sc_action_last[0] = dec.get("action")
-                # else：**不出声**。游戏自带的工程师会第一时间报安全车
-                # （用户 2026-10-21："安全车出现的时候游戏内的工程师会马上反应"），
-                # 我们再说一遍就是叠音；而"注意燃油和轮胎消耗"没有任何可执行内容。
-                # 我们值钱的是"进不进站"那个判断，算不出来就闭嘴。
+                # call 为 None：**不出声**。游戏工程师会第一时间报安全车；
+                # 我们值钱的是"进不进站"那个判断，算不出来或红旗另有权威就闭嘴。
             elif sc in (1, 2) and dec and dec.get("action") != sc_action_last[0]:
                 # SC 持续中（例如进站窗口到了 / 轮胎状态跨阈值）决策翻转 → 说一次新的
                 sc_action_last[0] = dec.get("action")
@@ -756,7 +764,7 @@ def voice_loop():
             if _h and not health_done[0]:
                 fire("tyre_health", 90, _h, urgent=True, prio=1)
                 health_done[0] = True
-            if not cliff_done[0]:
+            if not cliff_done[0] and "tyre_critical" not in auth["suppress"]:
                 call = coach.tyre_critical(st, s)
                 if call:
                     _ta0 = (st.get("carStatus") or {}).get("tyresAgeLaps") or 0

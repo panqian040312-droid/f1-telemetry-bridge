@@ -55,6 +55,71 @@ def _tyre_fresh_life(plan, compound):
         return None
 
 
+# ---------------------------------------------------------------- 单一行动权威
+#
+# 2027-01-02 P0-B 审计（C-02/C-04）：同一时刻只能有一个“进不进站”的有效口径。
+# 规则（优先级从高到低）：
+#   ① 红旗        —— coach.red_flag 拥有最终决定权，其余进站/轮胎判据全部闭嘴
+#   ② 安全车/VSC   —— safety_car_decision（有赛前计划且未被红旗计划取代时）或
+#                     coach.safety_car；pit_call / tyre_critical 此时不发言
+#   ③ 红旗后的会话内计划（coach._PLAN）—— 压过赛前 racePlan，SC 判据退回 coach 规则
+#   ④ 正常比赛     —— 各判据照旧（赛前计划只作偏差对照，不直接抢话）
+#
+# 这里只做“谁有权说话”的仲裁，不改任何判据内部的算法。
+def authority(st, plan=None, coach_plan=False, red_flag=False):
+    """返回 {"source": ..., "suppress": [key...], "reason": ...}。"""
+    sess = ((st or {}).get("session") or {})
+    sc = sess.get("safetyCarStatusId") or 0
+    if red_flag:
+        return {"source": "red_flag", "suppress": ["safety_car", "pit_call", "tyre_critical"],
+                "reason": "红旗暂停中，由 coach.red_flag 统一给重启换胎结论"}
+    if sc in (1, 2):
+        if plan and not coach_plan:
+            return {"source": "safety_car_plan",
+                    "suppress": ["pit_call", "tyre_critical"],
+                    "reason": "安全车期间由赛前计划判据唯一决定进不进"}
+        return {"source": "safety_car",
+                "suppress": ["pit_call", "tyre_critical"],
+                "reason": "安全车期间由实时安全车判据唯一决定进不进"}
+    if coach_plan:
+        return {"source": "in_session_plan", "suppress": [],
+                "reason": "红旗后已生成会话内计划，赛前 racePlan 不再有最终决定权"}
+    return {"source": "normal", "suppress": [], "reason": ""}
+
+
+def filter_suppressed(auth, items):
+    """按 authority 结果过滤候选播报。
+
+    items: {key: text 或 None}。返回 (kept, dropped)。
+    dropped 是 [(key, text, reason)]，便于测试和日志。
+    """
+    suppress = set((auth or {}).get("suppress") or [])
+    kept, dropped = {}, []
+    for k, v in (items or {}).items():
+        if not v:
+            continue
+        if k in suppress:
+            dropped.append((k, v, (auth or {}).get("source") or ""))
+        else:
+            kept[k] = v
+    return kept, dropped
+
+
+def annotate_plan_state(live, red_flag=False, coach_plan=False):
+    """给 replan_remaining 的结果补“是否仍具权威”的标记（不改变计划数值）。"""
+    if live is None:
+        return None
+    out = dict(live)
+    out["windowBasis"] = "static_plan"
+    if red_flag:
+        out["supersededBy"] = "red_flag"
+        out["note"] = ((out.get("note") or "") + " 红旗中：以红旗重启换胎结论为准。").strip()
+    elif coach_plan:
+        out["supersededBy"] = "in_session_plan"
+        out["note"] = ((out.get("note") or "") + " 红旗后已生成会话内计划，赛前计划仅作对照。").strip()
+    return out
+
+
 def safety_car_decision(st, strat, plan=None):
     """安全车/虚拟安全车下：进还是不进。
 
@@ -118,6 +183,31 @@ def safety_car_decision(st, strat, plan=None):
     # 计划停站已完成：只按轮胎能不能撑到终点
     return {"action": "stay_out", "reason": "planned_stops_done_tyre_ok",
             "text": "Stay out, stay out。计划停站做完而且胎够到终点，安全车不进。"}
+
+
+def safety_car_output(st, strat, plan=None, coach_plan=False, red_flag=False,
+                      coach_call=None):
+    """安全车期间「唯一有效的进不进站输出」（bridge 与测试都走这里）。
+
+    返回 {"text": 最终要说的句子或 None, "reason": 来源/原因, "dec": race_ops 决策或 None,
+          "auth": authority()}
+    · 红旗中 → 全部 suppress，返回 text=None（由 coach.red_flag 说）
+    · 安全车中且有赛前计划、无会话内计划 → race_ops.safety_car_decision
+    · 其余 → coach_call(st, strat)（调用方传 coach.safety_car 的绑定）
+    """
+    auth = authority(st, plan, coach_plan=coach_plan, red_flag=red_flag)
+    if "safety_car" in auth["suppress"]:
+        return {"text": None, "reason": "suppressed_by_" + auth["source"],
+                "dec": None, "auth": auth}
+    dec = None
+    if plan and not coach_plan:
+        dec = safety_car_decision(st, strat, plan)
+    if dec and dec.get("text"):
+        return {"text": dec["text"], "reason": dec.get("reason") or "plan",
+                "dec": dec, "auth": auth}
+    text = coach_call(st, strat) if coach_call else None
+    return {"text": text, "reason": "coach_fallback" if text else None,
+            "dec": None, "auth": auth}
 
 
 def pit_deviation(st, strat, plan, prev_stops, now_stops=None):
@@ -194,6 +284,9 @@ def replan_remaining(st, strat, plan, stops_done=None):
     out = {"stopsDone": now, "plannedStops": planned,
            "stopsRemaining": max(0, planned - now),
            "computedAt": plan.get("computedAt"), "source": plan.get("source"),
+           # 2027-01-02 C-03 审计：窗口/下一停圈数是赛前静态计划值，不是按偏差重算的结果，
+           # 只作对照；提前/延后进站后不得把它当“当前必须遵守的进站圈”。
+           "windowBasis": "static_plan",
            "nextStopLap": None, "window": None, "nextCompound": None,
            "status": "on_plan", "note": None}
     if now < planned and now < len(pits):

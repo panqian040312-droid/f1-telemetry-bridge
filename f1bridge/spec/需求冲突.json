@@ -1,0 +1,94 @@
+{
+ "说明": "需求冲突/重叠登记。status 只允许 resolved / accepted / pending_user_decision；不允许静默删除或覆盖原需求。",
+ "conflicts": [
+  {
+   "id": "C-01",
+   "title": "正赛前 3 圈「一条都不说」与「安全车/天气优先级高于静音」打架",
+   "reqs": [
+    "R2",
+    "R14"
+   ],
+   "scope": "bridge.fire / mode.allows",
+   "evidence": [
+    "bridge.py fire(): 先判 0<currentLapNum<=3 直接 return（R2），在 mode.allows(prio, sid) 之前",
+    "mode.py allows(): P2 关键档（安全车/红旗/天气）本应在静音模式也放行（R14）",
+    "speaker 注释写着「P2 关键永远说」，但前 3 圈的硬拦截让它在前 3 圈不成立",
+    "两句话日期：R14 2026-10-19，R2 2026-10-21；R2 的原话是抱怨冷胎/冷刹车提醒"
+   ],
+   "status": "pending_user_decision",
+   "question": "正赛前 3 圈要不要放行 P2 关键告警（安全车/红旗/降雨）？还是维持「一条都不说」（连关键告警也静音）？",
+   "conclusion": "代码现状=前 3 圈连 P2 也静音（符合 R2 字面，违背 R14 的优先级承诺）。本轮不改行为，等用户裁决后只改 fire() 一处判断。",
+   "decision": null
+  },
+  {
+   "id": "C-02",
+   "title": "安全车/红旗时：赛前 racePlan、race_ops 与 coach 各自都有“进不进站”的意见",
+   "reqs": [
+    "R25",
+    "R27"
+   ],
+   "scope": "bridge.voice_loop / race_ops / coach",
+   "evidence": [
+    "race_plan.json 只在 bridge 读取交给 race_ops（安全车/进站偏差）；coach.pit_call/tyre_critical 不读 racePlan",
+    "红旗时 coach.red_flag 另写一套会话内计划 _PLAN（按剩余圈数直接选红/黄/白），与 racePlan 无关联",
+    "红旗后若再有安全车，race_ops 仍会拿旧 racePlan 的窗口判 Box，而 coach._PLAN 说一套到底"
+   ],
+   "status": "resolved",
+   "conclusion": "新增 race_ops.authority()：红旗中只认 coach.red_flag；安全车中只认安全车判据（有赛前计划且无会话内计划时用 race_ops.safety_car_decision，否则 coach.safety_car），pit_call/tyre_critical 闭嘴；红旗后有会话内计划时会话内计划压过赛前 racePlan（racePlanLive 标 supersededBy）。bridge 已按此仲裁。",
+   "decision": "代码：race_ops.authority / bridge.voice_loop；测试：tests/test_conflict_scenarios.py"
+  },
+  {
+   "id": "C-03",
+   "title": "意外提前/延后进站后，旧进站圈数是否还被当成当前建议",
+   "reqs": [
+    "R25",
+    "R27"
+   ],
+   "scope": "race_ops.replan_remaining / race_ops.pit_deviation / coach.pit_call",
+   "evidence": [
+    "复核实况：coach.pit_call 与 tyre_critical 不读 racePlan，只用实时胎况/差距，旧计划圈不会从 coach 播出来",
+    "racePlanLive.replan_remaining 的 nextStopLap/window 来自赛前静态 pitLaps，不随偏差重算",
+    "进站次数增加时桥只在出站后播一次偏差（按计划/早/晚/多停），不把旧圈强推给车手"
+   ],
+   "status": "resolved",
+   "conclusion": "明确 racePlanLive 的窗格只是赛前静态对照（windowBasis=static_plan）；实际下一停按 stopsDone 往后取，提前/延后只播偏差与“已过计划圈”提示；额外多停只播一次“计划外进站，多花约 X 秒”，不把旧进站圈当必须执行。",
+   "decision": "代码：race_ops.replan_remaining windowBasis、bridge；测试：tests/test_conflict_scenarios.py"
+  },
+  {
+   "id": "C-04",
+   "title": "AI 情报与本地规则播报可能给出互斥的 Box / Stay out",
+   "reqs": [
+    "R22",
+    "R24",
+    "R27"
+   ],
+   "scope": "context.build / AI 网关 / 本地播报",
+   "evidence": [
+    "AI 拿到暴力情报（含 verdict、racePlan、racePlanLive）后自由作答，原提示词没有“行动决定权归属”的约束",
+    "同源快照只保证 state/strategy 同一 snapshotId，不约束 AI 的话术"
+   ],
+   "status": "resolved",
+   "conclusion": "口径定为「本地规则与赛前计划是唯一最终结论，AI 只解释与回答、不得给出相反行动指令」。context.build 已加【行动口径】一段；播报侧互斥由 race_ops.authority 仲裁。AI 输出仍是自然语言，无法形式化验重（列入残余风险）。",
+   "decision": "代码：context.build【行动口径】、race_ops.authority"
+  },
+  {
+   "id": "C-05",
+   "title": "轮胎寿命/退化/配方差/进站损失的来源与优先级不统一",
+   "reqs": [
+    "R20",
+    "R24",
+    "R25",
+    "R27"
+   ],
+   "scope": "tyre_model / racestrategy / race_plan / analysis / coach",
+   "evidence": [
+    "coach.COMPOUND_GAIN_S（C3/C2 0.55、C2/C1 0.20）、FRESH_GAIN_PER_LAP 0.25、PIT_LOSS_S 为卡塔尔/维加斯经验常数",
+    "race_plan 的退化/寿命来自 Q3 evidence；tyre_model 的 fits/ 目前只有赛道 16、31",
+    "racestrategy.plan_race 是离线工具，实时播报无 import"
+   ],
+   "status": "accepted",
+   "conclusion": "优先级写明：当前会话事件（红旗/SC）> 赛前 racePlan（本周末 evidence 实测）> tyre_model（有该赛道拟合时）/ analysis 实测（进站损失 totalNetSec、当前胎磨损）> coach/analysis 里的经验默认值。accepted = 优先级与兜底规则明确，经验常数作为“无数据兜底”保留且不伪装成实测；racestrategy 维持离线，不接播报。按需求追溯治理边界，本轮不改算法；第二轮用每周末 evidence 替代默认常数。",
+   "decision": "报告记录；无代码改动（除 authority/窗口标注外）"
+  }
+ ]
+}

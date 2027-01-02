@@ -1,0 +1,19 @@
+#!/bin/sh
+# commit-msg 钩子：把提交说明交给 reqgate.py 校验。
+#
+# 规则（2027-01-02 P0 需求追溯治理）：
+#   · 暂存区里有 f1bridge 的 .py 或 spec 的治理文件时，提交说明必须写一行
+#       Req: R13          （关联/新增/修改了哪条需求）
+#     或
+#       NoReq: 纯重构      （明确说明为什么没有需求变化）
+#   · Req 里的编号必须在 spec/需求台账.json 里真实存在
+#   · 同时会再跑一遍台账校验（台账/冲突/追溯树/例外清单要一致）
+#
+# 装法：跑一次 `python setup-hooks.py`（.git/ 不进版本库，换电脑要重装）。
+
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -n "$ROOT" ] && [ -f "$ROOT/f1bridge/reqgate.py" ]; then
+    python "$ROOT/f1bridge/reqgate.py" --check-commit "$1"
+    exit $?
+fi
+exit 0

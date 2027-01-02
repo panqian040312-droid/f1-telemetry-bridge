@@ -10,13 +10,17 @@
     {
      "file": "mode.py",
      "func": "threshold",
-     "anchor": "P_SILENT 优先于 on/off（L43 注释）"
+     "anchor": "P_SILENT 优先于 on/off；非正赛阈值=静音"
     }
    ],
    "basis": [
     "业务规则：官方 sessionType 1-4 练习 / 5-9 排位 / 10-14 冲刺排位 / 15-17 正赛"
    ],
-   "verify": "跑一圈排位赛：/state 里有 muted 记录，spoken 里无实际播报"
+   "verify": "跑一圈排位赛：/state 里有 muted 记录，spoken 里无实际播报",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-21 对话（工作日志/trace 建档留档）",
+   "notes": "静音只挡 P0/P1；P2 关键档是否该被 R2「前3圈一条都不说」挡住，见冲突 C-01 待用户裁决。"
   },
   {
    "id": "R2",
@@ -27,13 +31,17 @@
     {
      "file": "bridge.py",
      "func": "fire",
-     "anchor": "0 < currentLapNum <= 3 直接返回（L298 注释 / L308 留痕）"
+     "anchor": "正赛 0<currentLapNum<=3 直接 return，只用 _keep 留痕 why=发车前 3 圈"
     }
    ],
    "basis": [
     "业务规则：发车圈冷胎冷刹车必然，提醒无信息量"
    ],
-   "verify": "发车后三圈：spoken 里出现 muted:true 且 why=发车前 3 圈"
+   "verify": "发车后三圈：spoken 里出现 muted:true 且 why=发车前 3 圈",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-21 对话（工作日志/trace 建档留档）",
+   "notes": "该拦截位于优先级判断之前，会把 P2 安全车/天气也一起静音；与 R14 冲突见 C-01。"
   },
   {
    "id": "R3",
@@ -44,13 +52,21 @@
     {
      "file": "bridge.py",
      "func": "fire",
-     "anchor": "静音只写 /state，不 return 计算（L305）"
+     "anchor": "静音分支只 _keep 留痕，不打断 LOG.strategy 等计算"
+    },
+    {
+     "file": "analysis.py",
+     "func": "LapLog.strategy",
+     "anchor": "策略计算独立于播报开关"
     }
    ],
    "basis": [
     "业务规则：静音只是不开口，策略与圈速照常落库"
    ],
-   "verify": "静音状态下 /strategy 仍有完整数值；赛后能查到被挡播报"
+   "verify": "静音时 /strategy 仍返回完整数值；spoken 里能看到被挡记录",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-21 对话（工作日志/trace 建档留档）"
   },
   {
    "id": "R4",
@@ -61,13 +77,16 @@
     {
      "file": "bridge.py",
      "func": "voice_loop",
-     "anchor": "安全车相关分支不再重复播报（L417 注释）"
+     "anchor": "安全车等由游戏工程师先说，本地只补进不进站判断/不重复提示"
     }
    ],
    "basis": [
     "业务规则：F1 25 自带工程师会说 SC/红旗/罚时/进站提示/天气"
    ],
-   "verify": "安全车出动：只出现我们自己补的那句，不出现和游戏重复的提示"
+   "verify": "安全车出动：只出现我们自己补的那句，不出现和游戏重复的提示",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-21 对话（工作日志/trace 建档留档）"
   },
   {
    "id": "R5",
@@ -76,15 +95,24 @@
    "date": "2026-10-20",
    "impl": [
     {
-     "file": "coach.py",
-     "func": "tyre_pick",
-     "anchor": "红胎/黄胎分支（L406 起）"
+     "file": "tyre_labels.py",
+     "func": "tyre_label",
+     "anchor": "配方 id/名称→颜色说法（红/黄/白/绿/蓝）"
+    },
+    {
+     "file": "tyre_labels.py",
+     "func": "visual_color",
+     "anchor": "配色只用颜色，不用 C1–C5 编号"
     }
    ],
    "basis": [
     "业务规则：红=软、黄=中性、白=硬、绿=半雨、蓝=全雨"
    ],
-   "verify": "全项目播报文案里 grep 不到 C1..C5"
+   "verify": "全项目播报文案里 grep 不到 C1..C5",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-20 对话（工作日志/trace 建档留档）",
+   "notes": "原 impl 写的 coach.tyre_pick 已重构掉，改挂 tyre_labels（2027-01-02 核对）。"
   },
   {
    "id": "R6",
@@ -94,14 +122,17 @@
    "impl": [
     {
      "file": "brakemap.py",
-     "func": "render",
-     "anchor": "C_DRY / C_WET 常量（L12 注释）"
+     "func": "build",
+     "anchor": "C_DRY 橙 / C_WET 蓝 常量与 SVG 地图构建"
     }
    ],
    "basis": [
     "业务规则：颜色语义固定，避免看错"
    ],
-   "verify": "打开 map/复盘/brake-map.html：雨圈是蓝、干圈是橙"
+   "verify": "打开 map/复盘/brake-map.html：雨圈是蓝、干圈是橙",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-20 对话（工作日志/trace 建档留档）"
   },
   {
    "id": "R7",
@@ -112,18 +143,21 @@
     {
      "file": "analysis.py",
      "func": "LapLog.update",
-     "anchor": "倒带处理（L80 注释）"
+     "anchor": "倒带回退帧不回写圈记录/缓存重置"
     },
     {
      "file": "bridge.py",
      "func": "voice_loop",
-     "anchor": "FLBK_PENDING 作废罚时状态"
+     "anchor": "FLBK_PENDING 作废罚时状态与待播建议"
     }
    ],
    "basis": [
     "官方规格：倒带不会重发历史帧，靠时间戳回退判断"
    ],
-   "verify": "倒带后不出现误报或重复罚时播报"
+   "verify": "倒带后不出现误报或重复罚时播报",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-21 对话（工作日志/trace 建档留档）"
   },
   {
    "id": "R8",
@@ -133,14 +167,17 @@
    "impl": [
     {
      "file": "radio.py",
-     "func": "put",
-     "anchor": "普通消息间隔 ≥6 秒（L255）"
+     "func": "Radio.put",
+     "anchor": "普通消息间隔 ≥6 秒；紧急项不受限"
     }
    ],
    "basis": [
     "业务规则：紧急项（安全车/雨/进站）不受此限"
    ],
-   "verify": "一场比赛里相邻两条普通播报的时间差 ≥6s"
+   "verify": "一场比赛里相邻两条普通播报的时间差 ≥6s",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-20 对话（工作日志/trace 建档留档）"
   },
   {
    "id": "R9",
@@ -151,13 +188,16 @@
     {
      "file": "bridge.py",
      "func": "main",
-     "anchor": "--raw 开关（L1257）"
+     "anchor": "--raw 全量原始 UDP 包写盘开关"
     }
    ],
    "basis": [
     "官方规格：包 10（车损）/包 3（事件）字段多，事后要能重解"
    ],
-   "verify": "raw/ 下有 raw_*.bin；python rawread.py <文件> --list 能列出各包条数"
+   "verify": "raw/ 下有 raw_*.bin；python rawread.py <文件> --list 能列出各包条数",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-21 对话（工作日志/trace 建档留档）"
   },
   {
    "id": "R10",
@@ -168,17 +208,17 @@
     {
      "file": "racenet.py",
      "func": "ea_line",
-     "anchor": "spline 接口的门连线就是标准线；track_edges 给左右边界"
-    },
-    {
-     "file": "racenet.py",
-     "func": "main",
-     "anchor": "--track/--me/--render（L~640）"
+     "anchor": "Racenet spline 门连线=标准线"
     },
     {
      "file": "racenet.py",
      "func": "lateral_profile",
-     "anchor": "算每个采样点离标准线的横向偏移"
+     "anchor": "逐采样点横向偏移"
+    },
+    {
+     "file": "racenet.py",
+     "func": "main",
+     "anchor": "--track/--me/--render 页面输出"
     }
    ],
    "basis": [
@@ -186,7 +226,10 @@
     "实测判定：车手走线离门连线平均 1.07 m、离几何中线 2.80 m → 门铺在行车线上",
     "performanceAnalysis/ghost：单圈 251~339 点，含 x/y/z、速度、油门、刹车、档位"
    ],
-   "verify": "python racenet.py --track brazil --render → map/复盘/racenet-16-brazil.html 存在且地图上有虚线+实线两层"
+   "verify": "python racenet.py --track brazil --render → map/复盘/racenet-16-brazil.html 存在且地图上有虚线+实线两层",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-22 对话（工作日志/trace 建档留档）"
   },
   {
    "id": "R11",
@@ -194,15 +237,31 @@
    "quote": "首先你要写一份 MD 文档，说明目前存在的问题，把这个台账实时更新，给我推到第一优先级去，必须把我的需求都记录下来，还要看一看我的需求有没有自身矛盾的部分，有没有重复的部分。",
    "date": "2027-01-02",
    "priority": "P0",
-   "status": "待实现与验证",
+   "status": "部分实现",
    "source": "用户当前对话（2027-01-02）",
-   "impl": [],
+   "impl": [
+    {
+     "file": "reqgate.py",
+     "func": "run_checks",
+     "anchor": "台账字段/实现引用/冲突登记/例外清单/追溯树一致性校验"
+    },
+    {
+     "file": "reqgate.py",
+     "func": "check_commit_message",
+     "anchor": "提交说明必须带 Req: Rxx 或 NoReq: 原因"
+    },
+    {
+     "file": "trace.py",
+     "func": "cmd_build",
+     "anchor": "从需求台账重新生成 spec/树.md"
+    }
+   ],
    "basis": [
     "项目当前需求台账仅有 R1–R10；完整历史需求需从可核实来源逐条补录。",
     "任务书：P0-需求追溯与冲突治理.md"
    ],
    "verify": "完成历史需求覆盖清单、重复/矛盾审计、同提交更新门禁；运行 trace/codemap 检查并保留结果。",
-   "notes": "此条为正式新增需求，台账登记不代表治理已完成。"
+   "notes": "首版已落地（2027-01-02）：补录 R13–R30、审计 C-01~C-05、reqgate 门禁 + pre-commit/commit-msg 钩子；持续维护由每次提交门禁强制。"
   },
   {
    "id": "R12",
@@ -219,6 +278,447 @@
    ],
    "verify": "三场景概率归一及可复算成本；对手进站导致交通变化时重算；安全车+undercut 仅一个有效行动；数据不足有可解释降级；回放及实机验证。",
    "notes": "预测情景概率与决策期望成本是不同量；概率需有证据和置信度，不能凭空编造。"
+  },
+  {
+   "id": "R13",
+   "title": "AI 只用 deepseek-v4.1-flash（禁别名与 fallback）",
+   "quote": "只使用 deepseek-v4.1-flash，其他模型一律不要。",
+   "date": "2026-10-14",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-14 对话（工作日志留档：用户明确说了两遍）",
+   "impl": [
+    {
+     "file": "ai_direct.py",
+     "func": "ask_model",
+     "anchor": "直连调用固定 MODEL = deepseek-v4.1-flash"
+    },
+    {
+     "file": "listen.py",
+     "func": "ask_gateway",
+     "anchor": "网关提问同用固定模型"
+    }
+   ],
+   "basis": [
+    "模型硬规则：禁别名、禁 --fallback-model"
+   ],
+   "verify": "grep 全项目模型名只有 deepseek-v4.1-flash；AI 请求日志/接线一致"
+  },
+  {
+   "id": "R14",
+   "title": "安全车与天气预报优先级高于静音",
+   "quote": "安全车和天气预报比静音优先级高",
+   "date": "2026-10-19",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-19 对话（工作日志留档）",
+   "impl": [
+    {
+     "file": "mode.py",
+     "func": "allows",
+     "anchor": "三档优先级矩阵：P2 关键在静音/排位 auto 也放行"
+    }
+   ],
+   "basis": [
+    "播报分级：P2 安全车/红旗/天气，P1 进站/胎/油，P0 闲聊"
+   ],
+   "verify": "mode.allows 矩阵测试；静音+正赛只有 P2 出声",
+   "notes": "与 R2（前 3 圈一条不说）的边界冲突：bridge.fire 先判圈数再判优先级，前 3 圈连 P2 也挡。见 C-01 待用户裁决。"
+  },
+  {
+   "id": "R15",
+   "title": "圈速与个人最快不逐圈播，只在异常/掉速时给归因",
+   "quote": "圈数我看得到，有异常再播。另：个人最快也别播（但记录），慢的时候要综合分析油/胎/交通/操作/天气给建议。",
+   "date": "2026-10-19",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-19 对话（工作日志留档）",
+   "impl": [
+    {
+     "file": "coach.py",
+     "func": "lap_note",
+     "anchor": "只对取消/慢圈/个人最快返回，其余 None"
+    },
+    {
+     "file": "coach.py",
+     "func": "lap_diag",
+     "anchor": "慢圈归因（油/胎/交通/操作/天气）"
+    }
+   ],
+   "basis": [
+    "游戏自己会显示圈速，本地只给增量信息"
+   ],
+   "verify": "普通圈不播；取消/慢 >1.2s 触发；个人最快只记录"
+  },
+  {
+   "id": "R16",
+   "title": "不播罚时本身，只把罚时算进策略并说策略后果",
+   "quote": "游戏自己会念罚时",
+   "date": "2026-10-19",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-19 对话（工作日志留档：用户指出游戏自带工程师会念罚时，重复念会叠音）",
+   "impl": [
+    {
+     "file": "coach.py",
+     "func": "penalty_plan",
+     "anchor": "只输出策略后果（结合净领先/进站次数）"
+    }
+   ],
+   "basis": [
+    "用户 2026-10-19 决定：不重复游戏已有播报"
+   ],
+   "verify": "罚时事件到来时 spoken 中不出现“被罚 X 秒”文案，出现策略影响句"
+  },
+  {
+   "id": "R17",
+   "title": "播报时压低游戏音量；恢复失败必须留痕",
+   "quote": "恢复不回去要知道哪里出了问题",
+   "date": "2026-12-26",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-12-26 对话（工作日志留档；压低音量本身同批需求，逐字原话未存档）",
+   "impl": [
+    {
+     "file": "duck.py",
+     "func": "game_ducked",
+     "anchor": "播报期间压游戏音频（with 上下文管理器）"
+    },
+    {
+     "file": "duck.py",
+     "func": "recover",
+     "anchor": "异常退出后恢复音量；失败写 logs/duck.log + warnings.log"
+    }
+   ],
+   "basis": [
+    "Core Audio ISimpleAudioVolume，只读名名单命中，不注入不读内存"
+   ],
+   "verify": "tests/test_duck.py；正常压/恢复，硬杀后 recover 留痕"
+  },
+  {
+   "id": "R18",
+   "title": "配了按键就只认按键；启动时方向盘没上线要等它，不退回唤醒词",
+   "quote": "我不按键的时候，它不应该什么都听不到吗？关键是我有时候会先启动这个，然后方向盘才打开。",
+   "date": "2026-12-27",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-12-27 对话",
+   "impl": [
+    {
+     "file": "listen.py",
+     "func": "wait_for_wheel",
+     "anchor": "轮询 wheel.devices() 直到方向盘上线，保留按键模式"
+    },
+    {
+     "file": "wheel.py",
+     "func": "Watcher.arm",
+     "anchor": "设备掉线时不死等，回到等待状态"
+    }
+   ],
+   "basis": [
+    "手不离盘，不依赖键盘热键；ptt.txt 配了键就不开常听麦"
+   ],
+   "verify": "启动时无手柄 → 等待；插上后按 23 键进入 [收音]；不按键时输入流不打开"
+  },
+  {
+   "id": "R19",
+   "title": "语音识别支持英文问题与英文唤醒词",
+   "quote": "英文识别不到",
+   "date": "2026-12-27",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-12-27 用户反馈（工作日志转述原话“英文识别不到”）",
+   "impl": [
+    {
+     "file": "listen.py",
+     "func": "find_wake",
+     "anchor": "英文唤醒词 engineer/radio（可带 hey/ok 前缀）"
+    },
+    {
+     "file": "listen.py",
+     "func": "looks_like_ambient",
+     "anchor": "先判唤醒再滤环境音，已唤醒/PTT 英文放行"
+    }
+   ],
+   "basis": [
+    "ASR 引擎本身支持中英混合；问题在本地过滤与中文唤醒词"
+   ],
+   "verify": "tests/test_voice_english.py；说 Engineer, what's my gap? 能识别并进 AI"
+  },
+  {
+   "id": "R20",
+   "title": "默认按 50% 正赛 + 强制一停推算（未特别说明时）",
+   "quote": "我开的都是50%的正赛，然后强制一停的好吗？……以后给我记好，这个游戏我一般都是开50%的正赛的，如果我没有特别说明的话，就全部按50%来算。",
+   "date": "2026-12-27",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-12-27 对话（17:57 / 18:01）",
+   "impl": [
+    {
+     "file": "race_plan.py",
+     "func": "build_plan",
+     "anchor": "圈数/强制停站按本场 evidence（totalLaps、mandatoryStop），不写死"
+    }
+   ],
+   "basis": [
+    "写进项目 MEMORY 默认前提；冲刺赛 50% 实测 10 圈（已知时按实际）"
+   ],
+   "verify": "evidence 传 totalLaps=29/mandatoryStop=true 时方案至少 1 停；未确认圈数按范围提示"
+  },
+  {
+   "id": "R21",
+   "title": "燃油与策略提醒必须算对：剩余圈按当前圈进度、完赛不再重复报",
+   "quote": "你自己看看这个本地进程都在搞些什么傻帽的策略和提醒，你这燃油量算对过吗？",
+   "date": "2026-12-28",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-12-28 对话（23:51）",
+   "impl": [
+    {
+     "file": "analysis.py",
+     "func": "LapLog._laps_left",
+     "anchor": "(total-cur)+(1-lapDistance/trackLength)，resultStatus=完赛→0"
+    },
+    {
+     "file": "analysis.py",
+     "func": "LapLog.strategy",
+     "anchor": "燃油余量按 laps_left 计算，不再把当前圈整圈算入"
+    },
+    {
+     "file": "bridge.py",
+     "func": "voice_loop",
+     "anchor": "resultStatus=完赛跳过播报，lastLiveAt 只认驾驶遥测"
+    }
+   ],
+   "basis": [
+    "卡塔尔正赛实测：旧算法 total-cur+1 整场误报差 0.3–1.0 kg，完赛仍剩 0.97 kg"
+   ],
+   "verify": "tests/test_snapshot_advice.py / test_regressions；圈中余量为正、冲线后不再出燃油句"
+  },
+  {
+   "id": "R22",
+   "title": "AI 工程师必须真的拿到遥测数据（本地不拦截，网关晚起要等，多行回答读全）",
+   "quote": "第一个 AI 工程师说他没有拿到任何数据",
+   "date": "2026-12-28",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-12-28 对话（23:51）",
+   "impl": [
+    {
+     "file": "voice.py",
+     "func": "build_answer",
+     "anchor": "去掉“没跑完一整圈/读不到遥测”本地假答案拦截，交 AI"
+    },
+    {
+     "file": "listen.py",
+     "func": "ask_gateway",
+     "anchor": "启动等网关就绪；多行 [回答] 整段读取"
+    },
+    {
+     "file": "context.py",
+     "func": "build",
+     "anchor": "情报优先走 /briefing_snapshot 同源快照"
+    }
+   ],
+   "basis": [
+    "2026-12-28 23:05 两次提问被本地规则截胡，网关 0 请求"
+   ],
+   "verify": "语音启动时网关未就绪不直接判死；多行回答完整念出；AI 请求日志有记录"
+  },
+  {
+   "id": "R23",
+   "title": "罚时建议必须结合当前位次与后车差距，按净领先决定追不追",
+   "quote": "他提前提建议之前能不能结合我的这个位次和和后面车的差距再提建议呢？我和后面的差了二十几秒，我说白了，再罚个10秒我都能拿第一。",
+   "date": "2026-12-29",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-12-29 对话（21:06）",
+   "impl": [
+    {
+     "file": "coach.py",
+     "func": "penalty_plan",
+     "anchor": "净领先=gapBehindMs/1000−罚时；≥5s 不用追，≤0 才按剩圈算每圈追"
+    }
+   ],
+   "basis": [
+    "卡塔尔正赛 P1 领先 24s 吃 3s 罚时仍被要求追的错误文案"
+   ],
+   "verify": "tests/test_snapshot_advice.py：领先 24s 罚 10s→不用追；领先 2s 罚 3s→每圈追 0.10s"
+  },
+  {
+   "id": "R24",
+   "title": "同源快照与行动建议时效：开口前重新校验，回退后作废",
+   "quote": "我的评价是先修一下这个架构先，现在就动手。",
+   "date": "2026-12-29",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-12-29 对话（同意并指示先做审查文档 2026-12-29-realtime-state-strategy-refactor-plan.md 的架构第一批）",
+   "impl": [
+    {
+     "file": "bridge.py",
+     "func": "_advice_guard",
+     "anchor": "建议校验：rewindEpoch/场次/遥测新鲜度/前提谓词/TTL"
+    },
+    {
+     "file": "bridge.py",
+     "func": "briefing_snapshot",
+     "anchor": "同锁产出 state+strategy 同一 snapshotId"
+    },
+    {
+     "file": "radio.py",
+     "func": "Radio.put",
+     "anchor": "advice 出队/等待/开口前三次校验，失效丢弃"
+    }
+   ],
+   "basis": [
+    "审查文档 §A/§五：跨时刻快照拼接、队列不校验、回退不清队列"
+   ],
+   "verify": "tests/test_snapshot_advice.py 8 条；回退清空未播建议；过期建议日志 radioAdviceDropped"
+  },
+  {
+   "id": "R25",
+   "title": "每周末用练习赛数据生成正赛策略：Q3 后由用户触发、我写入文件，正赛发车前生效",
+   "quote": "这每一个周末我都会跑练习赛，你得根据练习赛生成新的策略，并且在比赛前就给它写进去。……跑完 Q3以后……我会在这个窗口里跟你说要更新这个策略……有多少数据，就根据发车前的多少数据来做正赛的策略。",
+   "date": "2027-01-02",
+   "priority": "未分级",
+   "status": "部分实现",
+   "source": "2027-01-02 对话（02:38–02:41 / 15:03）",
+   "impl": [
+    {
+     "file": "race_plan.py",
+     "func": "build_plan",
+     "anchor": "由 evidence 枚举停站方案，缺失项进 missing，不写死旧周末常数"
+    },
+    {
+     "file": "bridge.py",
+     "func": "_sync_race_plan",
+     "anchor": "正赛开始只读 run/race_plan.json，按 mtime/赛道/总圈数校验"
+    }
+   ],
+   "basis": [
+    "练习/排位只积累数据；Q3 后用户说“更新策略”由助手写文件；发车前读取，不现场重算"
+   ],
+   "verify": "tests/test_race_plan_ops.py；/strategy 带 racePlan/racePlanLive；无文件时明确报 racePlanError",
+   "notes": "已落地：race_plan 文件格式/生成/桥读取/偏差播报。未做：evidence.json 自动聚合命令、用户忘说时的 auto_fallback 自动兜底（下一批）。"
+  },
+  {
+   "id": "R26",
+   "title": "发车位作为策略输入；按发车前的可用数据计算，不写死档位",
+   "quote": "你得根据我发车的位次来确定这个比赛的策略。……你不能写死……有多少数据，就根据发车前的多少数据来做正赛的策略。",
+   "date": "2027-01-02",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2027-01-02 对话（02:38–02:39）",
+   "impl": [
+    {
+     "file": "race_plan.py",
+     "func": "build_plan",
+     "anchor": "记录 gridPosition/gridPositionSource；交通影响未量化时写 missing 不编惩罚"
+    },
+    {
+     "file": "analysis.py",
+     "func": "LapLog.strategy",
+     "anchor": "从 lapData 暴露 gridPosition"
+    }
+   ],
+   "basis": [
+    "不按档位预生成静态表；发车位是输入之一"
+   ],
+   "verify": "tests/test_race_plan_ops.py：plan 带 gridPosition；无量化交通时 missing 有说明"
+  },
+  {
+   "id": "R27",
+   "title": "安全车/计划外进站按赛前计划处理并播报偏差（单一有效行动）",
+   "quote": "碰到预期之外的进站，安全车那些现在是怎么办的……那就现在改吧。",
+   "date": "2027-01-02",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2027-01-02 对话（15:07–15:11）",
+   "impl": [
+    {
+     "file": "race_ops.py",
+     "func": "safety_car_decision",
+     "anchor": "按计划窗口/新胎寿命/名次/胎况决定 box|stay_out"
+    },
+    {
+     "file": "race_ops.py",
+     "func": "pit_deviation",
+     "anchor": "numPitStops 增加时判按计划/提前/延后/计划外多停"
+    },
+    {
+     "file": "race_ops.py",
+     "func": "replan_remaining",
+     "anchor": "停站进度/下一停（窗口标 static_plan）/胎况缺口"
+    },
+    {
+     "file": "race_ops.py",
+     "func": "authority",
+     "anchor": "红旗>安全车>会话内计划>正常判据：同一时刻唯一出处"
+    }
+   ],
+   "basis": [
+    "审查与讨论：有赛前计划做基准后，SC/额外进站给偏差而非各写一套经验"
+   ],
+   "verify": "tests/test_race_plan_ops.py + tests/test_conflict_scenarios.py；SC 期间只保留一个 Box/Stay out 出口"
+  },
+  {
+   "id": "R28",
+   "title": "启用 2026 Season Pack（24 车）UDP 解析",
+   "quote": "之前不是让你把 2026 解析包弄下来补上吗",
+   "date": "2026-12-26",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-12-26 对话（工作日志留档，原话为此句）",
+   "impl": [
+    {
+     "file": "packets.py",
+     "func": "parse_packet",
+     "anchor": "按包头 packetFormat 2025/2026 分流，2026=24 车/偏移另取"
+    },
+    {
+     "file": "packets.py",
+     "func": "parse_header",
+     "anchor": "SUPPORTED_FORMATS=(2025,2026)"
+    }
+   ],
+   "basis": [
+    "官方规格 2026 Season Pack；无 2026 真 raw 前只验结构与包长"
+   ],
+   "verify": "selftest/tests 包长校验通过；收到 2026 包不再被拒收告警"
+  },
+  {
+   "id": "R29",
+   "title": "改完代码主动 commit 并推送到 origin/main（新开分支才先问）",
+   "quote": "改完之后记得推上去。这个推一般都同步的，不用我说，除非是新开分支。",
+   "date": "2026-12-29",
+   "priority": "未分级",
+   "status": "流程约定",
+   "source": "2026-12-29 对话（00:24）；写进 05-改代码与交付.md",
+   "impl": [],
+   "basis": [
+    "团队约定：无需每次询问是否推送"
+   ],
+   "verify": "每次代码提交后 git log origin/main 与本地一致（无法用代码断言）"
+  },
+  {
+   "id": "R30",
+   "title": "比赛数据长期入库（以后重跑同一条赛道能看进步）",
+   "quote": "存储下来，以后重跑同一条赛道看我有没有进步",
+   "date": "2026-10-18",
+   "priority": "未分级",
+   "status": "已实现",
+   "source": "2026-10-18 对话（工作日志留档）",
+   "impl": [
+    {
+     "file": "garage.py",
+     "func": "Garage",
+     "anchor": "SQLite 按赛道/场次存圈、事件、轮胎拟合，WAL+原子写"
+    }
+   ],
+   "basis": [
+    "Trace 逐帧文件太大不适合作长期对比；每圈落库"
+   ],
+   "verify": "garage.db 有 sessions/laps/events 表；赛后 /laps 与库对账一致"
   }
  ]
 }

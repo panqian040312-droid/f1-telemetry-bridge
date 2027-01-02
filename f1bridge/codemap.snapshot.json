@@ -263,7 +263,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2911
+  "lines": 2919
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -358,6 +358,7 @@
    "_rain_turning",
    "_track_plan",
    "_uid",
+   "active_plan",
    "battle_plan",
    "call",
    "chase_warning",
@@ -393,7 +394,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 1275
+  "lines": 1283
  },
  "codemap.py": {
   "funcs": [
@@ -453,7 +454,7 @@
    "/strategy"
   ],
   "files": [],
-  "lines": 523
+  "lines": 530
  },
  "corners.py": {
   "funcs": [
@@ -1036,14 +1037,18 @@
    "_pit_laps",
    "_stints",
    "_tyre_fresh_life",
+   "annotate_plan_state",
+   "authority",
+   "filter_suppressed",
    "pit_deviation",
    "planned_stops",
    "replan_remaining",
-   "safety_car_decision"
+   "safety_car_decision",
+   "safety_car_output"
   ],
   "routes": [],
   "files": [],
-  "lines": 226
+  "lines": 319
  },
  "race_plan.py": {
   "funcs": [
@@ -1309,6 +1314,36 @@
   "files": [],
   "lines": 277
  },
+ "reqgate.py": {
+  "funcs": [
+   "_canonical_func",
+   "_check_conflicts",
+   "_check_exceptions",
+   "_check_one_req",
+   "_check_requirements",
+   "_check_tree",
+   "_load_json",
+   "_paths",
+   "check_commit_message",
+   "file_symbols",
+   "main",
+   "parse_message_decl",
+   "resolve_impl",
+   "reverse_lookup",
+   "run_checks"
+  ],
+  "routes": [],
+  "files": [
+   "f1bridge/spec/需求关联例外.json",
+   "f1bridge/spec/需求冲突.json",
+   "f1bridge/spec/需求台账.json",
+   "树.md",
+   "需求关联例外.json",
+   "需求冲突.json",
+   "需求台账.json"
+  ],
+  "lines": 436
+ },
  "rivals.py": {
   "funcs": [
    "_life_of",
@@ -1386,7 +1421,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 76
+  "lines": 90
  },
  "speech.py": {
   "funcs": [
@@ -1534,7 +1569,7 @@
    "树.md",
    "需求台账.json"
   ],
-  "lines": 416
+  "lines": 423
  },
  "trackmap.py": {
   "funcs": [

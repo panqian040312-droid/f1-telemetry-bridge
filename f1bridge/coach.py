@@ -463,6 +463,14 @@ def _plan(st):
     return p
 
 
+def active_plan(st):
+    """公开只读接口：当前会话内计划（红旗后生成）是否仍有效；无效返回 None。
+
+    2027-01-02 加：供 bridge/race_ops 判断“会话内计划是否压过赛前 racePlan”。
+    """
+    return _plan(st)
+
+
 def plan_blocks_pit(st, strat):
     """计划说"这套胎跑到终点"，那就别再喊进站。
 

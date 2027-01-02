@@ -44,11 +44,21 @@ if [ -n "$hits" ]; then
     bad=1
 fi
 
+# ---- 3. 需求台账 / 冲突登记 / 追溯树 / 例外清单（2027-01-02 P0 门禁）
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -n "$ROOT" ] && [ -f "$ROOT/f1bridge/reqgate.py" ]; then
+    if ! python "$ROOT/f1bridge/reqgate.py" --check; then
+        printf '%s✗ 需求台账检查没过（见上方 [X]，改完再提交）：%s\n' "$RED" "$OFF"
+        bad=1
+    fi
+fi
+
 if [ "$bad" -eq 1 ]; then
     echo ""
     printf '%s提交已拦下，什么都没推出去。%s\n' "$YEL" "$OFF"
     echo "  · 确实是密钥：从文件里删掉，改用环境变量或 asr.json（已在 .gitignore 里）"
     echo "  · 确认是误报：git commit --no-verify"
+    echo "  · 需求台账/冲突/追溯树不一致：按 [X] 修完（改了台账要跑 python trace.py --build）"
     exit 1
 fi
 
