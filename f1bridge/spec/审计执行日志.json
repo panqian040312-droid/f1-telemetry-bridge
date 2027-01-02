@@ -59,6 +59,62 @@
     "R12 P1 待设计",
     "SC/红旗场景仅合成状态测试，待有真 raw 回放补验"
    ]
+  },
+  {
+   "ts": "2027-01-02 22:16:18",
+   "audit": "P0 续：C-01 裁决落地 + R25 evidence 自动汇总/auto_fallback + 待确认归类",
+   "baseline": "8b65f0f",
+   "commit": "1b6df59b501341fc050f5b28dc5555919dbe6554",
+   "commit_short": "1b6df59",
+   "summary": {
+    "C-01": "resolved：前3圈 P2 紧急事态照播(P0/P1仍静音)",
+    "R25": "已实现：weekend_prep.py + bridge auto_fallback",
+    "exceptions": "无待确认（工具/脚手架49、无直接需求14、治理/门禁5）",
+    "tests_new": "tests/test_weekend_prep.py 5/5",
+    "raw_check": "近期 raw 无 SCAR/RDFL 事件（0），真实 SC/红旗回放仍缺数据"
+   },
+   "checks": [
+    {
+     "cmd": "python reqgate.py --check",
+     "exit": 0,
+     "tail": "需求台账检查通过：30 条需求 / 冲突 5 条 / 根目录 .py 89（挂需求 21、例外 68）"
+    },
+    {
+     "cmd": "python tests/test_reqgate.py",
+     "exit": 0,
+     "tail": "test_reqgate: 6/6 OK"
+    },
+    {
+     "cmd": "python tests/test_conflict_scenarios.py",
+     "exit": 0,
+     "tail": "test_conflict_scenarios: 3/3 OK"
+    },
+    {
+     "cmd": "python tests/test_weekend_prep.py",
+     "exit": 0,
+     "tail": "test_weekend_prep: 5/5 OK"
+    },
+    {
+     "cmd": "python trace.py --check",
+     "exit": 0,
+     "tail": "[i] 待人工核对（含嵌套结构）：包 12 PacketTyreSetsData：平铺字段 2B + 包头 29B = 31B，声明 231B（可能含嵌套结构）\\n[i] 待人工核对（含嵌套结构）：包 15 PacketLapPositionsData：平铺字段 2B + 包头 29B = 31B，声明 1131B（可能含嵌套结构）\\n[OK] 可自动校验的包全部与规格一致"
+    },
+    {
+     "cmd": "python codemap.py --check",
+     "exit": 0,
+     "tail": "[OK] 没有语法错误，没有循环依赖\\n[OK] 每个文件都有明确的入口或调用者\\n[OK] 地图是最新的"
+    },
+    {
+     "cmd": "python lint.py",
+     "exit": 0,
+     "tail": "[OK] 没有新增问题\\n[!] 已知 8 项（基线里；--all 看，--strict 时才算失败）\\n结论：通过"
+    }
+   ],
+   "unresolved": [
+    "C-02~C-05 中 C-05 经验默认常数待第二轮标定",
+    "真实 SC/红旗 raw 缺失（仅合成场景验证）",
+    "R12(P1) 待设计、实现与验证"
+   ]
   }
  ]
 }
