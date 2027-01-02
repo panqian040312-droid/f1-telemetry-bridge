@@ -87,7 +87,7 @@
   ],
   "routes": [],
   "files": [],
-  "lines": 926
+  "lines": 929
  },
  "asr_cloud.py": {
   "funcs": [
@@ -218,6 +218,7 @@
    "_scan_pending",
    "_store_tables",
    "_summary_eval",
+   "_sync_race_plan",
    "_take_summary",
    "_track_flags",
    "_track_incidents",
@@ -262,7 +263,7 @@
    "pits.json",
    "warnings.log"
   ],
-  "lines": 2802
+  "lines": 2911
  },
  "broadcast_audit.py": {
   "funcs": [
@@ -452,7 +453,7 @@
    "/strategy"
   ],
   "files": [],
-  "lines": 493
+  "lines": 523
  },
  "corners.py": {
   "funcs": [
@@ -1025,6 +1026,43 @@
    "garage.db"
   ],
   "lines": 232
+ },
+ "race_ops.py": {
+  "funcs": [
+   "_best",
+   "_comps",
+   "_lap",
+   "_measured_pit_loss",
+   "_pit_laps",
+   "_stints",
+   "_tyre_fresh_life",
+   "pit_deviation",
+   "planned_stops",
+   "replan_remaining",
+   "safety_car_decision"
+  ],
+  "routes": [],
+  "files": [],
+  "lines": 226
+ },
+ "race_plan.py": {
+  "funcs": [
+   "_comp",
+   "_enumerate",
+   "_main",
+   "_plan_from_lengths",
+   "_stint_cost",
+   "build_plan",
+   "load",
+   "save",
+   "summary_line",
+   "validate"
+  ],
+  "routes": [],
+  "files": [
+   "race_plan.json"
+  ],
+  "lines": 331
  },
  "race_report.py": {
   "funcs": [

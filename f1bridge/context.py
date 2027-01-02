@@ -478,6 +478,36 @@ def build():
     if rules:
         L.append("【规则】" + "｜".join(rules))
 
+    # ---- 赛前策略（Q3 后写入的 run/race_plan.json）与实时偏差
+    rp = st.get("racePlan")
+    if isinstance(rp, dict) and rp.get("best"):
+        best = rp.get("best") or {}
+        stints = best.get("stints") or []
+        seq = " → ".join("%s %d 圈" % (x.get("compound"), x.get("laps") or 0)
+                         for x in stints)
+        pits = best.get("pitLaps") or []
+        L.append("【赛前策略】%s；起跑 %s；%d 停%s；%s；发车格 P%s；置信度 %s（%s，%s）"
+                 % (rp.get("trackName") or ("赛道 %s" % rp.get("trackId")),
+                    best.get("startCompound"), best.get("stopCount"),
+                    ("（第 %s 圈）" % ",".join(str(x) for x in pits)) if pits else "",
+                    seq, rp.get("gridPosition"), rp.get("confidence"),
+                    rp.get("source"), rp.get("computedAt")))
+        if rp.get("missing"):
+            L.append("【赛前策略缺项】" + "；".join(str(x) for x in rp["missing"][:4]))
+        lv = st.get("racePlanLive")
+        if isinstance(lv, dict):
+            bit = "已停 %s/%s 次" % (lv.get("stopsDone"), lv.get("plannedStops"))
+            if lv.get("nextStopLap"):
+                bit += "；下一停计划第 %s 圈（窗口 %s）换 %s" % (
+                    lv.get("nextStopLap"), lv.get("window"), lv.get("nextCompound"))
+            if lv.get("note"):
+                bit += "；" + lv["note"]
+            L.append("【策略偏差】" + bit)
+    else:
+        err = st.get("racePlanError")
+        if err:
+            L.append("【赛前策略】没有生效：%s（不要编造赛前计划）" % err)
+
     # ---- 程序自己的判断
     for v in (strat.get("verdict") or [])[:4]:
         L.append("【已有判断】%s" % v)

@@ -46,6 +46,8 @@ import lapctx
 import rivals
 import mode
 import packets as pk
+import race_ops
+import race_plan
 import radio
 import speech
 import ttslock
@@ -243,6 +245,10 @@ STATE = {
     "lastLiveAt": None,
     "warnings": [],
     "spoken": [],
+    # 2027-01-02：Q3 后写入的赛前策略（run/race_plan.json）；桥只读不现场生成
+    "racePlan": None,
+    "racePlanLive": None,
+    "racePlanError": "",
 }
 
 LOG = LapLog()
@@ -378,6 +384,58 @@ def _radio_log(msg):
     print(msg)
 
 
+_PLAN_FILE = {"mtime": None, "plan": None, "error": ""}
+
+
+def _sync_race_plan(st):
+    """正赛场次只读 run/race_plan.json（不现场生成）。返回有效 plan 或 None。
+
+    只有 mtime 变了才重新读盘；校验 trackId / 圈数 / 正赛场次，不匹配就不用，
+    并记 STATE["racePlanError"] 供面板/AI 解释“为什么没有赛前策略”。
+    """
+    sess = (st or {}).get("session") or {}
+    sid = sess.get("sessionTypeId")
+    if sid not in coach.RACE_SESSIONS:
+        if STATE.get("racePlan") is not None or STATE.get("racePlanLive") is not None:
+            with LOCK:
+                STATE["racePlan"] = None
+                STATE["racePlanLive"] = None
+        return None
+    path = race_plan.PLAN_PATH
+    try:
+        mt = os.path.getmtime(path)
+    except OSError:
+        mt = None
+    if mt != _PLAN_FILE["mtime"]:
+        plan, err = race_plan.load(path)
+        _PLAN_FILE.update({"mtime": mt, "plan": plan,
+                           "error": err if not plan else ""})
+        if plan:
+            print("[策略] 读到赛前策略：%s（source=%s）"
+                  % (race_plan.summary_line(plan), plan.get("source")))
+        else:
+            print("[策略] 未启用赛前策略：%s" % err)
+    plan = _PLAN_FILE["plan"]
+    err = ""
+    if plan:
+        track = sess.get("trackId")
+        total = sess.get("totalLaps")
+        if (plan.get("trackId") is not None and track is not None
+                and int(plan["trackId"]) != int(track)):
+            err = "策略文件赛道 %s ≠ 当前赛道 %s" % (plan["trackId"], track)
+        elif plan.get("totalLaps") and total and int(plan["totalLaps"]) != int(total):
+            err = "策略文件圈数 %s ≠ 当前圈数 %s" % (plan["totalLaps"], total)
+        elif plan.get("sessionTypeId") not in (None, *coach.RACE_SESSIONS):
+            err = "策略文件场次类型 %s 不是正赛" % plan.get("sessionTypeId")
+    else:
+        err = _PLAN_FILE["error"] or "没有有效策略文件"
+    active = plan if (plan and not err) else None
+    with LOCK:
+        STATE["racePlan"] = active
+        STATE["racePlanError"] = "" if active else err
+    return active
+
+
 def voice_loop():
     """规则播报：只在事件发生时报，不刷屏。"""
     cool = {}
@@ -393,6 +451,10 @@ def voice_loop():
     age_last = [None]
     red_last = [None]         # 上一帧的红旗场次数，涨了就是刚出红旗
     gaps = []                 # 每圈线时的前车差距（秒），用来算追击趋势
+    # 2027-01-02：计划对照用状态
+    pit_stops_last = [None]   # 上一次看到的 numPitStops（识别新增进站）
+    pit_pending = [None]      # 刚发生、等出站后再播的进站偏差
+    sc_action_last = [None]   # 上一次 SC 决策（SC 持续期间动作变了才重播）
     # 罚时要**连续存在 60 秒**才算数：车手会回退，回退后罚时会消失，
     # 早报就是虚惊一场。sec=当前罚时秒数，since=从什么时候开始一直是这个值。
     pen_state = {"sec": None, "since": 0.0, "ok": False, "told": False}
@@ -504,6 +566,34 @@ def voice_loop():
             # 每秒算一次策略，后面安全车/下雨/轮胎临界都要用它
             s = LOG.strategy(st)
             CUR_SID[0] = (st.get("session") or {}).get("sessionTypeId")
+            # 赛前策略文件只读加载；有 plan 才用计划对照，没 plan 一切走旧规则
+            plan = _sync_race_plan(st)
+            live = race_ops.replan_remaining(st, s, plan) if plan else None
+            with LOCK:
+                STATE["racePlanLive"] = live
+
+            # 进站偏差：numPitStops 增加 = 多了一次进站；先记下，等出站后再播
+            now_stops = (lap.get("numPitStops") or 0)
+            if pit_stops_last[0] is None:
+                pit_stops_last[0] = now_stops
+            elif now_stops > pit_stops_last[0]:
+                if plan:
+                    dev = race_ops.pit_deviation(st, s, plan,
+                                                 pit_stops_last[0], now_stops)
+                    if dev and dev.get("text"):
+                        pit_pending[0] = dev
+                pit_stops_last[0] = now_stops
+            if (pit_pending[0] and (lap.get("pitStatusId") or 0) == 0):
+                _dev = pit_pending[0]
+                pit_pending[0] = None
+                with LOCK:
+                    STATE["lastPitDeviation"] = _dev
+                fire("pit_deviation", 60, _dev["text"], prio=1,
+                     advice=_advice_guard(
+                         lambda cur, _n=now_stops: (
+                             ((cur.get("lapData") or {}).get("numPitStops") or 0) == _n,
+                             "进站次数又变了"),
+                         ttl=20))
             # 故障（DRS/ERS/爆缸）优先于其它播报：它改变整场的打法
             call = coach.fault_call(st, s)
             if call:
@@ -573,28 +663,43 @@ def voice_loop():
 
             # 2) 安全车 —— 这是全场最值钱的决策点，不能只说"注意消耗"
             sc = (st.get("session") or {}).get("safetyCarStatusId") or 0
+            sc_guard = _advice_guard(
+                lambda cur: (
+                    (((cur.get("session") or {}).get("safetyCarStatusId") or 0) in (1, 2)
+                     and ((cur.get("lapData") or {}).get("pitStatusId") or 0) == 0),
+                    "安全车已结束或已经进站"),
+                max_age=5, ttl=20)
+            dec = None
+            if sc in (1, 2) and plan:
+                # 有赛前计划：用计划窗口/寿命/位置算（race_ops），SC 持续期间动作变了可重播
+                dec = race_ops.safety_car_decision(st, s, plan)
             if sc in (1, 2) and sc_last[0] == 0:
                 # 离进站口多近？近了就必须立刻说，不能等上一句念完。
                 # 远了、或者刚过进站口这圈已经进不去 → 正常排队，别打断。
                 gap_m = pit_approach(st)
                 hurry = gap_m is not None and 150 <= gap_m <= 1000
-                call = coach.safety_car(st, s, vsc=(sc == 2))
+                call = (dec.get("text") if dec else coach.safety_car(st, s, vsc=(sc == 2)))
                 if call:
                     if hurry:
                         print("[播报] 安全车，距进站口约 %d 米 → 掐断当前播报" % gap_m)
                     fire("sc", 30, call, urgent=True, cut=hurry, prio=2,
-                         advice=_advice_guard(
-                             lambda cur: (
-                                 (((cur.get("session") or {}).get("safetyCarStatusId") or 0) in (1, 2)
-                                  and ((cur.get("lapData") or {}).get("pitStatusId") or 0) == 0),
-                                 "安全车已结束或已经进站"),
-                             max_age=5, ttl=20))
+                         advice=sc_guard)
                 if GARAGE:  GARAGE.add_event("vsc" if sc == 2 else "safety_car", {},
                             lap=(st.get("lapData") or {}).get("currentLapNum"))
+                if dec:
+                    sc_action_last[0] = dec.get("action")
                 # else：**不出声**。游戏自带的工程师会第一时间报安全车
                 # （用户 2026-10-21："安全车出现的时候游戏内的工程师会马上反应"），
                 # 我们再说一遍就是叠音；而"注意燃油和轮胎消耗"没有任何可执行内容。
                 # 我们值钱的是"进不进站"那个判断，算不出来就闭嘴。
+            elif sc in (1, 2) and dec and dec.get("action") != sc_action_last[0]:
+                # SC 持续中（例如进站窗口到了 / 轮胎状态跨阈值）决策翻转 → 说一次新的
+                sc_action_last[0] = dec.get("action")
+                if dec.get("text"):
+                    fire("sc", 30, dec["text"], urgent=True, prio=2,
+                         advice=sc_guard)
+            if sc not in (1, 2):
+                sc_action_last[0] = None
             sc_last[0] = sc
 
             # 学进站口位置：我们自己 pitStatus 0→1 的那一刻，lapDistanceM 就是进站口
@@ -2278,8 +2383,12 @@ class Handler(BaseHTTPRequestHandler):
                         rows = []
                 return self._send(json.dumps(rows, ensure_ascii=False, indent=2), js)
             if p == "/strategy":
-                return self._send(json.dumps(LOG.strategy(current_for_analysis()),
-                                             ensure_ascii=False, indent=2), js)
+                d = LOG.strategy(current_for_analysis())
+                with LOCK:
+                    d["racePlan"] = STATE.get("racePlan")
+                    d["racePlanLive"] = STATE.get("racePlanLive")
+                    d["racePlanError"] = STATE.get("racePlanError") or ""
+                return self._send(json.dumps(d, ensure_ascii=False, indent=2), js)
             if p == "/weather":
                 with LOCK:
                     fc = (STATE["scope"].get("1") or {}).get("weatherForecast") or []

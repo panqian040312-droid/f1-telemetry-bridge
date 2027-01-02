@@ -836,6 +836,9 @@ class LapLog:
             "totalLaps": total or None,
             "lapsRemaining": laps_left,
             "position": lap.get("position"),
+            "gridPosition": lap.get("gridPosition"),
+            "unservedDriveThrough": lap.get("numUnservedDriveThroughPens") or 0,
+            "unservedStopGo": lap.get("numUnservedStopGoPens") or 0,
             "gapToCarInFrontMs": lap.get("deltaToCarInFrontMs"),
             "gapToLeaderMs": lap.get("deltaToLeaderMs"),
             "fuel": {
